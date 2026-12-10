@@ -307,6 +307,18 @@ const DRAW = {
     R(ctx, 29, 11, 8, 1, '#c49a62'); R(ctx, 36, 10, 2, 1, '#ff4d6d'); R(ctx, 36, 12, 2, 1, '#ff4d6d');
     R(ctx, 4, 8, 1, 18, '#6b4424'); R(ctx, 5, 6, 1, 3, '#6b4424'); R(ctx, 5, 25, 1, 3, '#6b4424'); R(ctx, 3, 9, 1, 16, '#f4f4f0');
   },
+  dogfight(ctx) {
+    for (let y = 0; y < 20; y++) R(ctx, 0, y, 48, 1, y < 7 ? '#4f9be0' : y < 14 ? '#74b4ea' : '#a5d2f2');
+    for (let y = 20; y < 32; y++) R(ctx, 0, y, 48, 1, y % 3 === 0 ? '#2f86b8' : '#2a77a6');
+    R(ctx, 4, 17, 12, 3, '#d9c48a'); R(ctx, 7, 12, 6, 5, '#5f8f45'); R(ctx, 9, 9, 2, 3, '#7c7468');
+    R(ctx, 33, 18, 10, 2, '#d9c48a'); R(ctx, 35, 16, 5, 2, '#4f8a3e');
+    R(ctx, 30, 4, 9, 3, C.white); R(ctx, 28, 5, 3, 2, C.white); R(ctx, 3, 3, 7, 2, '#e8f2fb');
+    // A red plane chasing a blue one, with a contrail and tracers.
+    for (let i = 0; i < 9; i++) R(ctx, 2 + i * 2, 15 - Math.floor(i / 3), 1, 1, '#eef6ff');
+    R(ctx, 20, 10, 9, 2, '#ff4d6d'); R(ctx, 23, 7, 3, 8, '#e63a5a'); R(ctx, 20, 8, 1, 4, '#e63a5a'); R(ctx, 29, 10, 1, 2, '#3a3a44');
+    R(ctx, 31, 10, 2, 1, '#ffd23e'); R(ctx, 35, 9, 2, 1, '#ffd23e');
+    R(ctx, 39, 7, 7, 2, '#3ec5ff'); R(ctx, 41, 5, 2, 6, '#2a9fd8'); R(ctx, 39, 6, 1, 3, '#2a9fd8');
+  },
 };
 
 export function drawThumb(canvas, gameId) {
