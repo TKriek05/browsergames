@@ -8,6 +8,7 @@
 //   node tools/botclients.js --chaos
 //   node tools/botclients.js --party --clients 2 --duration 90   # random party: a new game every few seconds
 //   node tools/botclients.js --vote --clients 3 --duration 90    # vote party: everyone votes, the votes switch games
+//   node tools/botclients.js --game hide --clients 2 --bots 4   # host adds bots; prints snapshot sizes
 //   node tools/botclients.js --url wss://games.tkriek.dev/ws --origin https://games.tkriek.dev
 import WebSocket from 'ws';
 import { PROTOCOL_VERSION } from '../shared/constants.js';
@@ -33,6 +34,8 @@ const VOTE = !!args.vote; // vote party lobby: every client votes for a random g
 const PARTY = !!args.party || VOTE; // random party lobby: the host stops each game after --switch seconds and draws another
 const GAME_IDS = availableGameIds();
 const SWITCH_S = Number(args.switch ?? 6);
+const BOTS = Number(args.bots ?? 0); // the host adds this many server bots before the start
+const BOT_LEVEL = typeof args.level === 'string' ? args.level : 'normal';
 const JOIN_CODE = typeof args.room === 'string' ? args.room.toUpperCase() : null;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,6 +44,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const stats = {
   snapshots: 0, jsonMsgs: 0, bytes: 0, reconnectsOk: 0, reconnectsFailed: 0, hostMigrations: 0,
   junkSent: 0, fullRejected: 0, unexpectedCloses: 0, errors: {}, partyGames: {},
+  snapBytes: { n: 0, total: 0, min: Infinity, max: 0, sizes: new Map() }, // binary snapshots (incl. 14-byte header)
 };
 
 // --- One fake client -----------------------------------------------------------------
@@ -94,6 +98,13 @@ class BotClient {
         this.lastSnapAt = now;
         this.snapshots++;
         stats.snapshots++;
+        const sb = stats.snapBytes;
+        const len = data.byteLength;
+        sb.n++;
+        sb.total += len;
+        sb.min = Math.min(sb.min, len);
+        sb.max = Math.max(sb.max, len);
+        sb.sizes.set(len, (sb.sizes.get(len) ?? 0) + 1);
       }
       return;
     }
@@ -194,6 +205,7 @@ async function runRoom(index) {
   const code = clients[0].code ?? JOIN_CODE;
   log(`room ${code}: ${clients.filter((c) => c.me).length} clients joined`);
 
+  for (let i = 0; i < BOTS && !JOIN_CODE; i++) host.send(C2S.ADD_BOT, { level: BOT_LEVEL });
   for (const c of clients) c.send(C2S.READY, { ready: true });
   await sleep(300);
   if (!JOIN_CODE) {
@@ -317,6 +329,10 @@ const summary = {
     overfillRejected: stats.fullRejected,
   }),
   ...(PARTY && { partyGames: stats.partyGames }),
+  snapshotBytes: stats.snapBytes.n ? {
+    avg: +(stats.snapBytes.total / stats.snapBytes.n).toFixed(1), min: stats.snapBytes.min, max: stats.snapBytes.max,
+    common: [...stats.snapBytes.sizes].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([len, n]) => `${len}B×${n}`),
+  } : null,
   unexpectedCloses: stats.unexpectedCloses,
   serverErrors: stats.errors,
 };

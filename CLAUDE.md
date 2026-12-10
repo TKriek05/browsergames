@@ -158,6 +158,15 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - **Raak de Roos** (`archery`): eigen server-module (`realtime: false`, zoals Knalkanon) met een 3D-client (`meta.gl`,
   `input: false`, eigen muis/toets/touch-besturing). Pijlvlucht in `shared/games/archery.js` (`flyArrow`, `solveAim`); de
   client stuurt `{ yaw, pitch, draw, t }`, de server vliegt en scoort. Het vizier is ingesteld op volle trek zonder wind.
+- **Verstoppertje** (`hide`): realtime, 3D. De voorwerpen van een ronde komen uit een seed (`generateSpots` in
+  `shared/games/hide.js`, kaarten in `shared/maps/hide-maps.js`); een verstopper neemt de plek van één voorwerp in (zelfde
+  soort en houding), dus er komt nooit een voorwerp bij of ontbreekt er een. **Niets mag de zoeker verklappen wie waar zit:**
+  per view een eigen snapshot (`viewOf`: 0 = publiek voor zoeker en toeschouwers, altijd even groot; 1 = verstoppers en
+  gevonden spelers, plus iedereen na de ronde), voorwerpen als vaste aantal `[id, x, y]` per snapshot (bewogen eerst, daarna
+  een ronddraaiende cursor, id's oplopend), events alleen met een voorwerp-id (`poke`, `wob`), punten van verstoppers pas
+  zichtbaar bij de onthulling, de zoekerbot krijgt alleen de publieke view (`pub`). In de verstopfase staan voorwerpen stil
+  en ziet de zoeker niets. Bewegen is zichtbaar (bewuste afweging); "spoken" laat willekeurige voorwerpen wiebelen/schuiven,
+  verstoppers inbegrepen. Tests in `test/hide.test.js` bewijzen o.a. dat de zoeker-snapshot byte-gelijk is bij andere plekken.
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 
 ## Turbo Kart GP
@@ -191,6 +200,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 Server (`server/games/<id>.js`, registreren in `server/games/index.js`):
 `{ id, realtime, create(room, settings) }` → instance met `onJoin`, `onLeave`, `onReconnect?`,
 `onBotTakeover?`, `onInput(player, msg)`, `tick(dt)`, `snapshot(writerOrPlayer)`, `dispose?`.
+Realtime met verborgen info: `viewOf(player)` → view-sleutel; de gameloop roept één keer `beginSnapshot?()` aan en bouwt
+per view één buffer met `snapshot(writer, view)` (zie Verstoppertje).
 
 Client (`public/games/<id>/client.js`): `export const meta = { width, height, pixelated, step, touchButtons }`
 en `createGame()` → `mount(view, net, ctx)`, `onSnapshot(snap)`, `onEvent?`, `onRoom?`, `onReconnect?`,
