@@ -104,4 +104,5 @@ export const GAME_LIMITS = {
   fish: { min: 1, max: 6 },
   kladder: { min: 1, max: 6 },
   archery: { min: 1, max: 6 },
+  hide: { min: 3, max: 6 },
 };
