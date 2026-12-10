@@ -167,7 +167,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   zichtbaar bij de onthulling, de zoekerbot krijgt alleen de publieke view (`pub`). In de verstopfase staan voorwerpen stil
   en ziet de zoeker niets. Bewegen is zichtbaar (bewuste afweging), maar een verstopper beweegt met precies dezelfde duw als
   "spoken" (willekeurige voorwerpen wiebelen/schuiven, verstoppers inbegrepen; een paar rusteloze voorwerpen wiebelen in het
-  ritme van een taunt). Taunts en wiebels gaan pas na de tick en gesorteerd de deur uit (timing!). De rondeseed is publiek,
+  ritme van een taunt). Een taunt verklapt bewust ongeveer waar je zit (afweging van de speler, levert een punt op), maar wijst
+  nooit één voorwerp aan: dezelfde tick wiebelen `HAUNT.TAUNT_DECOYS` willekeurige andere voorwerpen mee. Taunts en wiebels gaan pas na de tick en gesorteerd de deur uit (timing!). De rondeseed is publiek,
   dus spoken en bots gebruiken een geheime 128-bit rng (`server/games/hide-rng.js`); `settings.seed` maakt tests deterministisch. Tests in `test/hide.test.js` bewijzen o.a. dat de zoeker-snapshot byte-gelijk is bij andere plekken.
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 

@@ -56,6 +56,7 @@ export const HAUNT = Object.freeze({
   SHIFT_S: [0.4, 1.1], // how long a shift slides
   SHOVE_COOLDOWN: 1.6,
   RESTLESS: 3, // props per round that wobble like a taunting hider
+  TAUNT_DECOYS: 2, // a taunt also wobbles this many other random props in the same tick
 });
 
 // Prop types: r = footprint radius (collision + pointing), h = height.

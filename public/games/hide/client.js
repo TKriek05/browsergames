@@ -19,32 +19,10 @@ import { isTouchDevice } from '../../js/core/input.js';
 import { createControls } from '../paintball/controls.js';
 import { createHideScene } from './scene.js';
 import { createHideHud, createFallback2D } from './hud.js';
-import { decode, createTable, PLAYER_FLAG } from './net.js';
+import { decode, createTable } from './net.js';
+import { drawOverlay, phaseBanner } from './overlay.js';
 
-export const meta = {
-  width: 480,
-  height: 270,
-  pixelated: false,
-  gl: true,
-  step: HD.DT,
-  touchButtons: [{ label: 'VORM', bit: BTN.X }, { label: 'WIEBEL', bit: BTN.Y }, { label: 'TIK', bit: BTN.A }],
-  keys: {
-    up: ['KeyW', 'ArrowUp'],
-    down: ['KeyS', 'ArrowDown'],
-    left: ['KeyA'],
-    right: ['KeyD'],
-    A: ['Space', 'Enter', 'KeyJ'],
-    X: ['KeyX'],
-    Y: ['ShiftLeft', 'ShiftRight'],
-    turnLeft: ['ArrowLeft'],
-    turnRight: ['ArrowRight'],
-    lookUp: ['KeyR', 'PageUp'],
-    lookDown: ['KeyF', 'PageDown'],
-    prev: ['KeyQ'],
-    next: ['KeyE'],
-    ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`type${i}`, [`Digit${i + 1}`, `Numpad${i + 1}`]])),
-  },
-};
+export { meta } from './meta.js';
 
 const KEY_TURN = 2.4;
 const KEY_TILT = 1.3;
@@ -79,7 +57,6 @@ export function createGame() {
   const buffer = new SnapshotBuffer();
   const writer = new ByteWriter(16);
   const inp = { ax: 0, ay: 0, buttons: 0, aim: 0 };
-  const scratch = { x: 0, y: 0, depth: 0 };
   const server = { x: 0, y: 0 };
   let table = null;
   let hideTotal = 20;
@@ -110,7 +87,6 @@ export function createGame() {
   const myHider = () => latest?.hiders?.find((h) => h.slot === mySlot()) ?? null;
   const amSeeker = () => !!latest && latest.seeker === mySlot() && mySlot() >= 0;
   const secondsLeft = () => (latest ? Math.max(0, (latest.endsAt - net.serverNow()) / 1000) : 0);
-  const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const say = (text, sub = '', color = '#ffffff', s = BANNER_S) => { banner = { text, sub, color, until: nowS() + s }; };
 
   // What do we control right now? Changing it restarts the prediction.
@@ -243,14 +219,9 @@ export function createGame() {
       const h = s.hiders?.find((q) => q.slot === mySlot());
       if (h && performance.now() - myTypeAt > SECRET_TYPE_HOLD_MS) myType = h.type;
       if (s.phase !== lastPhase) {
-        const me = mySlot();
-        if (s.phase === PH.HIDE) {
-          if (s.seeker === me) say('JIJ ZOEKT!', 'Ogen dicht en tellen…', '#f4d06a', 2.5);
-          else if (me >= 0) say('VERSTOP JE!', 'Kies een vermomming (Q/E) en neem de plek in van zo\'n voorwerp', '#9fe08a', 3.2);
-          sfx.play('go');
-        } else if (s.phase === PH.SEEK && lastPhase === PH.HIDE) {
-          if (s.seeker === me) say('ZOEKEN!', 'Tik voorwerpen aan die verdacht zijn', '#f4d06a');
-          else if (me >= 0) say('STIL ZIJN!', `${nameOf(s.seeker)} komt eraan`, '#9fe08a');
+        const b = phaseBanner(s.phase, lastPhase, s.seeker, mySlot(), nameOf);
+        if (b) {
+          if (b.text) say(b.text, b.sub, b.color, b.s);
           sfx.play('go');
         }
         lastPhase = s.phase;
@@ -462,37 +433,10 @@ export function createGame() {
       scene?.endWorld();
 
       // --- HUD ---
-      if (scene) {
-        for (const [x, y, hh, name, color] of labels) {
-          const p = scene.project(x, y, hh, scratch);
-          if (p && p.depth < 260) hud.label(p.x, p.y, name, color);
-        }
-      }
-      const phaseName = L.phase === PH.HIDE ? 'Verstoppen' : L.phase === PH.SEEK ? 'Zoeken' : '';
-      if (phaseName) hud.top(phaseName, clock(left), `Ronde ${L.round} van ${L.rounds} · ${nameOf(L.seeker)} zoekt`);
-      hud.scoreboard([...L.players].sort((p, q) => q.score - p.score).map((p) => ({
-        name: nameOf(p.slot), color: hex(p.slot), score: p.score, me: p.slot === me,
-        seeker: (p.flags & PLAYER_FLAG.SEEKER) !== 0, found: p.found,
-      })));
-      const hidden = L.players.filter((p) => !(p.flags & PLAYER_FLAG.SEEKER) && !p.found).length;
-      const tNow = nowS();
-      if (seeker && L.phase === PH.SEEK) {
-        hud.crosshair(aimTarget >= 0);
-        hud.status(`Nog ${hidden} verstopt`, '#f4d06a');
-        if (!controls.locked && !controls.lockFailed && !isTouchDevice()) hud.hint('Klik om met de muis te kijken · Esc = muis los');
-        else if (aimTarget >= 0) hud.hint(`Klik of spatie: deze ${PROP_TYPES[t.type[aimTarget]].name} aantikken (mis = -${HD.MISS_PENALTY} s)`);
-      } else if (mine && mine.mode === MODE.ROAM && L.phase === PH.HIDE) {
-        hud.picker(myType);
-        hud.hint(takeTarget >= 0 ? `Spatie: word deze ${PROP_TYPES[t.type[takeTarget]].name}` : `Zoek een ${PROP_TYPES[myType].name} en ga ernaast staan`);
-      } else if (mine && mine.mode === MODE.SET) {
-        const what = PROP_TYPES[t.type[mine.spot]]?.name ?? '';
-        if (L.phase === PH.HIDE) hud.hint(`Je bent een ${what}. Spatie = toch een andere plek`);
-        else hud.status(`Je bent een ${what} · stil = onzichtbaar · WASD = een duwtje (de zoeker ziet het) · Shift = wiebel +1`, '#9fe08a');
-      } else if (mine && mine.mode === MODE.FOUND && L.phase === PH.SEEK) hud.status('Gevonden · je kijkt mee', '#ff8a6a');
-      else if (me < 0) hud.status('Je kijkt mee', '#ffffff');
-
-      if (banner && tNow < banner.until) hud.center(banner.text, banner.sub, banner.color);
-      else if (L.phase === PH.END) hud.center('EINDE!', 'De uitslag komt eraan');
+      drawOverlay(hud, {
+        L, t, me, seeker, mine, left, labels, scene, aimTarget, takeTarget, myType, banner,
+        hex, nameOf, mouseHint: !controls.locked && !controls.lockFailed && !isTouchDevice(),
+      });
     },
 
     unmount() {

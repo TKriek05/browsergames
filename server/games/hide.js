@@ -15,6 +15,8 @@
 // - The seeker bot gets only the public view (stepSeekBot(…, pub, …)).
 // - Timing: taunts are queued and all wobbles of a tick go out together,
 //   sorted by prop id, after the tick (never straight from a socket message).
+// - Taunting is a deliberate trade-off (a point for roughly giving yourself
+//   away), never a pointer: it also wobbles HAUNT.TAUNT_DECOYS random props.
 // - Randomness: the round seed is public, so haunting and bots use secret
 //   128-bit streams (hide-rng.js); `this.rng` only shuffles the seeker order.
 // - Moving: a hider moves with the same shove as haunting (same duration,
@@ -403,7 +405,17 @@ class HideGame extends ArcadeGame {
     e.tauntCd = SC.TAUNT_COOLDOWN;
     e.roundPts += SC.TAUNT;
     e.taunts++;
-    this.wobs.push(e.spot); // exactly like a haunting wobble, sent with the others
+    // A deliberate, documented trade-off: the hider chooses to give away roughly
+    // where they are. It is never a 1-to-1 pointer: the same tick also wobbles
+    // TAUNT_DECOYS other random props, and everything goes out sorted together.
+    this.wobs.push(e.spot);
+    const n = this.t.count;
+    for (let i = 0, tries = 0; i < HAUNT.TAUNT_DECOYS && tries < 12; tries++) {
+      const k = Math.floor(this.srng() * n);
+      if (k === e.spot || this.pub.found[k] || this.wobs.includes(k)) continue;
+      this.wobs.push(k);
+      i++;
+    }
   }
 
   // All wobbles of this tick, sorted, once (no duplicates).

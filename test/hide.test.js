@@ -247,6 +247,9 @@ test('NO LEAK: a taunt looks like haunting and its points stay hidden until the 
   tick(game, room);
   const wobs = room.events.filter((e) => e.e === 'wob');
   assert.ok(wobs.some((e) => e.k === hiders[0].spot), 'sent with the haunting of the next tick');
+  assert.ok(wobs.length >= 1 + HAUNT.TAUNT_DECOYS, 'a taunt never points at one prop alone');
+  const ks = wobs.map((w) => w.k);
+  assert.deepEqual(ks, [...ks].sort((a, b) => a - b), 'sorted, the hider is not first');
   for (const w of wobs) assert.deepEqual(Object.keys(w).sort(), ['e', 'k']);
   tick(game, room, 30 * 20);
   assert.deepEqual(decode(snap(game, VIEW.PUBLIC)).players.map((p) => p.score), before, 'no visible score change in the seek phase');
