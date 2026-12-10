@@ -170,6 +170,12 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   ritme van een taunt). Een taunt verklapt bewust ongeveer waar je zit (afweging van de speler, levert een punt op), maar wijst
   nooit één voorwerp aan: dezelfde tick wiebelen `HAUNT.TAUNT_DECOYS` willekeurige andere voorwerpen mee. Taunts en wiebels gaan pas na de tick en gesorteerd de deur uit (timing!). De rondeseed is publiek,
   dus spoken en bots gebruiken een geheime 128-bit rng (`server/games/hide-rng.js`); `settings.seed` maakt tests deterministisch. Tests in `test/hide.test.js` bewijzen o.a. dat de zoeker-snapshot byte-gelijk is bij andere plekken.
+- **Luchtgevecht** (`dogfight`): vaste hoogteband (wereld 2D, getekend op `FLY_Y`): simpele netcode en lichte bots, bergen
+  zijn echte obstakels. Gedeelde fysica `shared/physics/dogfight.js`: koers als index 0..4095 in een richtingstabel (gebouwd
+  met letterlijke cos/sin, geen trig), x/y op 1/32 en snelheid op 1/4 afgerond, dus exact op de draad. Eilanden uit een
+  16-bit seed (`makeIslands`, geen trig); de seed en scores gaan 1×/s mee in de snapshot. Kogels nooit in de snapshot: elk
+  schot één keer als record (slot, start, koers, tick), beide kanten vliegen het met `bulletAt`. De kijktijd reist mee in
+  het `aim`-veld van de input (`viewTimeToAim`); de server test kogels tegen de teruggespoelde doelen (`dogfight-shots.js`).
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 - **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen
   met beweging/kanteling/lopende band en gevaren veger/molen/hamer, periodes in hele ticks), fysica in

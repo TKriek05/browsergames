@@ -201,7 +201,8 @@ export function createRenderer3D(canvas) {
   const tmp4 = new Float32Array(4);
   const tmpB = new Float32Array(4);
   const tmpSize = new THREE.Vector2();
-  const cam = { x: 0, y: 10, z: 10, tx: 0, ty: 0, tz: 0, fov: 1, near: 1, far: 1000 };
+  const cam = { x: 0, y: 10, z: 10, tx: 0, ty: 0, tz: 0, fov: 1, near: 1, far: 1000, roll: 0 };
+  const camUp = [0, 1, 0];
   const state = {
     light: [-0.4, -1, -0.3], lightColor: [0.85, 0.85, 0.85], ambient: [0.42, 0.42, 0.5],
     fogColor: [0.1, 0.05, 0.2], sun: null, shadow: null,
@@ -320,6 +321,24 @@ export function createRenderer3D(canvas) {
     }
   }
 
+  // The camera's up vector: world up, tilted by cam.roll around the view direction.
+  function rollUp(out) {
+    out[0] = 0; out[1] = 1; out[2] = 0;
+    if (!cam.roll) return;
+    let fx = cam.tx - cam.x, fy = cam.ty - cam.y, fz = cam.tz - cam.z;
+    const fl = Math.hypot(fx, fy, fz) || 1;
+    fx /= fl; fy /= fl; fz /= fl;
+    // right = forward × up, up' = right × forward
+    let rx = -fz, rz = fx;
+    const rl = Math.hypot(rx, rz) || 1;
+    rx /= rl; rz /= rl;
+    const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+    const c = Math.cos(cam.roll), sn = Math.sin(cam.roll);
+    out[0] = ux * c + rx * sn;
+    out[1] = uy * c;
+    out[2] = uz * c + rz * sn;
+  }
+
   // Renders the frame that begin() opened, once the game's render() is done.
   function flush() {
     if (!frameOpen) return;
@@ -368,8 +387,9 @@ export function createRenderer3D(canvas) {
       m.geo.dispose();
     },
 
-    camera(x, y, z, tx, ty, tz, fov = 1.0, near = 1, far = 1000) {
-      Object.assign(cam, { x, y, z, tx, ty, tz, fov, near, far });
+    // roll (radians, optional): tilt the camera around its view direction (chase cameras).
+    camera(x, y, z, tx, ty, tz, fov = 1.0, near = 1, far = 1000, roll = 0) {
+      Object.assign(cam, { x, y, z, tx, ty, tz, fov, near, far, roll });
     },
 
     begin() {
@@ -379,13 +399,15 @@ export function createRenderer3D(canvas) {
       const size = renderer.getSize(tmpSize);
       if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
       perspective(proj, cam.fov, w / h, cam.near, cam.far);
-      lookAt(view, cam.x, cam.y, cam.z, cam.tx, cam.ty, cam.tz);
+      rollUp(camUp);
+      lookAt(view, cam.x, cam.y, cam.z, cam.tx, cam.ty, cam.tz, camUp[0], camUp[1], camUp[2]);
       multiply(viewProj, proj, view);
       camera.fov = (cam.fov * 180) / Math.PI;
       camera.aspect = w / h;
       camera.near = cam.near;
       camera.far = cam.far;
       camera.position.set(cam.x, cam.y, cam.z);
+      camera.up.set(camUp[0], camUp[1], camUp[2]);
       camera.lookAt(cam.tx, cam.ty, cam.tz);
       camera.updateProjectionMatrix();
       renderer.setClearColor(fog.color, 1);

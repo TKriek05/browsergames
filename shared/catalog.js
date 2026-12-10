@@ -536,6 +536,28 @@ const entries = [
       },
     ],
   },
+  {
+    id: 'dogfight', title: 'Luchtgevecht', tagline: 'Propellervliegtuigjes boven een eilandengroep: schiet de anderen uit de lucht.',
+    kind: 'realtime', phase: 9, available: true, bots: true,
+    controls: 'W/S gas en rem, A/D of pijltjes sturen, spatie schieten, Shift rol, E raket. Muis/trackpad: stuur met de cursor, klik om te schieten',
+    settings: [
+      {
+        key: 'mode', label: 'Spelvorm', type: 'select',
+        options: [{ value: 'tijd', label: 'Op tijd (meeste neergehaald)' }, { value: 'kills', label: 'Eerste tot 10' }, { value: 'levens', label: '3 levens' }],
+        default: 'tijd',
+      },
+      {
+        key: 'duration', label: 'Speelduur', type: 'select',
+        options: [{ value: 120, label: '2 minuten' }, { value: 180, label: '3 minuten' }, { value: 300, label: '5 minuten' }],
+        default: 180,
+      },
+      {
+        key: 'islands', label: 'Eilanden', type: 'select',
+        options: [{ value: 'weinig', label: 'Weinig' }, { value: 'normaal', label: 'Normaal' }, { value: 'veel', label: 'Veel' }],
+        default: 'normaal',
+      },
+    ],
+  },
 ];
 
 // Fill in limits + defaults so consumers can rely on every field existing.

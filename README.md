@@ -6,7 +6,7 @@ build-stap, geen database, geen accounts, geen tracking.
 
 - **Frontend:** vanilla JavaScript (ES modules), HTML, CSS, Canvas; 3D met [three.js](https://threejs.org) (lokaal meegeleverd, geen CDN)
 - **Backend:** Node.js (LTS, ≥ 22) met precies één dependency: [`ws`](https://github.com/websockets/ws)
-- **Status:** 29 spellen (bordspellen, kaartspel, quiz, realtime arcade en zes games in 3D), allemaal met bots,
+- **Status:** 35 spellen (bordspellen, kaartspel, quiz, realtime arcade en tien games in 3D), allemaal met bots,
   plus een **party-lobby**: de host kiest de games, iedereen stemt, de arcade kiest, of je speelt een toernooi.
 
 > **Nieuw hier of code nog niet op GitHub?** Volg eerst [docs/SETUP.md](docs/SETUP.md):
@@ -120,6 +120,7 @@ In het spel zet 🎵 de muziek aan/uit (onthouden in de browser); 🔊 dempt all
 | Raak de Roos | 1-6 | **3D.** Boogschieten: richt met het vizier, span de boog (houd vast) en laat los; zwaartekracht, wind (vlaggen), afstand 18 → 70 m, eventueel een bewegend doel. 3 pijlen per ronde, hoogste totaal wint |
 | Tuimelrace | 2-6 | **3D.** Hindernisbaan: rennen, springen en duwen langs draaiende balken, molens, hamers, wiebel- en schuifvloeren, lopende banden en gaten. Drie banen (speelgoedfabriek, kasteel, wolkenparcours) na elkaar of los; punten per finishplek, vallen = terug naar het checkpoint |
 | Verstoppertje | 3-6 | **3D.** Eén zoeker, de rest neemt de plek in van een voorwerp (stoel, plant, vaas, kist, lamp …) tussen identieke voorwerpen in het huis of de tuin. De zoeker telt blind, loopt daarna in first person rond en tikt verdachte voorwerpen aan (mis kost 5 s). Wie beweegt, valt op; het huis "spookt" ook (willekeurige voorwerpen wiebelen of schuiven, verstoppers inbegrepen). Iedereen zoekt een keer; gevonden spelers kijken mee |
+| Luchtgevecht | 2-6 | **3D.** Propellervliegtuigjes boven een eilandengroep uit een seed: W/S gas, A/D sturen, spatie vuur, Shift ontwijkrol, E raket met lock-on (of stuur met de muis/trackpad, klik = vuur). Op tijd, eerste tot 10 of 3 levens |
 
 Bij alle bordspellen: beurtindicator, zet-animaties, **zet terugnemen alleen als de ander akkoord gaat**
 (tegen een bot mag het meteen), **nog een potje** (wie begint wisselt), score over alle potjes in de lobby,
@@ -155,7 +156,8 @@ test/              node --test
 - **Reconnect:** elke speler krijgt een sessietoken. Binnen 60 s terugkomen = zelfde plek.
 - **Host-migratie:** vertrekt de host, dan wordt de volgende speler host.
 - **Protocol:** JSON (`{ t, v, … }`) voor lobby en bordspellen, compacte binaire berichten voor
-  snelle games (input 10 bytes, snapshots ~180 bytes voor 6 spelers).
+  snelle games (input 10 bytes, snapshots ~180 bytes voor 6 spelers). Games met verborgen info of een eigen
+  volledige staat per speler maken een snapshot per view (`viewOf`), met één gedeelde buffer per view.
 - **Tickrates:** simulatie 30 Hz, snapshots 20 Hz, andere spelers 100 ms geïnterpoleerd.
   Je eigen figuur wordt voorspeld met exact dezelfde fysicacode (`shared/physics/`) en
   gecorrigeerd zodra de server antwoordt (prediction + reconciliation).
