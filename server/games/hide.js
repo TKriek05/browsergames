@@ -13,6 +13,12 @@
 //   only a prop id. Points a hider earns in a round (surviving, taunting)
 //   stay hidden until the reveal, so a score change cannot point at a prop.
 // - The seeker bot gets only the public view (stepSeekBot(…, pub, …)).
+// - Timing: taunts are queued and all wobbles of a tick go out together,
+//   sorted by prop id, after the tick (never straight from a socket message).
+// - Randomness: the round seed is public, so haunting and bots use secret
+//   128-bit streams (hide-rng.js); `this.rng` only shuffles the seeker order.
+// - Moving: a hider moves with the same shove as haunting (same duration,
+//   speed, one step per tick), so a single move looks like a haunted one.
 import { ArcadeGame } from './arcade.js';
 import { HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, HIDE_SCORE as SC, HAUNT, PROP_TYPES, generateSpots, stepMover, pokeReach, nearestSpot } from '../../shared/games/hide.js';
 import { HIDE_MAPS } from '../../shared/maps/hide-maps.js';
@@ -20,6 +26,7 @@ import { BTN } from '../../shared/messages.js';
 import { PropFeed, writeSnapshot, viewOf } from './hide-view.js';
 import { createNav } from './hide-nav.js';
 import { createHideBot, resetBot, stepSeekBot, stepHiderBot, snapSpot } from './hide-bots.js';
+import { secretRng } from './hide-rng.js';
 
 const REVEAL_S = 6;
 const END_HOLD_S = 5;
@@ -38,6 +45,10 @@ class HideGame extends ArcadeGame {
     this.t = generateSpots({ zones: [], solids: [] }, 0); // empty until the first round
     this.feed.reset(0);
     this.seekerEnt = null;
+    this.srng = secretRng(settings.seed, 1); // round seeds, haunting
+    this.brng = secretRng(settings.seed, 2); // bots, hider placement
+    this.wobs = []; // prop ids that wobble this tick (sent sorted after the tick)
+    this.restless = new Float32Array(HAUNT.RESTLESS * 2); // [prop, seconds to the next wobble]
     this.addPlayers();
     // Seeker order: a shuffled list of player ids, `cycles` times.
     const ids = this.ents.map((e) => e.player.id);
@@ -56,7 +67,7 @@ class HideGame extends ArcadeGame {
   createEntity() {
     return {
       x: 0, y: 0, yaw: 0, pitch: 0, type: 0, spot: NO_SPOT, mode: MODE.ROAM,
-      score: 0, roundPts: 0, finds: 0, survived: 0, pokeCd: 0, tauntCd: 0, run: false,
+      score: 0, roundPts: 0, finds: 0, survived: 0, pokeCd: 0, tauntCd: 0, tauntReq: false, shoveCd: 0, taunts: 0,
       bot: null,
     };
   }
@@ -78,7 +89,7 @@ class HideGame extends ArcadeGame {
     this.order.push(player.id);
     this.rounds = Math.min(255, this.order.length);
     this._startHider(e);
-    if (this.phase !== PH.HIDE) this._settle(e, snapSpot(this, e));
+    if (this.phase !== PH.HIDE) this._settle(e, snapSpot(this));
   }
 
   onLeave(player) {
@@ -88,10 +99,11 @@ class HideGame extends ArcadeGame {
       this.owner[e.spot] = -1; // the prop stays where it is, as a decoy
     }
     super.onLeave(player);
+    // Leaving (or being kicked) never earns anyone a bonus.
     if (e && e === this.seekerEnt && this.phase <= PH.SEEK) {
       this.seekerEnt = null;
       this._reveal(false);
-    } else if (this.phase === PH.SEEK && this._hidersLeft() === 0) this._reveal(true);
+    } else if (this.phase === PH.SEEK && this._hidersLeft() === 0) this._reveal(false);
   }
 
   onBotTakeover(player) {
@@ -114,7 +126,7 @@ class HideGame extends ArcadeGame {
       this.finish();
       return;
     }
-    this.seed = Math.floor(this.rng() * 0xffffffff) >>> 0;
+    this.seed = Math.floor(this.srng() * 0xffffffff) >>> 0;
     this.t = generateSpots(this.map, this.seed);
     const n = this.t.count;
     this.taken = new Uint8Array(n);
@@ -140,6 +152,10 @@ class HideGame extends ArcadeGame {
         e.pitch = 0;
       } else this._startHider(e);
     }
+    for (let i = 0; i < HAUNT.RESTLESS; i++) {
+      this.restless[i * 2] = Math.floor(this.srng() * n);
+      this.restless[i * 2 + 1] = SC.TAUNT_COOLDOWN * (1 + this.srng() * 2);
+    }
     this.surviveAcc = 0;
     this.phase = PH.HIDE;
     this.phaseEnd = this.time + this.hideTime;
@@ -150,10 +166,11 @@ class HideGame extends ArcadeGame {
     const hs = this.map.hiderSpawn;
     e.mode = MODE.ROAM;
     e.spot = NO_SPOT;
-    e.x = hs.x + (this.rng() - 0.5) * 16;
-    e.y = hs.y + (this.rng() - 0.5) * 16;
+    e.x = hs.x + (this.brng() - 0.5) * 16;
+    e.y = hs.y + (this.brng() - 0.5) * 16;
     e.yaw = 0;
-    e.type = Math.floor(this.rng() * PROP_TYPES.length);
+    e.type = Math.floor(this.brng() * PROP_TYPES.length);
+    e.taunts = 0;
   }
 
   _settle(e, k) {
@@ -177,7 +194,7 @@ class HideGame extends ArcadeGame {
 
   _startSeek() {
     for (const e of this.ents) {
-      if (e !== this.seekerEnt && e.mode === MODE.ROAM) this._settle(e, snapSpot(this, e));
+      if (e !== this.seekerEnt && e.mode === MODE.ROAM) this._settle(e, snapSpot(this));
     }
     this.phase = PH.SEEK;
     this.phaseEnd = this.time + this.seekTime;
@@ -195,9 +212,10 @@ class HideGame extends ArcadeGame {
   _reveal(allFound) {
     if (this.phase >= PH.REVEAL) return;
     const s = this.seekerEnt;
+    const sought = this.phase === PH.SEEK;
     if (allFound && s) s.roundPts += SC.ALL_FOUND;
     for (const e of this.ents) {
-      if (e !== s && e.mode === MODE.SET) {
+      if (sought && e !== s && e.mode === MODE.SET) {
         e.roundPts += SC.SURVIVE_END;
         e.survived++;
       }
@@ -217,6 +235,7 @@ class HideGame extends ArcadeGame {
     for (const e of this.ents) {
       if (e.pokeCd > 0) e.pokeCd -= dt;
       if (e.tauntCd > 0) e.tauntCd -= dt;
+      if (e.shoveCd > 0) e.shoveCd -= dt;
     }
     switch (this.phase) {
       case PH.HIDE:
@@ -225,6 +244,7 @@ class HideGame extends ArcadeGame {
         return;
       case PH.SEEK:
         this._stepSeek(dt);
+        this._flushWobs();
         return;
       case PH.REVEAL:
         this.drain();
@@ -243,7 +263,7 @@ class HideGame extends ArcadeGame {
         continue;
       }
       if (e.player.isBot) {
-        const o = stepHiderBot(e.bot, e, this, this.ghostNav, e.player.botLevel, dt, this.rng);
+        const o = stepHiderBot(e.bot, e, this, this.ghostNav, e.player.botLevel, dt, this.brng);
         if (e.mode === MODE.ROAM) stepMover(e, o.ax, o.ay, HD.GHOST_SPEED, dt, this.map, HD.GHOST_R);
         if (o.settle) this._settle(e, nearestSpot(this.t, e.x, e.y, HD.SNAP_DIST, this.taken, e.type, true));
         continue;
@@ -263,13 +283,17 @@ class HideGame extends ArcadeGame {
       else if (e.mode !== MODE.SET) {
         if (!e.player.isBot) this.eachInput(e, () => {});
       } else if (e.player.isBot) {
-        const o = stepHiderBot(e.bot, e, this, this.ghostNav, e.player.botLevel, dt, this.rng);
-        if (o.taunt) this._taunt(e);
+        const o = stepHiderBot(e.bot, e, this, this.ghostNav, e.player.botLevel, dt, this.brng);
+        if (o.taunt) e.tauntReq = true;
       } else {
         this.eachInput(e, (inp) => {
           e.yaw = inp.aim;
-          if (inp.ax !== 0 || inp.ay !== 0) this._slide(e.spot, inp.ax, inp.ay, dt);
+          if (inp.ax !== 0 || inp.ay !== 0) this._shove(e, inp.ax, inp.ay);
         });
+      }
+      if (e.tauntReq) {
+        e.tauntReq = false;
+        this._taunt(e);
       }
     }
     this._haunt(dt);
@@ -289,7 +313,7 @@ class HideGame extends ArcadeGame {
   _stepSeeker(e, dt) {
     const move = (ax, ay, run) => stepMover(e, ax, ay, run ? HD.RUN_SPEED : HD.SEEK_SPEED, dt, this.map, HD.SEEK_R, this.t, -1);
     if (e.player.isBot) {
-      const o = stepSeekBot(e.bot, e, this.pub, this.walkNav, e.player.botLevel, dt, this.rng);
+      const o = stepSeekBot(e.bot, e, this.pub, this.walkNav, e.player.botLevel, dt, this.brng);
       move(o.ax, o.ay, o.run);
       e.yaw = o.yaw;
       e.pitch = o.pitch;
@@ -328,28 +352,29 @@ class HideGame extends ArcadeGame {
   _haunt(dt) {
     const t = this.t;
     const n = t.count;
+    const rng = this.srng;
     const pick = () => {
       for (let tries = 0; tries < 4; tries++) {
-        const k = Math.floor(this.rng() * n);
+        const k = Math.floor(rng() * n);
         if (!this.pub.found[k]) return k;
       }
       return -1;
     };
-    if (this.rng() < HAUNT.WOBBLES_PER_S * dt) {
+    if (rng() < HAUNT.WOBBLES_PER_S * dt) {
       const k = pick();
-      if (k >= 0) this.room.emit('wob', { k });
+      if (k >= 0) this.wobs.push(k);
     }
-    if (this.rng() < HAUNT.SHIFTS_PER_S * dt) {
+    if (rng() < HAUNT.SHIFTS_PER_S * dt) {
       const k = pick();
-      if (k >= 0 && this.push[k * 3] <= 0) {
-        let a = this.rng() * Math.PI * 2;
-        const hx = t.hx[k] - t.x[k];
-        const hy = t.hy[k] - t.y[k];
-        if (Math.hypot(hx, hy) > HAUNT.HOME_MAX * HAUNT.HOME_PULL) a = Math.atan2(hy, hx) + (this.rng() - 0.5);
-        this.push[k * 3] = HAUNT.SHIFT_S[0] + this.rng() * (HAUNT.SHIFT_S[1] - HAUNT.SHIFT_S[0]);
-        this.push[k * 3 + 1] = Math.cos(a);
-        this.push[k * 3 + 2] = Math.sin(a);
-      }
+      if (k >= 0) this._push(k, rng() * Math.PI * 2);
+    }
+    // Restless props wobble in the rhythm of a taunting hider.
+    for (let i = 0; i < HAUNT.RESTLESS; i++) {
+      const k = this.restless[i * 2];
+      this.restless[i * 2 + 1] -= dt;
+      if (this.restless[i * 2 + 1] > 0) continue;
+      this.restless[i * 2 + 1] = SC.TAUNT_COOLDOWN * (1 + rng() * 2);
+      if (k < n && !this.pub.found[k]) this.wobs.push(k);
     }
     for (let k = 0; k < n; k++) {
       if (this.push[k * 3] <= 0) continue;
@@ -358,11 +383,36 @@ class HideGame extends ArcadeGame {
     }
   }
 
+  // Start a shove of prop k at angle a (haunting and hiders alike).
+  _push(k, a) {
+    if (this.push[k * 3] > 0) return false;
+    this.push[k * 3] = HAUNT.SHIFT_S[0] + this.srng() * (HAUNT.SHIFT_S[1] - HAUNT.SHIFT_S[0]);
+    this.push[k * 3 + 1] = Math.cos(a);
+    this.push[k * 3 + 2] = Math.sin(a);
+    return true;
+  }
+
+  // A hider wants to move: one shove in that direction, then a rest.
+  _shove(e, ax, ay) {
+    if (e.shoveCd > 0 || e.spot === NO_SPOT) return;
+    if (this._push(e.spot, Math.atan2(ay, ax))) e.shoveCd = HAUNT.SHIFT_S[1] + HAUNT.SHOVE_COOLDOWN;
+  }
+
   _taunt(e) {
     if (!this.seeking || e.mode !== MODE.SET || e.tauntCd > 0) return;
     e.tauntCd = SC.TAUNT_COOLDOWN;
     e.roundPts += SC.TAUNT;
-    this.room.emit('wob', { k: e.spot }); // exactly like a haunting wobble
+    e.taunts++;
+    this.wobs.push(e.spot); // exactly like a haunting wobble, sent with the others
+  }
+
+  // All wobbles of this tick, sorted, once (no duplicates).
+  _flushWobs() {
+    const w = this.wobs;
+    if (!w.length) return;
+    w.sort((a, b) => a - b);
+    for (let i = 0; i < w.length; i++) if (i === 0 || w[i] !== w[i - 1]) this.room.emit('wob', { k: w[i] });
+    w.length = 0;
   }
 
   // The seeker points at prop k. Same answer shape for a decoy and a hider.
@@ -394,7 +444,7 @@ class HideGame extends ArcadeGame {
     const e = this.ent(player.id);
     if (!e || !data || typeof data !== 'object') return;
     if (e === this.seekerEnt) {
-      if (Number.isInteger(data.k) && Number.isFinite(data.a)) this._poke(e, data.k, data.a);
+      if (Number.isInteger(data.k) && Number.isFinite(data.a) && Math.abs(data.a) <= 4 * Math.PI) this._poke(e, data.k, data.a);
       if (Number.isFinite(data.p)) e.pitch = Math.max(-HD.MAX_PITCH, Math.min(HD.MAX_PITCH, data.p));
       return;
     }
@@ -403,7 +453,7 @@ class HideGame extends ArcadeGame {
       if (e.mode === MODE.SET) this._unsettle(e);
       else if (e.mode === MODE.ROAM) this._settle(e, nearestSpot(this.t, e.x, e.y, HD.SNAP_DIST, this.taken, e.type, true));
     }
-    if (data.w === 1) this._taunt(e);
+    if (data.w === 1) e.tauntReq = true; // handled in the next tick, with the haunting
   }
 
   // ---------------------------------------------------------------------------

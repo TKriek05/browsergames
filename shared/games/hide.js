@@ -43,16 +43,19 @@ export const HIDE_SCORE = Object.freeze({
   SURVIVE_EVERY: 15, // hider: +1 per this many seconds unfound in the seek phase
   SURVIVE_END: 3, // hider: still hidden when the time is up
   TAUNT: 1, // hider: a voluntary wobble (cooldown TAUNT_COOLDOWN)
-  TAUNT_COOLDOWN: 8,
+  TAUNT_COOLDOWN: 12,
 });
 
 // Haunting: random props (decoys AND hiders, uniformly) wobble or shift.
+// A hider moves the same way: one push ("shove") of SHIFT_S in the direction
+// they choose, at PROP_SPEED, one step per tick, then SHOVE_COOLDOWN rest.
+// Restless props wobble now and then in the rhythm of a taunting hider.
 export const HAUNT = Object.freeze({
   WOBBLES_PER_S: 0.35, // over the whole house
   SHIFTS_PER_S: 0.12,
   SHIFT_S: [0.4, 1.1], // how long a shift slides
-  HOME_PULL: 0.6, // a shift points back home when the prop is this far (0..1 of HOME_MAX)
-  HOME_MAX: 14,
+  SHOVE_COOLDOWN: 1.6,
+  RESTLESS: 3, // props per round that wobble like a taunting hider
 });
 
 // Prop types: r = footprint radius (collision + pointing), h = height.
@@ -75,10 +78,11 @@ export const PROP = Object.freeze(Object.fromEntries(PROP_TYPES.map((t, i) => [t
 
 export const quant = (v) => Math.round(v * HD.Q) / HD.Q;
 export const yawOf = (step) => (step / 16) * Math.PI * 2;
+// O(1), also for absurd inputs (a loop would never end for 1e300).
 export const wrapAngle = (a) => {
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
+  if (a >= -Math.PI && a <= Math.PI) return a;
+  if (!Number.isFinite(a)) return 0;
+  return a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2));
 };
 
 // ---------------------------------------------------------------------------

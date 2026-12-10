@@ -5,7 +5,7 @@
 // poses (what every seeker sees), which props were found, which props it
 // poked already and how much each prop moved lately. It never sees which
 // prop is a player. Hider bots may see the other hiders (like human hiders).
-import { HD, PROP_TYPES, nearestSpot } from '../../shared/games/hide.js';
+import { HD, PROP_TYPES } from '../../shared/games/hide.js';
 import { NAV_FAR } from './hide-nav.js';
 
 // Per level: walking speed factor, reaction (s), how much a moved prop
@@ -16,10 +16,13 @@ const SEEK_LEVEL = {
   hard: { run: true, think: 0.3, suspicion: 5, skip: 0.05, wander: 0 },
 };
 const HIDE_LEVEL = {
-  easy: { far: 0, delay: [1, 3], taunt: 0 },
-  normal: { far: 0.5, delay: [2, 6], taunt: 1 / 45 },
-  hard: { far: 1, delay: [3, 9], taunt: 1 / 22 },
+  easy: { far: 0, delay: [1, 3], taunt: 0, maxTaunts: 0 },
+  normal: { far: 0.5, delay: [2, 6], taunt: 1 / 60, maxTaunts: 1 },
+  hard: { far: 1, delay: [3, 9], taunt: 1 / 30, maxTaunts: 2 },
 };
+const TOP = 8; // a hider bot picks at random among its best TOP props (no predictable corner)
+const topK = new Int16Array(TOP);
+const topS = new Float64Array(TOP);
 
 export function createHideBot(nav) {
   return { field: nav.newField(), target: -1, think: 0, wait: 0, dir: { x: 0, y: 0 }, stuck: 0, lastX: 0, lastY: 0, out: { ax: 0, ay: 0, run: false, yaw: 0, pitch: 0, poke: -1, settle: false, taunt: false } };
@@ -51,7 +54,7 @@ export function stepSeekBot(b, e, pub, nav, level, dt, rng) {
     b.target = pickTarget(e, pub, L, rng);
     b.think = L.think;
     if (b.target < 0) return o;
-    nav.field(b.field, t.x[b.target], t.y[b.target], true);
+    nav.field(b.field, t.x[b.target], t.y[b.target], true, t.r[b.target] + HD.SEEK_R + 4);
     b.stuck = 0;
   }
   const k = b.target;
@@ -120,10 +123,11 @@ export function stepHiderBot(b, e, game, nav, level, dt, rng) {
   o.taunt = false;
   const t = game.t;
   if (e.mode === 1 /* SET */) {
-    if (game.seeking && L.taunt > 0 && e.tauntCd <= 0) {
+    // Rarely, and a few times per round at most (a busy prop would stand out).
+    if (game.seeking && e.taunts < L.maxTaunts && e.tauntCd <= 0) {
       const s = game.seekerEnt;
       const far = s ? Math.hypot(s.x - e.x, s.y - e.y) : 999;
-      if (far > 90 && rng() < L.taunt * dt * 30) o.taunt = true;
+      if (far > 90 && rng() < L.taunt * dt) o.taunt = true;
     }
     return o;
   }
@@ -154,8 +158,8 @@ export function stepHiderBot(b, e, game, nav, level, dt, rng) {
 function pickSpot(e, game, L, rng) {
   const t = game.t;
   const sp = game.map.seekerSpawn;
-  let best = -1;
-  let bestScore = -Infinity;
+  topS.fill(-Infinity);
+  topK.fill(-1);
   for (let i = 0; i < t.count; i++) {
     if (game.taken[i]) continue;
     const fromSeeker = Math.hypot(t.x[i] - sp.x, t.y[i] - sp.y);
@@ -166,16 +170,33 @@ function pickSpot(e, game, L, rng) {
       if (o !== e && o.spot !== 255) crowd += Math.max(0, 30 - Math.hypot(t.x[o.spot] - t.x[i], t.y[o.spot] - t.y[i]));
     }
     const score = fromSeeker * L.far - fromMe * (1 - L.far) * 0.5 - crowd + rng() * 40;
-    if (score > bestScore) {
-      bestScore = score;
-      best = i;
+    let j = TOP - 1;
+    if (score <= topS[j]) continue;
+    while (j > 0 && topS[j - 1] < score) {
+      topS[j] = topS[j - 1];
+      topK[j] = topK[j - 1];
+      j--;
     }
+    topS[j] = score;
+    topK[j] = i;
   }
-  return best;
+  let n = 0;
+  while (n < TOP && topK[n] >= 0) n++;
+  return n ? topK[Math.floor(rng() * n)] : -1;
 }
 
-// Out of time in the hide phase: the nearest free prop of any kind.
-export function snapSpot(game, e) {
-  return nearestSpot(game.t, e.x, e.y, 1e4, game.taken, e.type, true);
+// Out of time in the hide phase (or AFK): a free prop chosen at random with
+// the secret stream, NOT the nearest one to the public spawn.
+export function snapSpot(game) {
+  const t = game.t;
+  let free = 0;
+  for (let i = 0; i < t.count; i++) if (!game.taken[i]) free++;
+  if (!free) return -1;
+  let pick = Math.floor(game.brng() * free);
+  for (let i = 0; i < t.count; i++) {
+    if (game.taken[i]) continue;
+    if (pick-- === 0) return i;
+  }
+  return -1;
 }
 

@@ -52,8 +52,10 @@ export function createNav(map, radius) {
 
     // Distance (in steps) from every cell to the target point (x, y).
     // `useProps`: walk around props (the seeker) or only around solids.
-    field(out, x, y, useProps) {
+    // Cells within `clear` of the target ignore props (the target itself is one).
+    field(out, x, y, useProps, clear = 0) {
       const grid = useProps ? blocked : walls;
+      const cl2 = clear * clear;
       out.fill(FAR);
       const start = this.cellOf(x, y);
       let head = 0;
@@ -72,9 +74,12 @@ export function createNav(map, radius) {
           const ny = cy + oy;
           if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
           const n = ny * cols + nx;
-          if (grid[n] || out[n] <= d) continue;
+          if (out[n] <= d) continue;
+          const near = cl2 > 0 && ((nx + 0.5) * CELL - x) ** 2 + ((ny + 0.5) * CELL - y) ** 2 < cl2;
+          const g = near ? walls : grid;
+          if (g[n]) continue;
           // No cutting corners past a blocked cell.
-          if (ox && oy && (grid[cy * cols + nx] || grid[ny * cols + cx])) continue;
+          if (ox && oy && (g[cy * cols + nx] || g[ny * cols + cx])) continue;
           out[n] = d;
           queue[tail++] = n;
         }

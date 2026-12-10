@@ -60,7 +60,7 @@ export function createGame() {
   let pitch = -0.15;
   let sentPitch = 0;
   let lookAt = 0;
-  let ctl = 'none'; // what we predict: 'seek' (walking), 'ghost' (roaming hider), 'prop' (our prop sliding), 'none'
+  let ctl = 'none'; // what we send input for: 'seek' (walking), 'ghost' (roaming hider), 'shove' (push our prop), 'none'
   let ctlSpot = -1;
   let prevA = false;
   let prevY = false;
@@ -96,7 +96,7 @@ export function createGame() {
     if (!t) return;
     if (ctl === 'seek') stepMover(st, i.ax, i.ay, i.buttons & BTN.Y ? HD.RUN_SPEED : HD.SEEK_SPEED, HD.DT, map, HD.SEEK_R, t, -1);
     else if (ctl === 'ghost') stepMover(st, i.ax, i.ay, HD.GHOST_SPEED, HD.DT, map, HD.GHOST_R);
-    else if (ctl === 'prop' && (i.ax !== 0 || i.ay !== 0)) stepMover(st, i.ax, i.ay, HD.PROP_SPEED, HD.DT, map, t.r[ctlSpot], t, ctlSpot);
+    // 'shove': the server moves our prop like a haunting push; nothing to predict.
   }
 
   const mySlot = () => {
@@ -121,7 +121,7 @@ export function createGame() {
     if (latest && amSeeker() && latest.phase === PH.SEEK) next = 'seek';
     else if (h && h.mode === MODE.ROAM && latest.phase === PH.HIDE) next = 'ghost';
     else if (h && h.mode === MODE.SET && latest.phase === PH.SEEK) {
-      next = 'prop';
+      next = 'shove';
       spot = h.spot;
     }
     if (next !== ctl || spot !== ctlSpot) {
@@ -400,8 +400,8 @@ export function createGame() {
       if (L.phase === PH.END || (me < 0 && L.phase === PH.HIDE)) cam = { mode: 'overview' };
       else if (seeker) cam = { mode: 'first', x: px, y: py, yaw, pitch };
       else if (mine && mine.mode !== MODE.FOUND) {
-        const ox = mine.mode === MODE.SET && ctl !== 'prop' ? t.sx[mine.spot] : px;
-        const oy = mine.mode === MODE.SET && ctl !== 'prop' ? t.sy[mine.spot] : py;
+        const ox = mine.mode === MODE.SET ? t.sx[mine.spot] : px;
+        const oy = mine.mode === MODE.SET ? t.sy[mine.spot] : py;
         cam = { mode: 'third', x: ox, y: oy, yaw, pitch };
       } else if (L.seeker !== 255 && L.phase !== PH.HIDE) cam = { mode: 'third', x: sx, y: sy, yaw: syaw, pitch: -0.25 };
       else cam = { mode: 'overview' };
@@ -416,12 +416,8 @@ export function createGame() {
 
       // Props (our own sliding prop at its predicted place).
       for (let k = 0; k < t.count; k++) {
-        let x = t.sx[k];
-        let y = t.sy[k];
-        if (ctl === 'prop' && k === ctlSpot && ready) {
-          x = px;
-          y = py;
-        }
+        const x = t.sx[k];
+        const y = t.sy[k];
         const flash = k === aimTarget ? 0.32 : k === takeTarget ? 0.28 : 0;
         if (scene) scene.prop(k, t.type[k], x, y, t.yaw[k], reduced ? 0 : t.hop[k], 1, flash);
         else flat.prop(t.type[k], x, y, flash > 0);
@@ -447,8 +443,8 @@ export function createGame() {
             } else flat.ring(gx, gy, color);
             labels.push([gx, gy, PROP_TYPES[type].h + 3, isMe ? 'jij' : nameOf(h.slot), color]);
           } else if (h.spot < t.count && h.mode === MODE.SET) {
-            const gx = isMe && ctl === 'prop' && ready ? px : t.sx[h.spot];
-            const gy = isMe && ctl === 'prop' && ready ? py : t.sy[h.spot];
+            const gx = t.sx[h.spot];
+            const gy = t.sy[h.spot];
             (scene ?? flat).ring(gx, gy, t.r[h.spot] + 2, color);
             labels.push([gx, gy, PROP_TYPES[t.type[h.spot]].h + 3, isMe ? 'jij' : nameOf(h.slot), color]);
           }
@@ -491,7 +487,7 @@ export function createGame() {
       } else if (mine && mine.mode === MODE.SET) {
         const what = PROP_TYPES[t.type[mine.spot]]?.name ?? '';
         if (L.phase === PH.HIDE) hud.hint(`Je bent een ${what}. Spatie = toch een andere plek`);
-        else hud.status(`Je bent een ${what} · stil = onzichtbaar · WASD schuift (de zoeker ziet het) · Shift = wiebel +1`, '#9fe08a');
+        else hud.status(`Je bent een ${what} · stil = onzichtbaar · WASD = een duwtje (de zoeker ziet het) · Shift = wiebel +1`, '#9fe08a');
       } else if (mine && mine.mode === MODE.FOUND && L.phase === PH.SEEK) hud.status('Gevonden · je kijkt mee', '#ff8a6a');
       else if (me < 0) hud.status('Je kijkt mee', '#ffffff');
 

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import hide from '../server/games/hide.js';
 import { PropFeed, PROPS_PER_SNAP, VIEW } from '../server/games/hide-view.js';
-import { HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, PROP_TYPES, generateSpots, stepMover, pokeReach, blocked, rayProp } from '../shared/games/hide.js';
+import { HAUNT, wrapAngle, HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, PROP_TYPES, generateSpots, stepMover, pokeReach, blocked, rayProp } from '../shared/games/hide.js';
 import { HIDE_MAPS } from '../shared/maps/hide-maps.js';
 import { ByteWriter, ByteReader } from '../shared/binary.js';
 import { createRng } from '../shared/rng.js';
@@ -243,7 +243,11 @@ test('NO LEAK: a taunt looks like haunting and its points stay hidden until the 
   const before = decode(snap(game, VIEW.PUBLIC)).players.map((p) => p.score);
   room.events.length = 0;
   game.onAction(hiders[0].player, { w: 1 });
-  assert.deepEqual(room.events, [{ e: 'wob', k: hiders[0].spot }]);
+  assert.deepEqual(room.events, [], 'nothing straight from the socket message (timing would tell)');
+  tick(game, room);
+  const wobs = room.events.filter((e) => e.e === 'wob');
+  assert.ok(wobs.some((e) => e.k === hiders[0].spot), 'sent with the haunting of the next tick');
+  for (const w of wobs) assert.deepEqual(Object.keys(w).sort(), ['e', 'k']);
   tick(game, room, 30 * 20);
   assert.deepEqual(decode(snap(game, VIEW.PUBLIC)).players.map((p) => p.score), before, 'no visible score change in the seek phase');
   ticksUntil(game, room, PH.REVEAL);
@@ -269,6 +273,7 @@ test('haunting moves decoys and hiders alike; the hider moves with its prop', ()
   for (let i = 0; i < 2000; i++) {
     room.events.length = 0;
     game._haunt(DT * 30);
+    game._flushWobs();
     for (const e of room.events) picked.add(e.k);
   }
   assert.ok(picked.has(hiders[1].spot) && picked.has(hiders[2].spot));
@@ -329,4 +334,52 @@ test('a hider slides its prop in the seek phase (and only then); the prop is sen
   assert.equal(e.x, game.t.x[k]);
   game.beginSnapshot();
   assert.ok([...game.feed.sel].includes(k));
+});
+
+test('absurd angles cannot hang the server (wrapAngle is O(1))', () => {
+  for (const a of [1e300, -1e300, 1e9, Infinity, NaN, 7, -7]) {
+    const w = wrapAngle(a);
+    assert.ok(w >= -Math.PI && w <= Math.PI, `${a} → ${w}`);
+  }
+  const { room, game } = staged([3, 10, 20]);
+  ticksUntil(game, room, PH.SEEK);
+  const left = game.phaseEnd;
+  game.onAction(game.seekerEnt.player, { k: 0, a: 1e300 });
+  assert.equal(game.phaseEnd, left, 'ignored');
+});
+
+test('a hider moves exactly like a haunting shove: same duration range, one step per tick', () => {
+  const { room, game, hiders } = staged([3, 10, 20]);
+  ticksUntil(game, room, PH.SEEK);
+  const e = hiders[0];
+  const k = e.spot;
+  let seq = 0;
+  const moves = [];
+  let px = game.t.x[k];
+  let py = game.t.y[k];
+  for (let i = 0; i < 90; i++) {
+    for (let j = 0; j < 3; j++) game.onInput(e.player, { seq: ++seq, buttons: 0, ax: 0.3, ay: 0.95, aim: 0 }); // flood inputs
+    tick(game, room);
+    const d = Math.hypot(game.t.x[k] - px, game.t.y[k] - py);
+    assert.ok(d <= HD.PROP_SPEED * DT * 1.1, `never more than one step per tick (${d})`);
+    moves.push(d > 1e-6);
+    px = game.t.x[k];
+    py = game.t.y[k];
+  }
+  const first = moves.indexOf(true);
+  let run = 0;
+  while (moves[first + run]) run++;
+  assert.ok(run * DT <= HAUNT.SHIFT_S[1] + DT * 2 && run * DT >= HAUNT.SHIFT_S[0] - DT * 2, `shove of ${run} ticks`);
+});
+
+test('an AFK hider lands on a random free prop, not the nearest one to the spawn', () => {
+  const spots = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const players = [human(0), human(1), human(2)];
+    const room = fakeRoom(players);
+    const game = hide.create(room, { map: 'huis', time: 90, hide: 15, seed });
+    ticksUntil(game, room, PH.SEEK);
+    for (const e of game.ents) if (e !== game.seekerEnt) spots.add(Math.hypot(game.t.x[e.spot] - game.map.hiderSpawn.x, game.t.y[e.spot] - game.map.hiderSpawn.y) > 40);
+  }
+  assert.ok(spots.has(true), 'some far from the spawn');
 });
