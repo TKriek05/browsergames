@@ -55,6 +55,7 @@ import artillery from './artillery.js';
 import fish from './fish.js';
 import kladder from './kladder.js';
 import archery from './archery.js';
+import tumble from './tumble.js';
 import { boardGame } from './board.js';
 import tictactoe from '../../shared/rules/tictactoe.js';
 import connect4 from '../../shared/rules/connect4.js';
@@ -73,7 +74,7 @@ import pesten from '../../shared/rules/pesten.js';
 const BOARD_RULES = [tictactoe, connect4, reversi, checkers, checkers4, chess, ludo, goose, battleship, memory, mines, pesten];
 
 // Custom modules (realtime or not) that are not generic board games.
-const REALTIME = [tag, duckshoot, tanks, kartrace, snake, paddle, breakout, invaders, rocks, blocks, ghosts, bomber, minigolf, paintball, quiz, penguins, artillery, fish, kladder, archery];
+const REALTIME = [tag, duckshoot, tanks, kartrace, snake, paddle, breakout, invaders, rocks, blocks, ghosts, bomber, minigolf, paintball, quiz, penguins, artillery, fish, kladder, archery, tumble];
 
 const MODULES = new Map([...REALTIME.map((m) => [m.id, m]), ...BOARD_RULES.map((rules) => [rules.id, boardGame(rules)])]);
 

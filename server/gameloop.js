@@ -73,7 +73,12 @@ export class GameLoop {
   sendSnapshot() {
     const room = this.room;
     if (!room.game) return;
-    if (room.module.realtime) {
+    if (room.module.realtime && room.game.snapshotPerPlayer) {
+      // Per recipient (e.g. only your own runner carries its full state).
+      for (const p of room.players) {
+        if (p.conn && !p.conn.backlogged) p.conn.sendRaw(this._binarySnapshot(p));
+      }
+    } else if (room.module.realtime) {
       // One binary buffer shared by every recipient; slow clients are skipped.
       const bytes = this._binarySnapshot();
       for (const p of room.players) {
@@ -89,14 +94,14 @@ export class GameLoop {
   sendSnapshotTo(conn, player) {
     const room = this.room;
     if (!room.game) return;
-    if (room.module.realtime) conn.sendRaw(this._binarySnapshot());
+    if (room.module.realtime) conn.sendRaw(this._binarySnapshot(player));
     else conn.send(S2C.SNAP, { tick: this.tick, time: room.now(), state: room.game.snapshot(player) });
   }
 
-  _binarySnapshot() {
+  _binarySnapshot(viewer = null) {
     const w = this.writer;
     writeSnapshotHeader(w, this.tick, this.room.now());
-    this.room.game.snapshot(w);
+    this.room.game.snapshot(w, viewer);
     return w.toBytes();
   }
 
