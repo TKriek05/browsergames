@@ -10,14 +10,14 @@ stap voor stap in [CLOUDPANEL.md](CLOUDPANEL.md).
 
 ### Route A (aanbevolen): Claude laten pushen
 
-Dit is inmiddels gebeurd: de branch `claude/ecstatic-carson-tmelbl` staat op GitHub. Krijgt Claude
+Dit is inmiddels gebeurd: de code staat op GitHub, op `main` (de default branch). De oude branch `claude/ecstatic-carson-tmelbl` blijft bestaan. Krijgt Claude
 later toch `403 Resource not accessible by integration`, dan mist de Claude GitHub App schrijfrechten:
 
 1. Ga naar <https://github.com/apps/claude/installations/select_target> en kies je account `TKriek05`.
 2. Kies *Only select repositories* → `browsergames` (of *All repositories*) en sla op.
    Controleer dat de app **Contents: Read and write** en **Pull requests: Read and write** krijgt.
 3. Koppel je GitHub-account (opnieuw) op <https://claude.ai/connect-github>.
-4. Zeg in de sessie: *"push het"*. Claude pusht dan de branch `claude/ecstatic-carson-tmelbl`.
+4. Zeg in de sessie: *"push het"*. Claude pusht dan de branch `main`.
 
 ### Route B: zelf pushen met de git-bundle (volledige geschiedenis)
 
