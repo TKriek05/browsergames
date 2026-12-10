@@ -6,7 +6,7 @@
 // bulletAt(): a straight line at BULLET_SPEED, cut short by the first
 // mountain on its path (bulletRange()).
 import { createRng } from '../rng.js';
-import { DIR_X, DIR_Y, PLANE, WORLD, CENTER, ARENA_R, HEADINGS, angleToHeading } from '../physics/dogfight.js';
+import { DIR_X, DIR_Y, PLANE, WORLD, CENTER, ARENA_R, HEADINGS } from '../physics/dogfight.js';
 
 export const DOG_RULES = {
   HP: 10,
@@ -187,7 +187,8 @@ export function viewTimeToAim(ms) {
 export function aimToViewTime(aim, now) {
   const k = Math.round((aim / Math.PI) * 32767) + 32767;
   const back = (((Math.round(now) - k) % MOD) + MOD) % MOD;
-  return now - back;
+  // A view time slightly in the future wraps to a huge `back`: treat it as now.
+  return back > MOD / 2 ? now : now - back;
 }
 
 export const posToU16 = (v) => Math.round(v * 32);
@@ -199,6 +200,5 @@ export const u8ToSpeed = (b) => PLANE.V_FLOOR + b / 4;
 export const modeOf = (key) => Math.max(0, DOG_MODE_KEYS.indexOf(key));
 
 // Spawn heading towards the centre for an arbitrary point (respawns).
-export const headingToCentre = (x, y) => angleToHeading(Math.atan2(CENTER - y, CENTER - x));
 
 export { WORLD, CENTER, ARENA_R };

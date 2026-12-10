@@ -49,7 +49,8 @@ export function stepDogBot(e, game, dt, rng) {
   let throttle = 0;
   let fire = false;
   let rocket = false;
-  const t = b.target && b.target.alive ? b.target : null;
+  // The target may have left the room (or been shot down) since we chose it.
+  const t = b.target && b.target.alive && game.ents.includes(b.target) ? b.target : null;
   if (t) {
     const ts = t.s;
     const dx = ts.x - s.x;

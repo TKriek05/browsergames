@@ -79,6 +79,12 @@ export function createGame() {
   const scratch = { x: 0, y: 0, depth: 0 };
   const mz = { x: 0, y: 0, h: 0 };
   const bp = { x: 0, y: 0 };
+  // Per-frame scratch (render() allocates nothing): the planes as shown,
+  // the camera target and the draw options.
+  const shownPool = Array.from({ length: 8 }, () => ({ p: null, x: 0, y: 0, h: 0, roll: 0, rdir: 0, bank: 0, me: false }));
+  const shown = [];
+  const follow = { x: 0, y: 0, hx: 1, hy: 0, bank: 0, v: 0 };
+  const planeOpts = { alpha: 1, flash: 0, v: 0, dt: 0, smokeLevel: 0, alt: 0 };
   let myBank = 0;
   // Client bullets: [x, y, h, range, t0 (server ms), slot, own (1 = render in the present)]
   const bullets = new Float64Array(MAX_BULLETS * 7);
@@ -89,6 +95,7 @@ export function createGame() {
     get hud() { return hud; }, get scene() { return scene; }, get flat() { return flat; }, get view() { return view; },
     get latest() { return latest; }, get scores() { return scores; }, get islands() { return islands; },
     get banner() { return banner; }, get playStart() { return playStart; }, get hurt() { return hurt; },
+    get reducedMotion() { return reducedMotion; },
     feed, mouse, scratch,
     get predictor() { return predictor; },
     mySlot: () => mySlot(), myPlane: () => myPlane(), iAmLocked: () => iAmLocked(),
@@ -105,7 +112,11 @@ export function createGame() {
     const me = session.myPlayer;
     return me && me.role === 'player' ? me.slot : -1;
   };
-  const playerBySlot = (slot) => session.room?.players.find((p) => p.slot === slot) ?? null;
+  const playerBySlot = (slot) => {
+    const players = session.room?.players;
+    if (players) for (const p of players) if (p.slot === slot) return p;
+    return null;
+  };
   const nameOf = (slot) => playerBySlot(slot)?.name ?? '?';
   const hexOf = (slot) => PLAYER_COLORS[playerBySlot(slot)?.color ?? slot % PLAYER_COLORS.length].hex;
   const find = (list, slot) => {
@@ -348,7 +359,7 @@ export function createGame() {
       const predicted = mine?.alive && predictor.ready;
 
       // Positions of every plane this frame.
-      const shown = [];
+      shown.length = 0;
       if (sample) {
         const a = sample.a.state;
         const b = sample.b.state;
@@ -379,15 +390,22 @@ export function createGame() {
             banks.set(pb.slot, bank);
           }
           const live = find(latest.planes, pb.slot) ?? pb;
-          shown.push({ p: live, x, y, h, roll, rdir, bank, me: pb.slot === me });
+          const q = shownPool[shown.length];
+          q.p = live; q.x = x; q.y = y; q.h = h; q.roll = roll; q.rdir = rdir; q.bank = bank; q.me = pb.slot === me;
+          shown.push(q);
         }
       }
 
       const focus = focusPlane();
-      const fs = focus ? shown.find((q) => q.p.slot === focus.slot) : null;
+      let fs = null;
+      if (focus) for (const q of shown) if (q.p.slot === focus.slot) fs = q;
       if (scene) {
-        const follow = fs && fs.p.alive ? { x: fs.x, y: fs.y, hx: Math.cos(fs.h), hy: Math.sin(fs.h), bank: fs.bank, v: fs.p.v } : null;
-        if (!scene.begin(follow, frameDt)) return;
+        const chase = fs && fs.p.alive;
+        if (chase) {
+          follow.x = fs.x; follow.y = fs.y; follow.hx = Math.cos(fs.h); follow.hy = Math.sin(fs.h);
+          follow.bank = fs.bank; follow.v = fs.p.v;
+        }
+        if (!scene.begin(chase ? follow : null, frameDt)) return;
       } else {
         flat.begin(fs ? fs.x : 800, fs ? fs.y : 800, islands);
       }
@@ -401,11 +419,13 @@ export function createGame() {
         const rollTicks = PLANE.ROLL_TICKS - q.roll;
         if (q.roll > PLANE.ROLL_TICKS - PLANE.ROLL_ACTIVE) bank += (q.rdir ? -1 : 1) * TAU * (rollTicks / PLANE.ROLL_ACTIVE);
         if (scene) {
-          const alpha2 = q.p.shield ? 0.45 + 0.25 * Math.sin(t * 18) : 1;
+          // Spawn shield: see-through, flickering unless motion is reduced.
+          const alpha2 = q.p.shield ? (reducedMotion ? 0.55 : 0.45 + 0.25 * Math.sin(t * 18)) : 1;
           const smokeLevel = q.p.hp <= 2 ? 2 : q.p.hp <= 5 ? 1 : 0;
           const alt = (q.p.slot - 2.5) * 0.5 + (reducedMotion ? 0 : Math.sin(t * 1.3 + q.p.slot) * 0.5);
-          const mat = scene.plane(q.p.slot, q.x, q.y, Math.cos(q.h), Math.sin(q.h), bank, (PLANE.V_CRUISE - q.p.v) * 0.004, rgb(color),
-            { alpha: alpha2, v: q.p.v, dt: frameDt, smokeLevel, alt });
+          planeOpts.alpha = alpha2; planeOpts.v = q.p.v; planeOpts.dt = frameDt;
+          planeOpts.smokeLevel = smokeLevel; planeOpts.alt = alt;
+          const mat = scene.plane(q.p.slot, q.x, q.y, Math.cos(q.h), Math.sin(q.h), bank, (PLANE.V_CRUISE - q.p.v) * 0.004, rgb(color), planeOpts);
           if (q.me && myGunFlash) scene.muzzle(mat, q.p.v);
           else if (!q.me && q.p.gun === PLANE.FIRE_TICKS - 1 && Math.random() < 0.5) scene.muzzle(mat, q.p.v);
         } else flat.plane(q.x, q.y, q.h, color);

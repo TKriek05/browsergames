@@ -49,10 +49,26 @@ export function createDogScene(canvas, { reducedMotion }) {
   const fire = createParticles3D(700, { reducedMotion }); // muzzle flashes, fire, sparks
   const smoke = createParticles3D(1200, { reducedMotion }); // smoke, splashes, debris
   const TRACER_PTS = 4;
+  const TRACER_GAP = 2.4; // world units between the points of a tracer's tail
   const tracerData = new Float32Array(MAX_TRACERS * TRACER_PTS * 8);
   let tracerCount = 0;
   const trails = Array.from({ length: 8 }, () => ({ pts: new Float32Array(TRAIL_LEN * 2 * 4), head: 0, n: 0, acc: 0 }));
   const trailData = new Float32Array(8 * (TRAIL_LEN - 1) * 2 * 12 * FLOATS_PER_VERTEX);
+  let trailOut = 0; // floats written into trailData this frame
+  // One white, upward-facing vertex of a contrail ribbon.
+  function trailPut(x, y, z) {
+    const d = trailData;
+    let o = trailOut;
+    d[o++] = x; d[o++] = y; d[o++] = z;
+    d[o++] = 0; d[o++] = 1; d[o++] = 0;
+    d[o++] = 1; d[o++] = 1; d[o++] = 1;
+    d[o++] = 1; d[o++] = 0;
+    trailOut = o;
+  }
+  function trailQuad(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) {
+    trailPut(ax, ay, az); trailPut(bx, by, bz); trailPut(cx, cy, cz);
+    trailPut(ax, ay, az); trailPut(cx, cy, cz); trailPut(dx, dy, dz);
+  }
   const trailMesh = r.mesh(new Float32Array(trailData.length));
   const wrecks = Array.from({ length: 8 }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, spin: 0, roll: 0, t: 0, color: DARK }));
   const m = create();
@@ -207,7 +223,9 @@ export function createDogScene(canvas, { reducedMotion }) {
     },
 
     // hx/hy: heading direction; bank (rad, + = right wing down); roll: extra spin of an evasive roll.
-    plane(slot, x, y, hx, hy, bank, pitch, color, { alpha = 1, flash = 0, v = 52, dt = 0, smokeLevel = 0, alt = 0 } = {}) {
+    // opts: { alpha, flash, v, dt, smokeLevel, alt } (reused by the caller, so not destructured with defaults).
+    plane(slot, x, y, hx, hy, bank, pitch, color, opts) {
+      const { alpha, flash, v, dt, smokeLevel, alt } = opts;
       const yy = FLY_Y + alt;
       planeMatrix(pm, x, yy, y, hx, hy, bank, pitch, PLANE_SCALE);
       r.draw(plane, pm, color, alpha, flash);
@@ -260,9 +278,9 @@ export function createDogScene(canvas, { reducedMotion }) {
       if (tracerCount >= MAX_TRACERS) return;
       for (let k = 0; k < TRACER_PTS; k++) {
         const o = (tracerCount * TRACER_PTS + k) * 8;
-        tracerData[o] = x - dx * k * 2.4;
+        tracerData[o] = x - dx * k * TRACER_GAP;
         tracerData[o + 1] = FLY_Y + 0.3;
-        tracerData[o + 2] = y - dy * k * 2.2;
+        tracerData[o + 2] = y - dy * k * TRACER_GAP;
         tracerData[o + 3] = k === 0 ? 1 : color[0];
         tracerData[o + 4] = k === 0 ? 0.95 : color[1];
         tracerData[o + 5] = k === 0 ? 0.7 : color[2];
@@ -318,17 +336,7 @@ export function createDogScene(canvas, { reducedMotion }) {
         r.draw(plane, m, w.color);
       }
       // Contrails: tapering white ribbons (a vertical and a flat strip per segment).
-      let o = 0;
-      const put = (x, y, z) => {
-        trailData[o++] = x; trailData[o++] = y; trailData[o++] = z;
-        trailData[o++] = 0; trailData[o++] = 1; trailData[o++] = 0;
-        trailData[o++] = 1; trailData[o++] = 1; trailData[o++] = 1;
-        trailData[o++] = 1; trailData[o++] = 0;
-      };
-      const quad = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) => {
-        put(ax, ay, az); put(bx, by, bz); put(cx, cy, cz);
-        put(ax, ay, az); put(cx, cy, cz); put(dx, dy, dz);
-      };
+      trailOut = 0;
       for (const tr of trails) {
         for (let i = 0; i < tr.n - 1; i++) {
           const ia = (tr.head - 1 - i + TRAIL_LEN) % TRAIL_LEN;
@@ -347,12 +355,12 @@ export function createDogScene(canvas, { reducedMotion }) {
             let px = bz - az, pz = -(bx - ax);
             const pl = Math.sqrt(px * px + pz * pz) || 1;
             px /= pl; pz /= pl;
-            quad(ax, ay - wa, az, bx, by - wb, bz, bx, by + wb, bz, ax, ay + wa, az);
-            quad(ax - px * wa, ay, az - pz * wa, ax + px * wa, ay, az + pz * wa, bx + px * wb, by, bz + pz * wb, bx - px * wb, by, bz - pz * wb);
+            trailQuad(ax, ay - wa, az, bx, by - wb, bz, bx, by + wb, bz, ax, ay + wa, az);
+            trailQuad(ax - px * wa, ay, az - pz * wa, ax + px * wa, ay, az + pz * wa, bx + px * wb, by, bz + pz * wb, bx - px * wb, by, bz - pz * wb);
           }
         }
       }
-      trailData.fill(0, o);
+      trailData.fill(0, trailOut);
       r.update(trailMesh, trailData);
       compose(m, 0, 0, 0);
       r.draw(trailMesh, m, undefined, 0.55);

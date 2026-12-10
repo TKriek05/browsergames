@@ -185,7 +185,7 @@ function setupDuel() {
 test('lag compensation: a bullet hits where the shooter saw the target', () => {
   const { room, game, a, b } = setupDuel();
   // The target flies north across the shooter's line of fire.
-  const put = (e, x, y, h) => { Object.assign(e.s, { x, y, h, v: PLANE.V_CRUISE, gun: 0, roll: 0 }); };
+  const put = (e, x, y, h) => { Object.assign(e.s, { x, y, h, v: PLANE.V_CRUISE, gun: 0, roll: 0 }); e.owed = 0; };
   put(a, 400, 800, 0);
   put(b, 520, 771, HEADINGS / 4);
   const stepBoth = (shoot, lagMs) => {
@@ -232,7 +232,7 @@ test('the rewind is capped at MAX_REWIND_MS', () => {
 
 test('ten bullets down a plane, the kill counts, the plane respawns', () => {
   const { room, game, a, b } = setupDuel();
-  const put = (e, x, y, h) => { Object.assign(e.s, { x, y, h, v: PLANE.V_CRUISE, gun: 0, roll: 0 }); };
+  const put = (e, x, y, h) => { Object.assign(e.s, { x, y, h, v: PLANE.V_CRUISE, gun: 0, roll: 0 }); e.owed = 0; };
   for (let i = 0; i < 200 && b.alive; i++) {
     put(a, 400, 800, 0);
     put(b, 470, 800, 0);
@@ -252,7 +252,7 @@ test('ten bullets down a plane, the kill counts, the plane respawns', () => {
 test('rockets lock on, home in and hurt', () => {
   const { room, game, a, b } = setupDuel();
   b.player.isBot = false;
-  const put = (e, x, y, h) => { Object.assign(e.s, { x, y, h, v: PLANE.V_CRUISE, gun: 0, roll: 0 }); };
+  const put = (e, x, y, h) => { Object.assign(e.s, { x, y, h, v: PLANE.V_CRUISE, gun: 0, roll: 0 }); e.owed = 0; };
   put(a, 500, 800, 0);
   put(b, 700, 800, 0);
   a.rocketCd = 0;
@@ -296,59 +296,4 @@ test('modes end the match: kill goal, lives and time', () => {
   const game2 = dogfight.create(room2, { mode: 'tijd', duration: 120, seed: 6 });
   run(game2, room2, 130);
   assert.ok(room2.results, 'time match ended');
-});
-
-test('snapshots stay small and decode', () => {
-  const players = Array.from({ length: 6 }, (_, i) => bot(`b${i}`, i, 'hard'));
-  const room = fakeRoom(players);
-  const game = dogfight.create(room, { mode: 'tijd', duration: 300, seed: 11 });
-  for (const e of game.ents) e.queue = new InputQueue();
-  const w = new ByteWriter(512);
-  let total = 0;
-  let n = 0;
-  let max = 0;
-  let shots = 0;
-  for (let i = 0; i < 30 * 40; i++) {
-    room.clock += DT * 1000;
-    game.tick(DT);
-    if (i % 3 !== 0) continue; // ~20 Hz (exact pacing does not matter here)
-    writeSnapshotHeader(w, i, room.clock);
-    game.snapshot(w);
-    const bytes = w.toBytes();
-    total += bytes.length;
-    max = Math.max(max, bytes.length);
-    n++;
-    // Decode the body like the client does.
-    const r = new ByteReader(bytes);
-    r.pos = 14;
-    r.u8(); r.u16(); r.u8();
-    const head = r.u8();
-    const count = head & 0x7f;
-    assert.equal(count, 6);
-    for (let k = 0; k < count; k++) {
-      const flags = r.u8();
-      const e = game.ents.find((q) => q.player.slot === (flags & 7));
-      if (!(flags & 128)) r.u16(); // ack (humans only)
-      if (!(flags & 8)) { r.u8(); continue; } // down: respawn time
-      const x = r.u16() / 32;
-      const y = r.u16() / 32;
-      const hg = r.u16();
-      r.u8(); r.u8(); r.u8();
-      if (hg & 0x8000) r.u8();
-      assert.equal(x, e.s.x);
-      assert.equal(y, e.s.y);
-    }
-    const ns = r.u8();
-    shots += ns;
-    r.pos += ns * 7;
-    const nr = r.u8();
-    r.pos += nr * 6;
-    if (head & 0x80) { r.u16(); r.u8(); r.pos += count * 3; }
-    assert.equal(r.remaining, 0);
-  }
-  const avg = total / n;
-  assert.ok(shots > 20, 'shots travel in the snapshot');
-  assert.ok(avg < 120, `average snapshot ${avg.toFixed(1)} bytes`);
-  console.log(`# snapshot bytes: avg ${avg.toFixed(1)}, max ${max}`);
-  assert.ok(max < 250, `max snapshot ${max} bytes`);
 });

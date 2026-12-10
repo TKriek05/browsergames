@@ -1,9 +1,11 @@
 // Luchtgevecht: machine-gun bullets with lag compensation, and homing rockets.
 //
 // Bullets live in preallocated typed arrays (no allocations per shot). Each
-// bullet remembers the shooter's view lag: it is tested against the targets
-// as the shooter saw them (now - lag, from server/lagcomp.js), so you hit
-// what you aimed at even with 100+ ms of ping. New shots are kept in a small
+// bullet keeps the shooter's view lag from the moment it was fired (fixed for
+// its whole flight): it is tested against the targets as the shooter saw them
+// (now - lag, from server/lagcomp.js), so you hit what you aimed at even with
+// 100+ ms of ping. The history's z holds 1 while a plane was untouchable
+// (rolling or spawn shield), so that is rewound too. New shots are kept in a small
 // list until the next snapshot carries them to the clients.
 import { DOG_RULES as R, bulletRange, muzzleOf, segDist2 } from '../../shared/games/dogfight.js';
 import { DIR_X, DIR_Y, isRolling } from '../../shared/physics/dogfight.js';
@@ -30,10 +32,12 @@ export class ShotPool {
     this.pY = new Float32Array(PENDING);
     this.pH = new Uint16Array(PENDING);
     this.pTick = new Uint32Array(PENDING);
-    // Rewound target positions per shooter slot (filled per tick).
-    this.seenX = new Float32Array(SLOTS * SLOTS);
-    this.seenY = new Float32Array(SLOTS * SLOTS);
-    this.seenOk = new Uint8Array(SLOTS * SLOTS);
+    // Rewound targets for one (shooter, lag) pair, per target slot. Bullets of
+    // one burst share their lag, so this is refilled only when it changes.
+    this.seenX = new Float32Array(SLOTS);
+    this.seenY = new Float32Array(SLOTS);
+    this.seenSafe = new Uint8Array(SLOTS);
+    this.seenOk = new Uint8Array(SLOTS);
     this.tmp = { x: 0, y: 0, h: 0, z: 0 };
     this.p0 = { x: 0, y: 0 };
     this.p1 = { x: 0, y: 0 };
@@ -66,24 +70,13 @@ export class ShotPool {
   }
 
   // Advance every bullet one tick and judge hits. onHit(target, shooterSlot).
-  step(dt, now, ents, history, onHit) {
+  // A target counts as untouchable when it was rolling or shielded at the
+  // rewound time (or, without history, now: isSafe(target)).
+  step(dt, now, ents, history, onHit, isSafe) {
     if (!this.count) return;
-    // Where each shooter saw each target: rewound by that shooter's lag.
-    this.seenOk.fill(0);
-    for (const shooter of ents) {
-      const s = shooter.player.slot;
-      const time = history.clampTime(now - shooter.lag, now);
-      for (const t of ents) {
-        if (t === shooter || !t.alive) continue;
-        const k = s * SLOTS + t.player.slot;
-        if (history.positionAt(t.player.slot + 1, time, this.tmp)) {
-          this.seenX[k] = this.tmp.x;
-          this.seenY[k] = this.tmp.y;
-          this.seenOk[k] = 1;
-        }
-      }
-    }
     const r2 = R.HIT_RADIUS * R.HIT_RADIUS;
+    let cacheOwner = -1;
+    let cacheLag = -1;
     for (let i = this.count - 1; i >= 0; i--) {
       const a0 = this.age[i];
       const a1 = a0 + dt;
@@ -98,17 +91,39 @@ export class ShotPool {
       const x1 = this.x[i] + DIR_X[h] * d1;
       const y1 = this.y[i] + DIR_Y[h] * d1;
       const s = this.owner[i];
+      if (s !== cacheOwner || this.lag[i] !== cacheLag) {
+        cacheOwner = s;
+        cacheLag = this.lag[i];
+        this._rewind(s, history.clampTime(now - cacheLag, now), ents, history);
+      }
       let hit = null;
       for (const t of ents) {
-        if (!t.alive || t.player.slot === s || t.shield > 0 || isRolling(t.s)) continue;
-        const k = s * SLOTS + t.player.slot;
-        // A shooter that left (or a brand-new target) has no rewound position: use now.
-        const px = this.seenOk[k] ? this.seenX[k] : t.s.x;
-        const py = this.seenOk[k] ? this.seenY[k] : t.s.y;
+        if (!t.alive || t.player.slot === s) continue;
+        const k = t.player.slot;
+        // A brand-new target has no rewound position: use now.
+        const ok = this.seenOk[k];
+        if (ok ? this.seenSafe[k] : isSafe(t)) continue;
+        const px = ok ? this.seenX[k] : t.s.x;
+        const py = ok ? this.seenY[k] : t.s.y;
         if (segDist2(x0, y0, x1, y1, px, py) <= r2) { hit = t; break; }
       }
       if (hit) onHit(hit, s, x1, y1);
       if (hit || gone) this._remove(i);
+    }
+  }
+
+  // Fill seen* with every target as shooter slot `s` saw it at `time`.
+  _rewind(s, time, ents, history) {
+    this.seenOk.fill(0);
+    for (const t of ents) {
+      if (t.player.slot === s || !t.alive) continue;
+      const k = t.player.slot;
+      if (history.positionAt(k + 1, time, this.tmp)) {
+        this.seenX[k] = this.tmp.x;
+        this.seenY[k] = this.tmp.y;
+        this.seenSafe[k] = this.tmp.z >= 0.5 ? 1 : 0;
+        this.seenOk[k] = 1;
+      }
     }
   }
 

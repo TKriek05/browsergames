@@ -13,8 +13,9 @@ import { ShotPool, RocketPool } from './dogfight-shots.js';
 import { createDogBot, stepDogBot } from './dogfight-bots.js';
 import { ARCADE_PHASE } from '../../shared/games/arcade.js';
 import { BTN } from '../../shared/messages.js';
+import { INPUT_CREDIT_MAX } from '../../shared/constants.js';
 import {
-  createPlaneState, stepPlane, STEP, DIR_X, DIR_Y, PLANE,
+  createPlaneState, stepPlane, isRolling, STEP, DIR_X, DIR_Y, PLANE,
 } from '../../shared/physics/dogfight.js';
 import {
   DOG_RULES as R, DOG_MODE, DOG_FLAG, ISLAND_COUNTS, makeIslands, obstaclesOf, spawnPoints,
@@ -53,7 +54,7 @@ class DogfightGame extends ArcadeGame {
       s: createPlaneState(),
       alive: false, hp: R.HP, respawn: 0, shield: 0, lives: R.LIVES,
       kills: 0, deaths: 0, lastHitBy: null, lastHitAt: -Infinity,
-      lag: 0, lockTarget: null, lockTicks: 0, rocketCd: 0,
+      lag: 0, inAx: 0, inAy: 0, inBtn: 0, owed: 0, lockTarget: null, lockTicks: 0, rocketCd: 0,
       bot: createDogBot(),
     };
     if (this.phase === ARCADE_PHASE.PLAY) e.respawn = LATE_JOIN_S;
@@ -70,7 +71,10 @@ class DogfightGame extends ArcadeGame {
     if (e) {
       this.rockets.drop(e);
       for (const o of this.ents) if (o.lockTarget === e) { o.lockTarget = null; o.lockTicks = 0; }
-      for (const o of this.ents) if (o.lastHitBy === e) o.lastHitBy = null;
+      for (const o of this.ents) {
+        if (o.lastHitBy === e) o.lastHitBy = null;
+        if (o.bot.target === e) o.bot.target = null;
+      }
     }
     super.onLeave(player);
     this.scoresDirty = true;
@@ -97,6 +101,7 @@ class DogfightGame extends ArcadeGame {
     e.lockTarget = null;
     e.lockTicks = 0;
     e.rocketCd = 2;
+    e.owed = 0;
   }
 
   // The spawn farthest from every living enemy (and free of them).
@@ -140,15 +145,21 @@ class DogfightGame extends ArcadeGame {
       } else {
         this._cur = e;
         this._now = now;
-        this.eachInput(e, this._applyInput);
+        if (this.eachInput(e, this._applyInput) === 0 && e.alive) {
+          // No input this tick (packet late or lost): a plane never stops, so
+          // it flies on with the last input. The next real input repays it
+          // (see _applyInput), so a late client gains no extra steps.
+          if (e.owed < INPUT_CREDIT_MAX) e.owed++;
+          this._fly(e, e.inAx, e.inAy, e.inBtn & ~BTN.X);
+        }
       }
     }
 
     // Record where everyone is now (for the shots of the next ticks).
     this.history.begin(now);
-    for (const e of this.ents) if (e.alive) this.history.add(e.player.slot + 1, e.s.x, e.s.y);
+    for (const e of this.ents) if (e.alive) this.history.add(e.player.slot + 1, e.s.x, e.s.y, this._isSafe(e) ? 1 : 0);
 
-    this.shots.step(dt, now, this.ents, this.history, this._onBullet);
+    this.shots.step(dt, now, this.ents, this.history, this._onBullet, this._isSafe);
     this.rockets.step(dt, this.obstacles, this._onRocket);
     this._locks();
     this._checkEnd();
@@ -160,8 +171,20 @@ class DogfightGame extends ArcadeGame {
     if (!e.alive) return;
     const view = this.history.clampTime(aimToViewTime(inp.aim, this._now), this._now);
     e.lag = this._now - view;
+    e.inAx = inp.ax;
+    e.inAy = inp.ay;
+    e.inBtn = inp.buttons;
+    if (e.owed > 0) {
+      // Already flown by a stand-in step: only a rocket press still counts.
+      e.owed--;
+      if (inp.buttons & BTN.X) this._rocket(e);
+      return;
+    }
     this._fly(e, inp.ax, inp.ay, inp.buttons);
   };
+
+  // Rolling planes and fresh spawns cannot be hit by bullets.
+  _isSafe = (e) => e.shield > 0 || isRolling(e.s);
 
   _fly(e, ax, ay, buttons) {
     const out = stepPlane(e.s, ax, ay, buttons, this.obstacles);
@@ -171,12 +194,15 @@ class DogfightGame extends ArcadeGame {
       this._down(e, by, 'c');
       return;
     }
-    if (buttons & BTN.X && e.rocketCd <= 0 && e.lockTarget && e.lockTicks >= R.LOCK_TICKS) {
-      if (this.rockets.launch(e, e.lockTarget)) {
-        e.rocketCd = R.ROCKET_COOLDOWN_S;
-        this.room.emit('rocket', { s: e.player.slot, t: e.lockTarget.player.slot });
-        e.lockTicks = 0;
-      }
+    if (buttons & BTN.X) this._rocket(e);
+  }
+
+  _rocket(e) {
+    if (e.rocketCd > 0 || !e.lockTarget || e.lockTicks < R.LOCK_TICKS) return;
+    if (this.rockets.launch(e, e.lockTarget)) {
+      e.rocketCd = R.ROCKET_COOLDOWN_S;
+      this.room.emit('rocket', { s: e.player.slot, t: e.lockTarget.player.slot });
+      e.lockTicks = 0;
     }
   }
 

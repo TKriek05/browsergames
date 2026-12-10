@@ -4,17 +4,28 @@ import { DOG_RULES, DOG_MODE } from '../../../shared/games/dogfight.js';
 import { ARCADE_PHASE } from '../../../shared/games/arcade.js';
 import { PLANE } from '../../../shared/physics/dogfight.js';
 
+// Reused every frame (no allocations while drawing).
+const rowPool = Array.from({ length: 8 }, () => ({ slot: 0, name: '', color: '', alive: false, me: false, kills: 0, lives: 0 }));
+const rows = [];
+const dotPool = Array.from({ length: 8 }, () => ({ x: 0, y: 0, color: '' }));
+const dots = [];
+const byKills = (a, b) => b.kills - a.kills;
+const byLives = (a, b) => b.lives - a.lives || b.kills - a.kills;
+
+function project(g, x, y, h) {
+  return g.scene ? g.scene.project(x, y, h, g.scratch) : g.flat.toScreen(x, y, g.scratch);
+}
+
 // g: the game's view of the moment (see client.js: overlayState).
 export function drawOverlay(g, shown, fs, now) {
-  const { hud, scene, flat, view, latest, scores, feed, islands, predictor, mouse, banner, playStart, scratch, hurt } = g;
+  const { hud, scene, view, latest, scores, feed, islands, predictor, mouse, banner, playStart, hurt } = g;
   const { nameOf, hexOf } = g;
   const me = g.mySlot();
   const mine = g.myPlane();
-  const project = (x, y, h) => (scene ? scene.project(x, y, h, scratch) : flat.toScreen(x, y, scratch));
   // Name tags and arrows to enemies off screen.
   for (const q of shown) {
     if (!q.p.alive || (q.me && q === fs)) continue;
-    const p = project(q.x, q.y, 6);
+    const p = project(g, q.x, q.y, 6);
     const onScreen = p && p.x > 0 && p.x < view.width && p.y > 0 && p.y < view.height;
     const locked = mine?.lockTarget === q.p.slot;
     if (onScreen) hud.label(p.x, p.y, nameOf(q.p.slot), hexOf(q.p.slot), q.p.hp, q.me, locked);
@@ -28,11 +39,12 @@ export function drawOverlay(g, shown, fs, now) {
   }
   const playing = latest.phase === ARCADE_PHASE.PLAY;
   if (mine?.alive && fs?.me && scene) {
-    const sp = project(fs.x + Math.cos(fs.h) * 110, fs.y + Math.sin(fs.h) * 110, 0);
+    const sp = project(g, fs.x + Math.cos(fs.h) * 110, fs.y + Math.sin(fs.h) * 110, 0);
     if (sp) hud.sight(sp.x, sp.y);
     if (mine.lockTarget >= 0) {
-      const tq = shown.find((q) => q.p.slot === mine.lockTarget);
-      const tp = tq && project(tq.x, tq.y, 0);
+      let tq = null;
+      for (const q of shown) if (q.p.slot === mine.lockTarget) tq = q;
+      const tp = tq && project(g, tq.x, tq.y, 0);
       if (tp) hud.lock(tp.x, tp.y, mine.lockTicks / DOG_RULES.LOCK_TICKS, mine.lockTicks >= DOG_RULES.LOCK_TICKS && mine.rocketReady);
     }
   }
@@ -40,12 +52,17 @@ export function drawOverlay(g, shown, fs, now) {
 
   // Scores.
   const lives = latest.mode === DOG_MODE.LIVES;
-  hud.scoreboard(
-    latest.planes
-      .map((p) => ({ slot: p.slot, name: nameOf(p.slot), color: hexOf(p.slot), alive: p.alive, me: p.slot === me, kills: scores.get(p.slot)?.kills ?? 0, lives: scores.get(p.slot)?.lives ?? 0 }))
-      .sort((a, b) => (lives ? b.lives - a.lives : 0) || b.kills - a.kills),
-    lives,
-  );
+  rows.length = 0;
+  for (const p of latest.planes) {
+    if (rows.length === rowPool.length) break;
+    const r = rowPool[rows.length];
+    const sc = scores.get(p.slot);
+    r.slot = p.slot; r.name = nameOf(p.slot); r.color = hexOf(p.slot); r.alive = p.alive; r.me = p.slot === me;
+    r.kills = sc?.kills ?? 0; r.lives = sc?.lives ?? 0;
+    rows.push(r);
+  }
+  rows.sort(lives ? byLives : byKills);
+  hud.scoreboard(rows, lives);
   const left = Math.max(0, latest.endsAt - now) / 1000;
   if (playing) hud.timer(`${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`);
   const nowMs = performance.now();
@@ -53,9 +70,14 @@ export function drawOverlay(g, shown, fs, now) {
   hud.feed(feed);
 
   if (fs) {
-    const planes = [];
-    for (const q of shown) if (q.p.alive && q !== fs) planes.push({ x: q.x, y: q.y, color: hexOf(q.p.slot) });
-    hud.radar(fs, fs.h, islands, planes);
+    dots.length = 0;
+    for (const q of shown) {
+      if (!q.p.alive || q === fs || dots.length === dotPool.length) continue;
+      const d = dotPool[dots.length];
+      d.x = q.x; d.y = q.y; d.color = hexOf(q.p.slot);
+      dots.push(d);
+    }
+    hud.radar(fs, fs.h, islands, dots);
   }
   if (mine?.alive) {
     const s = predictor.state;
@@ -64,8 +86,11 @@ export function drawOverlay(g, shown, fs, now) {
       rollReady: s.roll === 0, rollFrac: 1 - s.roll / PLANE.ROLL_TICKS,
       rocketReady: mine.rocketReady,
     });
-    if (g.iAmLocked() && Math.floor(nowMs / 250) % 2 === 0) {
-      hud.warning(latest.rockets.some((r) => r.target === me) ? 'RAKET OP JE STAART — ROL MET SHIFT' : 'JE WORDT INGEKLEMD');
+    // The warning blinks, or stays on when motion is reduced.
+    if (g.iAmLocked() && (g.reducedMotion || Math.floor(nowMs / 250) % 2 === 0)) {
+      let rocket = false;
+      for (const r of latest.rockets) if (r.target === me) rocket = true;
+      hud.warning(rocket ? 'RAKET OP JE STAART — ROL MET SHIFT' : 'ZE HEBBEN JE IN HET VIZIER');
     }
   }
   hud.hurt(hurt);
