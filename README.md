@@ -119,6 +119,7 @@ In het spel zet 🎵 de muziek aan/uit (onthouden in de browser); 🔊 dempt all
 | Kladderkoning | 1-6 | Verfbattle in een schildersatelier: rol zoveel mogelijk van het doek in jouw kleur; een duw spettert je verf over een ander; drie doeken, power-ups (brede roller, turbo, verfbom) |
 | Raak de Roos | 1-6 | **3D.** Boogschieten: richt met het vizier, span de boog (houd vast) en laat los; zwaartekracht, wind (vlaggen), afstand 18 → 70 m, eventueel een bewegend doel. 3 pijlen per ronde, hoogste totaal wint |
 | Tuimelrace | 2-6 | **3D.** Hindernisbaan: rennen, springen en duwen langs draaiende balken, molens, hamers, wiebel- en schuifvloeren, lopende banden en gaten. Drie banen (speelgoedfabriek, kasteel, wolkenparcours) na elkaar of los; punten per finishplek, vallen = terug naar het checkpoint |
+| Verstoppertje | 3-6 | **3D.** Eén zoeker, de rest neemt de plek in van een voorwerp (stoel, plant, vaas, kist, lamp …) tussen identieke voorwerpen in het huis of de tuin. De zoeker telt blind, loopt daarna in first person rond en tikt verdachte voorwerpen aan (mis kost 5 s). Wie beweegt, valt op; het huis "spookt" ook (willekeurige voorwerpen wiebelen of schuiven, verstoppers inbegrepen). Iedereen zoekt een keer; gevonden spelers kijken mee |
 
 Bij alle bordspellen: beurtindicator, zet-animaties, **zet terugnemen alleen als de ander akkoord gaat**
 (tegen een bot mag het meteen), **nog een potje** (wie begint wisselt), score over alle potjes in de lobby,

@@ -317,6 +317,23 @@ const DRAW = {
     bean(13, 17, '#3ec5ff'); bean(28, 8, '#ff4d6d'); bean(34, 19, '#5dd46a');
     R(ctx, 26, 16, 1, 1, C.white); R(ctx, 31, 16, 1, 1, C.white); R(ctx, 28, 17, 1, 1, C.white);
   },
+  hide(ctx) {
+    // A living room: striped wallpaper, a wooden floor, a chair, a lamp, a plant and two vases.
+    for (let x = 0; x < 48; x++) R(ctx, x, 0, 1, 19, x % 4 < 2 ? '#e8d9b5' : '#dccb9f');
+    R(ctx, 0, 18, 48, 1, '#8a5a34');
+    for (let y = 19; y < 32; y++) R(ctx, 0, y, 48, 1, y % 3 ? '#b98552' : '#a87444');
+    R(ctx, 30, 4, 12, 8, '#7a5230'); R(ctx, 31, 5, 10, 6, '#9fd0ee'); R(ctx, 31, 8, 10, 3, '#7cc06a');
+    // Lamp.
+    R(ctx, 5, 8, 1, 17, '#4a4a52'); R(ctx, 2, 4, 7, 5, '#f4d06a'); R(ctx, 3, 25, 5, 1, '#4a4a52');
+    // Chair.
+    R(ctx, 12, 12, 2, 13, '#7a4a28'); R(ctx, 12, 19, 9, 2, '#9a6236'); R(ctx, 19, 19, 2, 6, '#7a4a28'); R(ctx, 14, 12, 1, 7, '#9a6236');
+    // Plant.
+    R(ctx, 25, 21, 6, 5, '#c0603c'); disc(ctx, 28, 17, 3, '#3f8f3a'); disc(ctx, 26, 15, 2, '#57a84a'); disc(ctx, 30, 14, 2, '#57a84a');
+    // Two vases; the right one peeks.
+    R(ctx, 35, 21, 4, 5, '#3e7bb8'); R(ctx, 36, 19, 2, 2, '#3e7bb8');
+    R(ctx, 41, 20, 5, 6, '#3e7bb8'); R(ctx, 42, 18, 3, 2, '#3e7bb8');
+    R(ctx, 42, 22, 1, 1, '#ffffff'); R(ctx, 44, 22, 1, 1, '#ffffff'); R(ctx, 42, 23, 1, 1, '#1c1c22'); R(ctx, 44, 23, 1, 1, '#1c1c22');
+  },
 };
 
 export function drawThumb(canvas, gameId) {

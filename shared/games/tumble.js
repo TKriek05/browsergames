@@ -1,6 +1,6 @@
 // Tuimelrace: game rules and the snapshot format both sides share.
 //
-// Snapshot body (one per recipient, see snapshotPerPlayer on the server):
+// Snapshot body (one per recipient, see viewOf in server/games/tumble.js):
 //   u8 phase, u16 phase time left (1/10 s), u8 course (idx | num << 2 | total << 5),
 //   u16 seed, u16 course tick, u8 score slot, u8 score points, u8 score place,
 //   u8 n × runner.

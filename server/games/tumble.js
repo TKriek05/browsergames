@@ -18,7 +18,6 @@ const BUMP_DIST = TB.R * 2;
 class TumbleGame extends ArcadeGame {
   constructor(room, settings) {
     super(room, settings, { countdown: 3, endHold: 5 });
-    this.snapshotPerPlayer = true;
     // The room already checks settings against the catalog; clamp here as well.
     const limit = Number(settings.limit);
     this.limit = Number.isFinite(limit) ? Math.min(TUMBLE.LIMIT_MAX_S, Math.max(TUMBLE.LIMIT_MIN_S, limit)) : TUMBLE.LIMIT_S;
@@ -198,6 +197,11 @@ class TumbleGame extends ArcadeGame {
   nextRound() {
     if (this.num + 1 < this.order.length) this._newCourse();
     else this.finish();
+  }
+
+  // Snapshot per recipient (see GameLoop.sendSnapshot): your own runner carries its full state.
+  viewOf(player) {
+    return player;
   }
 
   // Phase, course and clock, one score entry (round robin), then the runners:

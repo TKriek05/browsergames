@@ -509,6 +509,33 @@ const entries = [
       },
     ],
   },
+  {
+    id: 'hide', title: 'Verstoppertje', tagline: 'Vermom je als stoel, plant of vaas tussen echte meubels. Eén zoeker, en iedereen zoekt een keer.',
+    kind: 'realtime', phase: 9, available: true, bots: true,
+    controls: 'WASD lopen, kijken met de muis (klik voor muisbesturing) of de pijltjes, R/F omhoog/omlaag. Zoeker: klik of spatie = aantikken, Shift = rennen. Verstopper: Q/E of 1-9 = vermomming, spatie = plek innemen, Shift = wiebelen',
+    settings: [
+      {
+        key: 'map', label: 'Plek', type: 'select',
+        options: [{ value: 'huis', label: 'Het huis' }, { value: 'tuin', label: 'De tuin' }],
+        default: 'huis',
+      },
+      {
+        key: 'time', label: 'Zoektijd', type: 'select',
+        options: [{ value: 90, label: '1,5 minuut' }, { value: 120, label: '2 minuten' }, { value: 180, label: '3 minuten' }],
+        default: 120,
+      },
+      {
+        key: 'hide', label: 'Verstoptijd', type: 'select',
+        options: [{ value: 15, label: '15 seconden' }, { value: 20, label: '20 seconden' }, { value: 30, label: '30 seconden' }],
+        default: 20,
+      },
+      {
+        key: 'cycles', label: 'Rondes', type: 'select',
+        options: [{ value: 1, label: 'Iedereen één keer zoeker' }, { value: 2, label: 'Iedereen twee keer zoeker' }],
+        default: 1,
+      },
+    ],
+  },
 ];
 
 // Fill in limits + defaults so consumers can rely on every field existing.

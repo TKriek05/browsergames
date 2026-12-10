@@ -11,6 +11,7 @@ export class GameLoop {
     this.timer = null;
     this.tick = 0;
     this.writer = new ByteWriter(512);
+    this.views = new Map(); // view → bytes of the current snapshot (games with game.viewOf)
     this.stats = { count: 0, totalMs: 0, maxMs: 0 };
   }
 
@@ -73,17 +74,28 @@ export class GameLoop {
   sendSnapshot() {
     const room = this.room;
     if (!room.game) return;
-    if (room.module.realtime && room.game.snapshotPerPlayer) {
-      // Per recipient (e.g. only your own runner carries its full state).
-      for (const p of room.players) {
-        if (p.conn && !p.conn.backlogged) p.conn.sendRaw(this._binarySnapshot(p));
+    if (room.module.realtime) {
+      // Binary snapshots; slow clients are skipped. By default one buffer is
+      // shared by every recipient. Games that differ per recipient (hidden
+      // information, your own full state) implement game.viewOf(player) → a view
+      // key: the game builds one buffer per distinct view, snapshot(writer, view).
+      const game = room.game;
+      if (!game.viewOf) {
+        const bytes = this._binarySnapshot();
+        for (const p of room.players) {
+          if (p.conn && !p.conn.backlogged) p.conn.sendRaw(bytes);
+        }
+        return;
       }
-    } else if (room.module.realtime) {
-      // One binary buffer shared by every recipient; slow clients are skipped.
-      const bytes = this._binarySnapshot();
+      game.beginSnapshot?.();
       for (const p of room.players) {
-        if (p.conn && !p.conn.backlogged) p.conn.sendRaw(bytes);
+        if (!p.conn || p.conn.backlogged) continue;
+        const view = game.viewOf(p);
+        let bytes = this.views.get(view);
+        if (!bytes) this.views.set(view, (bytes = this._binarySnapshot(view)));
+        p.conn.sendRaw(bytes);
       }
+      this.views.clear(); // do not keep players or buffers alive until the next snapshot
     } else {
       for (const p of room.players) if (p.conn) this.sendSnapshotTo(p.conn, p);
     }
@@ -94,14 +106,14 @@ export class GameLoop {
   sendSnapshotTo(conn, player) {
     const room = this.room;
     if (!room.game) return;
-    if (room.module.realtime) conn.sendRaw(this._binarySnapshot(player));
+    if (room.module.realtime) conn.sendRaw(this._binarySnapshot(room.game.viewOf?.(player)));
     else conn.send(S2C.SNAP, { tick: this.tick, time: room.now(), state: room.game.snapshot(player) });
   }
 
-  _binarySnapshot(viewer = null) {
+  _binarySnapshot(view) {
     const w = this.writer;
     writeSnapshotHeader(w, this.tick, this.room.now());
-    this.room.game.snapshot(w, viewer);
+    this.room.game.snapshot(w, view);
     return w.toBytes();
   }
 
