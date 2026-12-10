@@ -307,6 +307,45 @@ const DRAW = {
     R(ctx, 29, 11, 8, 1, '#c49a62'); R(ctx, 36, 10, 2, 1, '#ff4d6d'); R(ctx, 36, 12, 2, 1, '#ff4d6d');
     R(ctx, 4, 8, 1, 18, '#6b4424'); R(ctx, 5, 6, 1, 3, '#6b4424'); R(ctx, 5, 25, 1, 3, '#6b4424'); R(ctx, 3, 9, 1, 16, '#f4f4f0');
   },
+  tumble(ctx) {
+    for (let y = 0; y < 32; y++) R(ctx, 0, y, 48, 1, y < 14 ? '#7cc6f2' : y < 20 ? '#fde7c8' : '#e2559a');
+    R(ctx, 3, 4, 7, 2, C.white); R(ctx, 34, 7, 9, 2, C.white);
+    R(ctx, 10, 18, 28, 2, '#ffd23e'); R(ctx, 6, 24, 36, 3, '#ffd23e'); R(ctx, 6, 27, 36, 2, '#d9a81a');
+    R(ctx, 12, 20, 24, 1, '#d9a81a');
+    R(ctx, 23, 12, 2, 7, '#f4f0e6'); R(ctx, 9, 14, 30, 2, '#e8423f'); R(ctx, 9, 14, 30, 1, '#ff8a80');
+    const bean = (x, y, c) => { R(ctx, x + 1, y, 3, 1, c); R(ctx, x, y + 1, 5, 4, c); R(ctx, x + 1, y + 5, 3, 1, c); R(ctx, x + 2, y + 2, 3, 1, '#f6f2ea'); R(ctx, x + 3, y + 2, 1, 1, '#22242c'); R(ctx, x + 1, y + 6, 1, 1, '#2b2d36'); R(ctx, x + 3, y + 6, 1, 1, '#2b2d36'); };
+    bean(13, 17, '#3ec5ff'); bean(28, 8, '#ff4d6d'); bean(34, 19, '#5dd46a');
+    R(ctx, 26, 16, 1, 1, C.white); R(ctx, 31, 16, 1, 1, C.white); R(ctx, 28, 17, 1, 1, C.white);
+  },
+  hide(ctx) {
+    // A living room: striped wallpaper, a wooden floor, a chair, a lamp, a plant and two vases.
+    for (let x = 0; x < 48; x++) R(ctx, x, 0, 1, 19, x % 4 < 2 ? '#e8d9b5' : '#dccb9f');
+    R(ctx, 0, 18, 48, 1, '#8a5a34');
+    for (let y = 19; y < 32; y++) R(ctx, 0, y, 48, 1, y % 3 ? '#b98552' : '#a87444');
+    R(ctx, 30, 4, 12, 8, '#7a5230'); R(ctx, 31, 5, 10, 6, '#9fd0ee'); R(ctx, 31, 8, 10, 3, '#7cc06a');
+    // Lamp.
+    R(ctx, 5, 8, 1, 17, '#4a4a52'); R(ctx, 2, 4, 7, 5, '#f4d06a'); R(ctx, 3, 25, 5, 1, '#4a4a52');
+    // Chair.
+    R(ctx, 12, 12, 2, 13, '#7a4a28'); R(ctx, 12, 19, 9, 2, '#9a6236'); R(ctx, 19, 19, 2, 6, '#7a4a28'); R(ctx, 14, 12, 1, 7, '#9a6236');
+    // Plant.
+    R(ctx, 25, 21, 6, 5, '#c0603c'); disc(ctx, 28, 17, 3, '#3f8f3a'); disc(ctx, 26, 15, 2, '#57a84a'); disc(ctx, 30, 14, 2, '#57a84a');
+    // Two vases; the right one peeks.
+    R(ctx, 35, 21, 4, 5, '#3e7bb8'); R(ctx, 36, 19, 2, 2, '#3e7bb8');
+    R(ctx, 41, 20, 5, 6, '#3e7bb8'); R(ctx, 42, 18, 3, 2, '#3e7bb8');
+    R(ctx, 42, 22, 1, 1, '#ffffff'); R(ctx, 44, 22, 1, 1, '#ffffff'); R(ctx, 42, 23, 1, 1, '#1c1c22'); R(ctx, 44, 23, 1, 1, '#1c1c22');
+  },
+  dogfight(ctx) {
+    for (let y = 0; y < 20; y++) R(ctx, 0, y, 48, 1, y < 7 ? '#4f9be0' : y < 14 ? '#74b4ea' : '#a5d2f2');
+    for (let y = 20; y < 32; y++) R(ctx, 0, y, 48, 1, y % 3 === 0 ? '#2f86b8' : '#2a77a6');
+    R(ctx, 4, 17, 12, 3, '#d9c48a'); R(ctx, 7, 12, 6, 5, '#5f8f45'); R(ctx, 9, 9, 2, 3, '#7c7468');
+    R(ctx, 33, 18, 10, 2, '#d9c48a'); R(ctx, 35, 16, 5, 2, '#4f8a3e');
+    R(ctx, 30, 4, 9, 3, C.white); R(ctx, 28, 5, 3, 2, C.white); R(ctx, 3, 3, 7, 2, '#e8f2fb');
+    // A red plane chasing a blue one, with a contrail and tracers.
+    for (let i = 0; i < 9; i++) R(ctx, 2 + i * 2, 15 - Math.floor(i / 3), 1, 1, '#eef6ff');
+    R(ctx, 20, 10, 9, 2, '#ff4d6d'); R(ctx, 23, 7, 3, 8, '#e63a5a'); R(ctx, 20, 8, 1, 4, '#e63a5a'); R(ctx, 29, 10, 1, 2, '#3a3a44');
+    R(ctx, 31, 10, 2, 1, '#ffd23e'); R(ctx, 35, 9, 2, 1, '#ffd23e');
+    R(ctx, 39, 7, 7, 2, '#3ec5ff'); R(ctx, 41, 5, 2, 6, '#2a9fd8'); R(ctx, 39, 6, 1, 3, '#2a9fd8');
+  },
 };
 
 export function drawThumb(canvas, gameId) {

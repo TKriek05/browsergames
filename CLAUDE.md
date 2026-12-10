@@ -158,7 +158,34 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - **Raak de Roos** (`archery`): eigen server-module (`realtime: false`, zoals Knalkanon) met een 3D-client (`meta.gl`,
   `input: false`, eigen muis/toets/touch-besturing). Pijlvlucht in `shared/games/archery.js` (`flyArrow`, `solveAim`); de
   client stuurt `{ yaw, pitch, draw, t }`, de server vliegt en scoort. Het vizier is ingesteld op volle trek zonder wind.
+- **Verstoppertje** (`hide`): realtime, 3D. De voorwerpen van een ronde komen uit een seed (`generateSpots` in
+  `shared/games/hide.js`, kaarten in `shared/maps/hide-maps.js`); een verstopper neemt de plek van één voorwerp in (zelfde
+  soort en houding), dus er komt nooit een voorwerp bij of ontbreekt er een. **Niets mag de zoeker verklappen wie waar zit:**
+  per view een eigen snapshot (`viewOf`: 0 = publiek voor zoeker en toeschouwers, altijd even groot; 1 = verstoppers en
+  gevonden spelers, plus iedereen na de ronde), voorwerpen als vaste aantal `[id, x, y]` per snapshot (bewogen eerst, daarna
+  een ronddraaiende cursor, id's oplopend), events alleen met een voorwerp-id (`poke`, `wob`), punten van verstoppers pas
+  zichtbaar bij de onthulling, de zoekerbot krijgt alleen de publieke view (`pub`). In de verstopfase staan voorwerpen stil
+  en ziet de zoeker niets. Bewegen is zichtbaar (bewuste afweging), maar een verstopper beweegt met precies dezelfde duw als
+  "spoken" (willekeurige voorwerpen wiebelen/schuiven, verstoppers inbegrepen; een paar rusteloze voorwerpen wiebelen in het
+  ritme van een taunt). Een taunt verklapt bewust ongeveer waar je zit (afweging van de speler, levert een punt op), maar wijst
+  nooit één voorwerp aan: dezelfde tick wiebelen `HAUNT.TAUNT_DECOYS` willekeurige andere voorwerpen mee. Taunts en wiebels gaan pas na de tick en gesorteerd de deur uit (timing!). De rondeseed is publiek,
+  dus spoken en bots gebruiken een geheime 128-bit rng (`server/games/hide-rng.js`); `settings.seed` maakt tests deterministisch. Tests in `test/hide.test.js` bewijzen o.a. dat de zoeker-snapshot byte-gelijk is bij andere plekken.
+- **Luchtgevecht** (`dogfight`): vaste hoogteband (wereld 2D, getekend op `FLY_Y`): simpele netcode en lichte bots, bergen
+  zijn echte obstakels. Gedeelde fysica `shared/physics/dogfight.js`: koers als index 0..4095 in een richtingstabel (gebouwd
+  met letterlijke cos/sin, geen trig), x/y op 1/32 en snelheid op 1/4 afgerond, dus exact op de draad. Eilanden uit een
+  16-bit seed (`makeIslands`, geen trig); de seed en scores gaan 1×/s mee in de snapshot. Kogels nooit in de snapshot: elk
+  schot één keer als record (slot, start, koers, tick), beide kanten vliegen het met `bulletAt`. De kijktijd reist mee in
+  het `aim`-veld van de input (`viewTimeToAim`); de server test kogels tegen de teruggespoelde doelen (`dogfight-shots.js`).
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
+- **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen
+  met beweging/kanteling/lopende band en gevaren veger/molen/hamer, periodes in hele ticks), fysica in
+  `shared/physics/tumble.js`. Alles wat beweegt is een pure functie van (baan, seed, tick k); hoeken via `sinTurn`
+  (eigen polynoom, geen `Math.sin`). Elke loper heeft een eigen baanklok `s.k` in de voorspelde staat (+1 per toegepaste
+  input), zodat voorspelling en server dezelfde obstakelstand zien; loopt die klok meer dan `MAX_BEHIND` achter, dan
+  stapt de server met lege input bij. Staat is gekwantiseerd (1/256) en gaat exact over de lijn. Snapshot per
+  ontvanger (`viewOf(player)` geeft de speler zelf, zie `gameloop.js`): alleen je eigen loper met volledige staat, geen obstakels.
+  Bots (`server/games/tumble-bots.js`) simuleren een paar kandidaat-inputs vooruit, max. 3 beslissingen per tick.
+  Test: elke baan is te halen (bot), spawns nooit in een obstakel, obstakels periodiek.
 
 ## Turbo Kart GP
 
@@ -191,6 +218,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 Server (`server/games/<id>.js`, registreren in `server/games/index.js`):
 `{ id, realtime, create(room, settings) }` → instance met `onJoin`, `onLeave`, `onReconnect?`,
 `onBotTakeover?`, `onInput(player, msg)`, `tick(dt)`, `snapshot(writerOrPlayer)`, `dispose?`.
+Realtime met verborgen info: `viewOf(player)` → view-sleutel; de gameloop roept één keer `beginSnapshot?()` aan en bouwt
+per view één buffer met `snapshot(writer, view)` (zie Verstoppertje).
 
 Client (`public/games/<id>/client.js`): `export const meta = { width, height, pixelated, step, touchButtons }`
 en `createGame()` → `mount(view, net, ctx)`, `onSnapshot(snap)`, `onEvent?`, `onRoom?`, `onReconnect?`,

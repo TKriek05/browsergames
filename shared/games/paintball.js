@@ -44,7 +44,8 @@ export const i16ToYaw = (v) => (v / 32767) * Math.PI;
 
 // Wrap an angle to -PI..PI.
 export function wrapAngle(a) {
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
+  // O(1): a loop would never end for a huge angle sent by a client (e.g. 1e300).
+  if (a >= -Math.PI && a <= Math.PI) return a;
+  if (!Number.isFinite(a)) return 0;
+  return a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2));
 }

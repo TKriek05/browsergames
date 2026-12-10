@@ -8,6 +8,8 @@
 //   node tools/botclients.js --chaos
 //   node tools/botclients.js --party --clients 2 --duration 90   # random party: a new game every few seconds
 //   node tools/botclients.js --vote --clients 3 --duration 90    # vote party: everyone votes, the votes switch games
+//   node tools/botclients.js --game hide --clients 2 --bots 4   # host adds 4 server bots (--level easy|normal|hard); prints snapshot sizes
+//   node tools/botclients.js --game dogfight --clients 2 --bots hard --fire   # fill every empty seat with hard bots, press fire/action buttons
 //   node tools/botclients.js --url wss://games.tkriek.dev/ws --origin https://games.tkriek.dev
 import WebSocket from 'ws';
 import { PROTOCOL_VERSION } from '../shared/constants.js';
@@ -33,6 +35,12 @@ const VOTE = !!args.vote; // vote party lobby: every client votes for a random g
 const PARTY = !!args.party || VOTE; // random party lobby: the host stops each game after --switch seconds and draws another
 const GAME_IDS = availableGameIds();
 const SWITCH_S = Number(args.switch ?? 6);
+// --bots N: the host adds N server bots (level from --level, default normal).
+// --bots easy|normal|hard (or a bare --bots): fill every empty seat with bots of that level.
+const BOT_LEVEL = typeof args.level === 'string' ? args.level : 'normal';
+const BOT_COUNT = typeof args.bots === 'string' && /^\d+$/.test(args.bots) ? Number(args.bots) : 0;
+const BOT_FILL = args.bots === true ? BOT_LEVEL : typeof args.bots === 'string' && !BOT_COUNT && args.bots !== '0' ? args.bots : null;
+const FIRE = !!args.fire; // random action buttons (fire, roll, …)
 const JOIN_CODE = typeof args.room === 'string' ? args.room.toUpperCase() : null;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,6 +49,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const stats = {
   snapshots: 0, jsonMsgs: 0, bytes: 0, reconnectsOk: 0, reconnectsFailed: 0, hostMigrations: 0,
   junkSent: 0, fullRejected: 0, unexpectedCloses: 0, errors: {}, partyGames: {},
+  snapBytes: { n: 0, total: 0, min: Infinity, max: 0, sizes: new Map() }, // binary snapshots (incl. 14-byte header)
 };
 
 // --- One fake client -----------------------------------------------------------------
@@ -94,6 +103,13 @@ class BotClient {
         this.lastSnapAt = now;
         this.snapshots++;
         stats.snapshots++;
+        const sb = stats.snapBytes;
+        const len = data.byteLength;
+        sb.n++;
+        sb.total += len;
+        sb.min = Math.min(sb.min, len);
+        sb.max = Math.max(sb.max, len);
+        sb.sizes.set(len, (sb.sizes.get(len) ?? 0) + 1);
       }
       return;
     }
@@ -158,6 +174,7 @@ class BotClient {
       const a = Math.random() * Math.PI * 2;
       this.input.ax = Math.cos(a);
       this.input.ay = Math.sin(a);
+      if (FIRE) this.input.buttons = Math.random() < 0.6 ? 1 : Math.random() < 0.3 ? 2 : 0;
     }
     this.seq = (this.seq + 1) & 0xffff;
     this.ws.send(encodeInput(this.writer, this.seq, this.input));
@@ -194,7 +211,9 @@ async function runRoom(index) {
   const code = clients[0].code ?? JOIN_CODE;
   log(`room ${code}: ${clients.filter((c) => c.me).length} clients joined`);
 
+  for (let i = 0; i < BOT_COUNT && !JOIN_CODE; i++) host.send(C2S.ADD_BOT, { level: BOT_LEVEL });
   for (const c of clients) c.send(C2S.READY, { ready: true });
+  if (BOT_FILL && !JOIN_CODE) host.send(C2S.FILL_BOTS, { level: BOT_FILL });
   await sleep(300);
   if (!JOIN_CODE) {
     host.send(C2S.START);
@@ -317,6 +336,10 @@ const summary = {
     overfillRejected: stats.fullRejected,
   }),
   ...(PARTY && { partyGames: stats.partyGames }),
+  snapshotBytes: stats.snapBytes.n ? {
+    avg: +(stats.snapBytes.total / stats.snapBytes.n).toFixed(1), min: stats.snapBytes.min, max: stats.snapBytes.max,
+    common: [...stats.snapBytes.sizes].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([len, n]) => `${len}B×${n}`),
+  } : null,
   unexpectedCloses: stats.unexpectedCloses,
   serverErrors: stats.errors,
 };

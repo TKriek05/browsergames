@@ -487,6 +487,77 @@ const entries = [
       },
     ],
   },
+  {
+    id: 'tumble', title: 'Tuimelrace', tagline: 'Hindernisbaan in 3D: ren, spring en duw je langs hamers, draaiende balken en wiebelvloeren.',
+    kind: 'realtime', phase: 9, available: true, bots: true,
+    controls: 'Pijltjes/WASD rennen, spatie springen, Shift duwen. Muis: wijs waar je heen rent, klik = springen, klik op iemand vlakbij = duwen',
+    settings: [
+      {
+        key: 'course', label: 'Banen', type: 'select',
+        options: [
+          { value: 'tour', label: 'Alle drie na elkaar' },
+          { value: 'fabriek', label: 'Speelgoedfabriek' },
+          { value: 'kasteel', label: 'Kasteel Kantelburcht' },
+          { value: 'wolken', label: 'Wolkenparcours' },
+        ],
+        default: 'tour',
+      },
+      {
+        key: 'limit', label: 'Tijd per baan', type: 'select',
+        options: [{ value: 90, label: '1,5 minuut' }, { value: 120, label: '2 minuten' }, { value: 180, label: '3 minuten' }],
+        default: 120,
+      },
+    ],
+  },
+  {
+    id: 'hide', title: 'Verstoppertje', tagline: 'Vermom je als stoel, plant of vaas tussen echte meubels. Eén zoeker, en iedereen zoekt een keer.',
+    kind: 'realtime', phase: 9, available: true, bots: true,
+    controls: 'WASD lopen, kijken met de muis (klik voor muisbesturing) of de pijltjes, R/F omhoog/omlaag. Zoeker: klik of spatie = aantikken, Shift = rennen. Verstopper: Q/E of 1-9 = vermomming, spatie = plek innemen, Shift = wiebelen',
+    settings: [
+      {
+        key: 'map', label: 'Plek', type: 'select',
+        options: [{ value: 'huis', label: 'Het huis' }, { value: 'tuin', label: 'De tuin' }],
+        default: 'huis',
+      },
+      {
+        key: 'time', label: 'Zoektijd', type: 'select',
+        options: [{ value: 90, label: '1,5 minuut' }, { value: 120, label: '2 minuten' }, { value: 180, label: '3 minuten' }],
+        default: 120,
+      },
+      {
+        key: 'hide', label: 'Verstoptijd', type: 'select',
+        options: [{ value: 15, label: '15 seconden' }, { value: 20, label: '20 seconden' }, { value: 30, label: '30 seconden' }],
+        default: 20,
+      },
+      {
+        key: 'cycles', label: 'Rondes', type: 'select',
+        options: [{ value: 1, label: 'Iedereen één keer zoeker' }, { value: 2, label: 'Iedereen twee keer zoeker' }],
+        default: 1,
+      },
+    ],
+  },
+  {
+    id: 'dogfight', title: 'Luchtgevecht', tagline: 'Propellervliegtuigjes boven een eilandengroep: schiet de anderen uit de lucht.',
+    kind: 'realtime', phase: 9, available: true, bots: true,
+    controls: 'W/S gas en rem, A/D of pijltjes sturen, spatie schieten, Shift rol, E raket. Muis/trackpad: stuur met de cursor, klik om te schieten',
+    settings: [
+      {
+        key: 'mode', label: 'Spelvorm', type: 'select',
+        options: [{ value: 'tijd', label: 'Op tijd (meeste neergehaald)' }, { value: 'kills', label: 'Eerste tot 10' }, { value: 'levens', label: '3 levens' }],
+        default: 'tijd',
+      },
+      {
+        key: 'duration', label: 'Speelduur', type: 'select',
+        options: [{ value: 120, label: '2 minuten' }, { value: 180, label: '3 minuten' }, { value: 300, label: '5 minuten' }],
+        default: 180,
+      },
+      {
+        key: 'islands', label: 'Eilanden', type: 'select',
+        options: [{ value: 'weinig', label: 'Weinig' }, { value: 'normaal', label: 'Normaal' }, { value: 'veel', label: 'Veel' }],
+        default: 'normaal',
+      },
+    ],
+  },
 ];
 
 // Fill in limits + defaults so consumers can rely on every field existing.
