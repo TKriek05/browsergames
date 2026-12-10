@@ -327,11 +327,14 @@ test('snapshots stay small and decode', () => {
     assert.equal(count, 6);
     for (let k = 0; k < count; k++) {
       const flags = r.u8();
-      r.u16();
+      const e = game.ents.find((q) => q.player.slot === (flags & 7));
+      if (!(flags & 128)) r.u16(); // ack (humans only)
+      if (!(flags & 8)) { r.u8(); continue; } // down: respawn time
       const x = r.u16() / 32;
       const y = r.u16() / 32;
-      r.u16(); r.u8(); r.u8(); r.u8(); r.u8();
-      const e = game.ents.find((q) => q.player.slot === (flags & 7));
+      const hg = r.u16();
+      r.u8(); r.u8(); r.u8();
+      if (hg & 0x8000) r.u8();
       assert.equal(x, e.s.x);
       assert.equal(y, e.s.y);
     }
@@ -345,6 +348,7 @@ test('snapshots stay small and decode', () => {
   }
   const avg = total / n;
   assert.ok(shots > 20, 'shots travel in the snapshot');
-  assert.ok(avg < 140, `average snapshot ${avg.toFixed(1)} bytes`);
+  assert.ok(avg < 120, `average snapshot ${avg.toFixed(1)} bytes`);
+  console.log(`# snapshot bytes: avg ${avg.toFixed(1)}, max ${max}`);
   assert.ok(max < 250, `max snapshot ${max} bytes`);
 });

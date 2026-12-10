@@ -251,8 +251,10 @@ class DogfightGame extends ArcadeGame {
   // ---------------------------------------------------------------------------
   // Body (after the 14-byte header), decoded in public/games/dogfight/net.js:
   // u8 phase, u16 seconds left × 10, u8 mode, u8 n | 0x80 when the slow section follows,
-  // n × [u8 slot | flags, u16 ack, u16 x*32, u16 y*32, u16 heading | gun << 12,
-  //      u8 speed, u8 roll | rdir << 7, u8 hp (alive) or respawn × 10 (down), u8 lock (target+1) << 5 | ticks]
+  // n × [u8 slot | flags, (humans:) u16 ack,
+  //      alive: u16 x*32, u16 y*32, u16 heading | gun << 12 | 0x8000 when a lock byte follows,
+  //             u8 speed, u8 roll | rdir << 7, u8 hp, (lock:) u8 (target+1) << 5 | ticks
+  //      down:  u8 respawn × 10]
   // shots (ShotPool.write), rockets (RocketPool.write)
   // slow: u16 seed, u8 island count, n × [u8 kills, u8 deaths, u8 lives]
   snapshot(w) {
@@ -268,11 +270,16 @@ class DogfightGame extends ArcadeGame {
       const s = e.s;
       const flags = p.slot | (e.alive ? DOG_FLAG.ALIVE : 0) | (p.isBot || p.connected ? DOG_FLAG.CONNECTED : 0)
         | (e.shield > 0 ? DOG_FLAG.SHIELD : 0) | (e.rocketCd <= 0 ? DOG_FLAG.ROCKET : 0) | (p.isBot ? DOG_FLAG.BOT : 0);
-      w.u8(flags).u16(e.queue.ackSeq);
-      w.u16(Math.round(s.x * 32)).u16(Math.round(s.y * 32)).u16(s.h | (s.gun << 12));
-      w.u8(speedToU8(s.v)).u8(s.roll | (s.rdir << 7));
-      w.u8(e.alive ? Math.max(0, e.hp) : Math.min(255, Math.ceil(Math.max(0, e.respawn) * 10)));
-      w.u8(e.lockTarget ? ((e.lockTarget.player.slot + 1) << 5) | Math.min(31, e.lockTicks) : 0);
+      w.u8(flags);
+      if (!p.isBot) w.u16(e.queue.ackSeq);
+      if (!e.alive) {
+        w.u8(Math.min(255, Math.ceil(Math.max(0, e.respawn) * 10)));
+        continue;
+      }
+      const lock = e.lockTarget ? ((e.lockTarget.player.slot + 1) << 5) | Math.min(31, e.lockTicks) : 0;
+      w.u16(Math.round(s.x * 32)).u16(Math.round(s.y * 32)).u16(s.h | (s.gun << 12) | (lock ? 0x8000 : 0));
+      w.u8(speedToU8(s.v)).u8(s.roll | (s.rdir << 7)).u8(Math.max(0, e.hp));
+      if (lock) w.u8(lock);
     }
     this.shots.write(w, this.tickNo);
     this.rockets.write(w);
