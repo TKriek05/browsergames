@@ -8,9 +8,9 @@
 import { stepRunner, createRunner, groundAt, EV, NONE } from '../../shared/physics/tumble.js';
 
 const LEVELS = {
-  easy: { every: 8, horizon: 12, mistake: 0.2, push: 0.03, speed: 0.78 },
-  normal: { every: 5, horizon: 18, mistake: 0.05, push: 0.1, speed: 0.93 },
-  hard: { every: 3, horizon: 24, mistake: 0, push: 0.22, speed: 1 },
+  easy: { every: 8, horizon: 12, mistake: 0.2, push: 0.02, speed: 0.78 },
+  normal: { every: 5, horizon: 18, mistake: 0.05, push: 0.04, speed: 0.93 },
+  hard: { every: 3, horizon: 24, mistake: 0, push: 0.07, speed: 1 },
 };
 const ANGLES = [0, 0.55, -0.55, 1.15, -1.15];
 const COS = ANGLES.map(Math.cos);
@@ -136,7 +136,7 @@ export function stepTumbleBot(e, C, others, rng) {
         const ox = o.s.x - s.x;
         const oy = o.s.y - s.y;
         const oz = o.s.z - s.z;
-        if (ox * ox + oy * oy < PUSH_RANGE * PUSH_RANGE && oz < 1.5 && oz > -1.5) {
+        if (oy > -0.5 && ox * ox + oy * oy < PUSH_RANGE * PUSH_RANGE && oz < 1.5 && oz > -1.5) {
           const od = Math.sqrt(ox * ox + oy * oy) || 1;
           b.wx = ox / od;
           b.wy = oy / od;

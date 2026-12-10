@@ -136,7 +136,7 @@ class TumbleGame extends ArcadeGame {
     const dy = (best.s.y - s.y) / bestD;
     knock(best.s, dx, dy, TB.PUSH_SPEED, TB.PUSH_UP, TB.PUSH_STUN);
     e.pushes++;
-    this.room.emit('push', { s: e.player.slot, v: best.player.slot });
+    this.room.emit('push', { s: e.player.slot, to: best.player.slot });
   }
 
   // Runners do not walk through each other: push apart (server only).

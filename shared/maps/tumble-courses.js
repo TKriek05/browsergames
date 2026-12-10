@@ -74,7 +74,13 @@ function builder(seed) {
     },
 
     hazard(o) {
-      C.hazards.push({ type: HZ.SWEEP, cx: 0, cy: 0, cz: 0, L: 7, r: 0.45, w: 0.5, z0: 0.1, zh: 0.9, P: 90, off: 0, dir: 1, amp: 0, arms: 1, look: 'bar', ...o });
+      const h = { type: HZ.SWEEP, cx: 0, cy: 0, cz: 0, L: 7, r: 0.45, w: 0.5, z0: 0.1, zh: 0.9, P: 90, off: 0, dir: 1, amp: 0, arms: 1, post: 0, look: 'bar', ...o };
+      if (h.type === HZ.SWEEP) {
+        // The axle: a post too high to stand on (drawn with the bar).
+        h.post = h.z0 + 3.2;
+        api.box({ cx: h.cx, cy: h.cy, hx: 0.55, hy: 0.55, z: h.post, th: 3.6, look: 'hidden' });
+      }
+      C.hazards.push(h);
     },
 
     route(x, y) {
