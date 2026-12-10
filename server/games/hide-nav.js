@@ -3,7 +3,8 @@
 // per new target into a buffer the bot owns (no allocations per tick).
 const CELL = 4;
 const FAR = 0x7fff;
-const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const NX = Int8Array.of(1, -1, 0, 0, 1, 1, -1, -1); // 8 neighbours
+const NY = Int8Array.of(0, 0, 1, -1, 1, -1, 1, -1);
 
 export function createNav(map, radius) {
   const cols = Math.ceil(map.width / CELL);
@@ -64,7 +65,9 @@ export function createNav(map, radius) {
         const cx = c % cols;
         const cy = (c - cx) / cols;
         const d = out[c] + 1;
-        for (const [ox, oy] of NB) {
+        for (let j = 0; j < 8; j++) {
+          const ox = NX[j];
+          const oy = NY[j];
           const nx = cx + ox;
           const ny = cy + oy;
           if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
@@ -87,9 +90,9 @@ export function createNav(map, radius) {
       let best = f[c];
       let bx = -1;
       let by = -1;
-      for (const [ox, oy] of NB) {
-        const nx = cx + ox;
-        const ny = cy + oy;
+      for (let j = 0; j < 8; j++) {
+        const nx = cx + NX[j];
+        const ny = cy + NY[j];
         if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
         const v = f[ny * cols + nx];
         if (v < best) {

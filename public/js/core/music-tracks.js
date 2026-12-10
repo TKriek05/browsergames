@@ -177,6 +177,7 @@ export const GAME_MUSIC = {
   fish: { style: 'underwater' },
   kladder: { style: 'carnival', root: 48, bpm: 126, scale: 'major', chords: [0, 3, 4, 0, 5, 3, 4, 4] },
   archery: { style: 'folk', root: 38, scale: 'dorian', bpm: 92, chords: [0, 6, 3, 4] },
+  hide: { style: 'puzzle', root: 45, scale: 'dorian', bpm: 92, chords: [0, 6, 3, 4], vol: 0.7 },
 };
 
 // Stable 32-bit seed from a game id (FNV-1a).

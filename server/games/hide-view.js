@@ -10,7 +10,9 @@
 //   seeker: u16 x, u16 y, i16 yaw, i8 pitch, u16 ack
 //   u8 n × player [u8 slot, u8 score, u8 flags, u8 spot (only once found, else 255)]
 //   u8 S × prop [u8 id, u16 x, u16 y]   (S = PROPS_PER_SNAP, ids ascending)
-//   view 1 only: u8 h × hider [u8 slot, u8 mode, u8 spot, u8 type, u16 x, u16 y, i16 yaw, u16 ack]
+//   view 1 only: u8 h × hider [u8 slot, u8 mode | type << 2, u8 spot, u16 ack, (roaming only: u16 x, u16 y)]
+//     (a hider on a prop is where that prop is: its pose is in the prop list
+//     whenever it moved, so it is not repeated here)
 //
 // The props: every snapshot carries exactly S poses: first those that moved
 // in the last snapshots, then the next ones of a round-robin cursor over all
@@ -112,7 +114,8 @@ export function writeSnapshot(w, g, view) {
   w.u8(h);
   for (const e of g.ents) {
     if (e === s) continue;
-    w.u8(e.player.slot).u8(e.mode).u8(e.spot).u8(e.type).u16(q16(e.x)).u16(q16(e.y)).i16(yaw16(e.yaw)).u16(e.queue.ackSeq);
+    w.u8(e.player.slot).u8(e.mode | (e.type << 2)).u8(e.spot).u16(e.queue.ackSeq);
+    if (e.mode === HIDER_MODE.ROAM) w.u16(q16(e.x)).u16(q16(e.y));
   }
 }
 

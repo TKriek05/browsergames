@@ -54,7 +54,13 @@ function decode(bytes) {
   s.hiders = null;
   if (r.remaining) {
     s.hiders = [];
-    for (let n = r.u8(); n > 0; n--) s.hiders.push({ slot: r.u8(), mode: r.u8(), spot: r.u8(), type: r.u8(), x: r.u16(), y: r.u16(), yaw: r.i16(), ack: r.u16() });
+    for (let n = r.u8(); n > 0; n--) {
+      const h = { slot: r.u8(), mode: r.u8(), spot: r.u8(), ack: r.u16() };
+      h.type = h.mode >> 2;
+      h.mode &= 3;
+      if (h.mode === MODE.ROAM) [h.x, h.y] = [r.u16(), r.u16()];
+      s.hiders.push(h);
+    }
   }
   assert.equal(r.remaining, 0);
   return s;
@@ -300,4 +306,27 @@ test('spectators get the public view; the hide phase is blind and frozen', () =>
   tick(game, room, 30 * 5);
   assert.equal(game.seekerEnt.x, sx, 'the seeker cannot walk while counting');
   assert.deepEqual(Array.from(game.t.x), props, 'no prop moves in the hide phase');
+});
+
+test('a hider slides its prop in the seek phase (and only then); the prop is sent as moved', () => {
+  const { room, game, hiders } = staged([3, 10, 20]);
+  const e = hiders[0];
+  const k = e.spot;
+  let seq = 0;
+  const push = () => game.onInput(e.player, { seq: ++seq, buttons: 0, ax: 1, ay: 0, aim: 0 });
+  const x0 = game.t.x[k];
+  for (let i = 0; i < 10; i++) {
+    push();
+    tick(game, room);
+  }
+  assert.equal(game.t.x[k], x0, 'frozen in the hide phase');
+  ticksUntil(game, room, PH.SEEK);
+  for (let i = 0; i < 20; i++) {
+    push();
+    tick(game, room);
+  }
+  assert.notEqual(game.t.x[k], x0);
+  assert.equal(e.x, game.t.x[k]);
+  game.beginSnapshot();
+  assert.ok([...game.feed.sel].includes(k));
 });
