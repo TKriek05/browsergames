@@ -158,6 +158,12 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - **Raak de Roos** (`archery`): eigen server-module (`realtime: false`, zoals Knalkanon) met een 3D-client (`meta.gl`,
   `input: false`, eigen muis/toets/touch-besturing). Pijlvlucht in `shared/games/archery.js` (`flyArrow`, `solveAim`); de
   client stuurt `{ yaw, pitch, draw, t }`, de server vliegt en scoort. Het vizier is ingesteld op volle trek zonder wind.
+- **Luchtgevecht** (`dogfight`): vaste hoogteband (wereld 2D, getekend op `FLY_Y`): simpele netcode en lichte bots, bergen
+  zijn echte obstakels. Gedeelde fysica `shared/physics/dogfight.js`: koers als index 0..4095 in een richtingstabel (gebouwd
+  met letterlijke cos/sin, geen trig), x/y op 1/32 en snelheid op 1/4 afgerond, dus exact op de draad. Eilanden uit een
+  16-bit seed (`makeIslands`, geen trig); de seed en scores gaan 1×/s mee in de snapshot. Kogels nooit in de snapshot: elk
+  schot één keer als record (slot, start, koers, tick), beide kanten vliegen het met `bulletAt`. De kijktijd reist mee in
+  het `aim`-veld van de input (`viewTimeToAim`); de server test kogels tegen de teruggespoelde doelen (`dogfight-shots.js`).
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 
 ## Turbo Kart GP

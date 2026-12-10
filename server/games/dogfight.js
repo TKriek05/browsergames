@@ -27,6 +27,7 @@ const END_HOLD_S = 3.5;
 const LATE_JOIN_S = 1.5;
 const SLOW_EVERY = 20; // snapshots between two score/seed sections (1 s)
 const SPAWN_CLEAR = 140; // a spawn this close to an enemy is avoided
+const NOOP = () => {};
 
 class DogfightGame extends ArcadeGame {
   constructor(room, settings) {
@@ -126,7 +127,7 @@ class DogfightGame extends ArcadeGame {
       if (e.shield > 0) e.shield = Math.max(0, e.shield - dt);
       if (e.rocketCd > 0) e.rocketCd = Math.max(0, e.rocketCd - dt);
       if (!e.alive) {
-        if (!e.player.isBot) this.eachInput(e, () => {});
+        if (!e.player.isBot) this.eachInput(e, NOOP);
         if (this.mode === DOG_MODE.LIVES && e.lives <= 0) continue;
         e.respawn -= dt;
         if (e.respawn <= 0) this._respawn(e);
@@ -137,12 +138,9 @@ class DogfightGame extends ArcadeGame {
         const b = stepDogBot(e, this, dt, this.rng);
         this._fly(e, b.ax, b.ay, b.buttons);
       } else {
-        this.eachInput(e, (inp) => {
-          if (!e.alive) return;
-          const view = this.history.clampTime(aimToViewTime(inp.aim, now), now);
-          e.lag = now - view;
-          this._fly(e, inp.ax, inp.ay, inp.buttons);
-        });
+        this._cur = e;
+        this._now = now;
+        this.eachInput(e, this._applyInput);
       }
     }
 
@@ -155,6 +153,15 @@ class DogfightGame extends ArcadeGame {
     this._locks();
     this._checkEnd();
   }
+
+  // One queued human input (a bound field, so the tick allocates no closures).
+  _applyInput = (inp) => {
+    const e = this._cur;
+    if (!e.alive) return;
+    const view = this.history.clampTime(aimToViewTime(inp.aim, this._now), this._now);
+    e.lag = this._now - view;
+    this._fly(e, inp.ax, inp.ay, inp.buttons);
+  };
 
   _fly(e, ax, ay, buttons) {
     const out = stepPlane(e.s, ax, ay, buttons, this.obstacles);
@@ -174,7 +181,8 @@ class DogfightGame extends ArcadeGame {
   }
 
   _onBullet = (target, shooterSlot) => {
-    const by = this.ents.find((o) => o.player.slot === shooterSlot) ?? null;
+    let by = null;
+    for (const o of this.ents) if (o.player.slot === shooterSlot) by = o;
     this._damage(target, by, R.BULLET_DAMAGE, 'g');
   };
 
@@ -238,7 +246,7 @@ class DogfightGame extends ArcadeGame {
   _checkEnd() {
     if (this.time >= this.endsAt) return this.finish();
     if (this.mode === DOG_MODE.KILLS) {
-      if (this.ents.some((e) => e.kills >= R.KILL_GOAL)) this.finish();
+      for (const e of this.ents) if (e.kills >= R.KILL_GOAL) return this.finish();
     } else if (this.mode === DOG_MODE.LIVES && this.ents.length > 1) {
       let left = 0;
       for (const e of this.ents) if (e.alive || e.lives > 0) left++;

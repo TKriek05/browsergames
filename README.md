@@ -118,6 +118,7 @@ In het spel zet 🎵 de muziek aan/uit (onthouden in de browser); 🔊 dempt all
 | Hapvis | 1-6 | Onder water: eet plankton en kleinere vissen, vlucht voor grotere; punten gaan nooit omlaag; power-ups (turbo, stekels, magneet, ×2, groeien) instelbaar |
 | Kladderkoning | 1-6 | Verfbattle in een schildersatelier: rol zoveel mogelijk van het doek in jouw kleur; een duw spettert je verf over een ander; drie doeken, power-ups (brede roller, turbo, verfbom) |
 | Raak de Roos | 1-6 | **3D.** Boogschieten: richt met het vizier, span de boog (houd vast) en laat los; zwaartekracht, wind (vlaggen), afstand 18 → 70 m, eventueel een bewegend doel. 3 pijlen per ronde, hoogste totaal wint |
+| Luchtgevecht | 2-6 | **3D.** Propellervliegtuigjes boven een eilandengroep uit een seed: W/S gas, A/D sturen, spatie vuur, Shift ontwijkrol, E raket met lock-on (of stuur met de muis/trackpad, klik = vuur). Op tijd, eerste tot 10 of 3 levens |
 
 Bij alle bordspellen: beurtindicator, zet-animaties, **zet terugnemen alleen als de ander akkoord gaat**
 (tegen een bot mag het meteen), **nog een potje** (wie begint wisselt), score over alle potjes in de lobby,
