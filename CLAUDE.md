@@ -159,6 +159,15 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   `input: false`, eigen muis/toets/touch-besturing). Pijlvlucht in `shared/games/archery.js` (`flyArrow`, `solveAim`); de
   client stuurt `{ yaw, pitch, draw, t }`, de server vliegt en scoort. Het vizier is ingesteld op volle trek zonder wind.
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
+- **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen
+  met beweging/kanteling/lopende band en gevaren veger/molen/hamer, periodes in hele ticks), fysica in
+  `shared/physics/tumble.js`. Alles wat beweegt is een pure functie van (baan, seed, tick k); hoeken via `sinTurn`
+  (eigen polynoom, geen `Math.sin`). Elke loper heeft een eigen baanklok `s.k` in de voorspelde staat (+1 per toegepaste
+  input), zodat voorspelling en server dezelfde obstakelstand zien; loopt die klok meer dan `MAX_BEHIND` achter, dan
+  stapt de server met lege input bij. Staat is gekwantiseerd (1/256) en gaat exact over de lijn. Snapshot per
+  ontvanger (`snapshotPerPlayer`, zie `gameloop.js`): alleen je eigen loper met volledige staat, geen obstakels.
+  Bots (`server/games/tumble-bots.js`) simuleren een paar kandidaat-inputs vooruit, max. 3 beslissingen per tick.
+  Test: elke baan is te halen (bot), spawns nooit in een obstakel, obstakels periodiek.
 
 ## Turbo Kart GP
 

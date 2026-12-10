@@ -6,6 +6,7 @@
 //   node tools/botclients.js                       # 6 clients, 1 room, 20 s
 //   node tools/botclients.js --rooms 5 --duration 60
 //   node tools/botclients.js --chaos
+//   node tools/botclients.js --game tumble --clients 2 --bots 4      # fill up with server bots (--level easy|normal|hard)
 //   node tools/botclients.js --party --clients 2 --duration 90   # random party: a new game every few seconds
 //   node tools/botclients.js --vote --clients 3 --duration 90    # vote party: everyone votes, the votes switch games
 //   node tools/botclients.js --url wss://games.tkriek.dev/ws --origin https://games.tkriek.dev
@@ -33,13 +34,15 @@ const VOTE = !!args.vote; // vote party lobby: every client votes for a random g
 const PARTY = !!args.party || VOTE; // random party lobby: the host stops each game after --switch seconds and draws another
 const GAME_IDS = availableGameIds();
 const SWITCH_S = Number(args.switch ?? 6);
+const SERVER_BOTS = Number(args.bots ?? 0);
+const BOT_LEVEL = typeof args.level === 'string' ? args.level : 'normal';
 const JOIN_CODE = typeof args.room === 'string' ? args.room.toUpperCase() : null;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 const stats = {
-  snapshots: 0, jsonMsgs: 0, bytes: 0, reconnectsOk: 0, reconnectsFailed: 0, hostMigrations: 0,
+  snapshots: 0, snapshotBytes: 0, jsonMsgs: 0, bytes: 0, reconnectsOk: 0, reconnectsFailed: 0, hostMigrations: 0,
   junkSent: 0, fullRejected: 0, unexpectedCloses: 0, errors: {}, partyGames: {},
 };
 
@@ -94,6 +97,7 @@ class BotClient {
         this.lastSnapAt = now;
         this.snapshots++;
         stats.snapshots++;
+        stats.snapshotBytes += data.byteLength;
       }
       return;
     }
@@ -195,6 +199,7 @@ async function runRoom(index) {
   log(`room ${code}: ${clients.filter((c) => c.me).length} clients joined`);
 
   for (const c of clients) c.send(C2S.READY, { ready: true });
+  for (let i = 0; i < SERVER_BOTS && !JOIN_CODE; i++) host.send(C2S.ADD_BOT, { level: BOT_LEVEL });
   await sleep(300);
   if (!JOIN_CODE) {
     host.send(C2S.START);
@@ -309,6 +314,7 @@ const summary = {
   maxSnapshotGapMs: Math.max(0, ...all.map((c) => c.maxGapMs)),
   avgRttMs: rtts.length ? Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length) : null,
   kBPerClientPerSec: +(stats.bytes / 1024 / all.length / DURATION_S).toFixed(2),
+  avgSnapshotBytes: stats.snapshots ? +(stats.snapshotBytes / stats.snapshots).toFixed(1) : null,
   ...(CHAOS && {
     reconnectsOk: stats.reconnectsOk,
     reconnectsFailed: stats.reconnectsFailed,

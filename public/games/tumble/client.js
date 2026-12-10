@@ -1,0 +1,405 @@
+// Tuimelrace (client side): your runner is predicted with the shared physics
+// against the obstacles at your own course tick, so a platform carries you
+// and a bar knocks you away the moment it happens; the others are
+// interpolated. The course is rebuilt from (course, seed) in the snapshot and
+// drawn at your predicted tick (or the server's course clock when you watch).
+// Mouse/trackpad: the runner heads for the pointer, click = jump, click on
+// someone close by = push. Touch: joystick + SPRING/DUW.
+import { BTN } from '../../../shared/messages.js';
+import { TB, EV, NONE, createRunner, stepInput } from '../../../shared/physics/tumble.js';
+import { readHeader, readRunner } from '../../../shared/games/tumble.js';
+import { TUMBLE_COURSES, buildCourse } from '../../../shared/maps/tumble-courses.js';
+import { createArcadeCore, ARCADE_PHASE } from '../common/arcade.js';
+import { Predictor } from '../../js/core/predict.js';
+import { DEFAULT_KEYS } from '../../js/core/input.js';
+import { rgb } from '../../js/gl/mesh.js';
+import { drawText } from '../../js/core/hudtext.js';
+import { createTumbleScene } from './scene.js';
+import { drawHud, drawFallback } from './hud.js';
+
+export const meta = {
+  width: 480,
+  height: 270,
+  pixelated: false,
+  gl: true,
+  step: TB.DT,
+  keys: { ...DEFAULT_KEYS, B: ['ShiftLeft', 'ShiftRight', 'KeyK'] },
+  touchButtons: [{ label: 'SPRING', bit: BTN.A }, { label: 'DUW', bit: BTN.B }],
+};
+
+const KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'fx', 'fy', 'k', 'stun', 'cool', 'air', 'jb', 'plat', 'cp', 'bits', 'lane'];
+const MOUSE_STOP = 0.9; // pointer this close to your runner: stand still
+const CLICK_PUSH = 1.8; // a click this close to someone in reach pushes them
+const FEED_S = 4;
+const SHADOW = '#1d1b2c';
+
+function decode(r, time) {
+  if (r.decoded) return r.decoded; // already decoded in onSnapshot
+  const s = readHeader(r, { time, endsAt: 0, ents: [] });
+  s.endsAt = time + s.left * 1000;
+  s.score = { slot: r.u8(), pts: r.u8(), place: r.u8() };
+  const n = r.u8();
+  for (let i = 0; i < n; i++) {
+    const e = readRunner(r);
+    e.lane = e.slot;
+    e.alive = e.full; // only a full entry can be reconciled
+    s.ents.push(e);
+  }
+  return s;
+}
+
+export function createGame() {
+  let view, ctx, input, sfx, scene, reduced;
+  let course = null;
+  let courseKey = '';
+  let live = false;
+  let evs = 0;
+  let banner = null;
+  let intro = true;
+  const feed = [];
+  const scores = new Map(); // slot → { pts, place }
+  const cleanups = [];
+  const mouse = { x: 0, y: 0, inside: false, active: false, click: false };
+  const gp = { x: 0, y: 0, z: 0 };
+  const lab = { x: 0, y: 0, depth: 0 };
+  const rows = [];
+  const rowPool = Array.from({ length: 6 }, () => ({ slot: 0, name: '', color: '', pts: 0, place: 0 }));
+  const fallbackList = [];
+  const ro = { vx: 0, vy: 0, air: false, stunned: false, done: false };
+  const ctl = { ax: 0, ay: 0, buttons: 0 };
+  const predictor = new Predictor({
+    create: () => createRunner(),
+    copy: (d, s) => { for (const k of KEYS) d[k] = s[k]; },
+    step: (s, inp) => {
+      const ev = stepInput(s, course, inp);
+      if (live) evs |= ev;
+    },
+    smoothKeys: ['x', 'y', 'z'],
+  });
+  const core = createArcadeCore({
+    decode,
+    predictor,
+    toServer: (m, o) => { for (const k of KEYS) o[k] = m[k]; },
+  });
+  const now = () => performance.now() / 1000;
+  const say = (text, sub, color, s = 1.6) => { banner = { text, sub, color, until: now() + s }; };
+  const note = (text, color) => {
+    feed.unshift({ text, color, at: now() });
+    if (feed.length > 4) feed.length = 4;
+  };
+  const scoreOf = (slot) => {
+    let v = scores.get(slot);
+    if (!v) scores.set(slot, (v = { pts: 0, place: 0 }));
+    return v;
+  };
+
+  // Course tick for drawing when you are not predicting (watching, finished).
+  function courseTick(L) {
+    if (L.phase !== ARCADE_PHASE.PLAY) return L.tick;
+    return Math.max(0, L.tick + (core.now() - L.time) / (TB.DT * 1000));
+  }
+
+  function ensureCourse(L) {
+    const key = `${L.course}:${L.seed}`;
+    if (key === courseKey) return;
+    courseKey = key;
+    course = buildCourse(TUMBLE_COURSES[L.course].id, L.seed);
+    scene?.setCourse(course);
+    core.reset();
+    for (const v of scores.values()) v.place = 0;
+  }
+
+  function predicting() {
+    const mine = core.mine();
+    return !!(mine && mine.full && !mine.done && predictor.ready && course);
+  }
+
+  // Own events from the prediction (sounds, effects, banners).
+  function ownEvents(ev, before) {
+    const s = predictor.state;
+    if (ev & EV.JUMP) {
+      sfx.play('jump');
+      scene?.dust(s.x, s.y, s.z, 6);
+    }
+    if (ev & EV.LAND) scene?.dust(s.x, s.y, s.z, 10);
+    if (ev & EV.PUSH) {
+      sfx.play('throw');
+      scene?.push(s.x, s.y, s.z, s.fx, s.fy);
+    }
+    if (ev & EV.HIT) {
+      sfx.play('bump');
+      scene?.hit(s.x, s.y, s.z);
+    }
+    if (ev & EV.CHECKPOINT) {
+      sfx.play('coin');
+      say('CHECKPOINT!', 'Val je, dan begin je hier weer', '#7dd3ff', 1.4);
+    }
+    if (ev & EV.RESPAWN) {
+      sfx.play('fall');
+      scene?.splash(before.x, before.y, before.z);
+      say('OEPS!', 'Terug naar het laatste checkpoint', '#ff9ad5', 1.4);
+    }
+  }
+  const before = { x: 0, y: 0, z: 0 };
+
+  function steer(inp, mine) {
+    let ax = inp.ax;
+    let ay = inp.ay;
+    let buttons = inp.buttons & (BTN.A | BTN.B);
+    if (ax || ay) mouse.active = false;
+    const s = predictor.state;
+    if (mouse.active && scene && scene.groundPoint(mouse.x, mouse.y, s.z, gp)) {
+      const dx = gp.x - s.x;
+      const dy = gp.y - s.y;
+      const d = Math.hypot(dx, dy);
+      if (mouse.inside && !ax && !ay && d > MOUSE_STOP) {
+        const k = Math.min(1, (d - MOUSE_STOP * 0.5) / 1.5);
+        ax = (dx / d) * k;
+        ay = -(dy / d) * k;
+      }
+      if (mouse.click) {
+        // Click on someone close by = push them, anywhere else = jump.
+        let target = null;
+        for (const e of core.latest.ents) {
+          if (e.slot === mine.slot || e.done) continue;
+          const near = Math.hypot(e.x - gp.x, e.y - gp.y) < CLICK_PUSH;
+          const reach = Math.hypot(e.x - s.x, e.y - s.y) < TB.PUSH_REACH + 0.6;
+          if (near && reach && Math.abs(e.z - s.z) < 1.6) target = e;
+        }
+        if (target) {
+          const tx = target.x - s.x;
+          const ty = target.y - s.y;
+          const td = Math.hypot(tx, ty) || 1;
+          ax = tx / td;
+          ay = -ty / td;
+          buttons |= BTN.B;
+        } else buttons |= BTN.A;
+      }
+    } else if (mouse.click) buttons |= BTN.A;
+    mouse.click = false;
+    ctl.ax = ax;
+    ctl.ay = ay;
+    ctl.buttons = buttons;
+    return ctl;
+  }
+
+  return {
+    mount(v, net, c) {
+      view = v;
+      ctx = v.ctx;
+      input = c.input;
+      sfx = c.sfx;
+      reduced = c.reducedMotion;
+      core.mount(net, c);
+      scene = view.glCanvas ? createTumbleScene(view.glCanvas, { reducedMotion: reduced }) : null;
+      if (!scene) view.glCanvas?.remove();
+      const canvas = view.canvas;
+      const move = (e) => {
+        if (e.pointerType === 'touch') return;
+        const p = view.toLogical(e.clientX, e.clientY);
+        mouse.x = p.x;
+        mouse.y = p.y;
+        mouse.inside = true;
+        mouse.active = true;
+      };
+      const down = (e) => {
+        if (e.pointerType === 'touch' || e.button !== 0) return;
+        move(e);
+        mouse.click = true;
+      };
+      const leave = () => { mouse.inside = false; };
+      canvas.addEventListener('pointermove', move);
+      canvas.addEventListener('pointerdown', down);
+      canvas.addEventListener('pointerleave', leave);
+      cleanups.push(() => {
+        canvas.removeEventListener('pointermove', move);
+        canvas.removeEventListener('pointerdown', down);
+        canvas.removeEventListener('pointerleave', leave);
+      });
+    },
+
+    onSnapshot(snap) {
+      const L = decode(snap.reader, snap.time);
+      ensureCourse(L);
+      // Hand the decoded state to the core (it reconciles your runner).
+      core.onSnapshot({ reader: { decoded: L }, time: snap.time });
+      if (L.score.slot !== 255) {
+        const v = scoreOf(L.score.slot);
+        v.pts = L.score.pts;
+        v.place = L.score.place;
+      }
+    },
+
+    onEvent(msg) {
+      const me = core.mySlot();
+      switch (msg.e) {
+        case 'course':
+          intro = msg.n === 0;
+          banner = null;
+          feed.length = 0;
+          break;
+        case 'go':
+          sfx.play('go');
+          intro = false;
+          break;
+        case 'finish': {
+          const v = scoreOf(msg.s);
+          v.pts += msg.pts;
+          v.place = msg.p;
+          const e = core.latest && core.find(core.latest.ents, msg.s);
+          if (e) scene?.confetti(e.x, course ? course.finishY : e.y, e.z);
+          if (msg.s === me) {
+            sfx.play('star');
+            say(`${msg.p}E!`, `Binnen in ${(msg.t / 10).toFixed(1)} s: +${msg.pts} punten`, '#ffe14d', 3);
+          } else {
+            sfx.play('coin');
+            note(`${core.name(msg.s)} is binnen (${msg.p}e)`, core.hex(msg.s));
+          }
+          break;
+        }
+        case 'push':
+          if (msg.to === me) {
+            sfx.play('hit');
+            say('GEDUWD!', `door ${core.name(msg.s)}`, core.hex(msg.s), 1.2);
+          } else if (msg.s === me) sfx.play('thud');
+          else note(`${core.name(msg.s)} duwt ${core.name(msg.to)}`, core.hex(msg.s));
+          break;
+        case 'fall':
+          if (msg.s !== me) {
+            const e = core.latest && core.find(core.latest.ents, msg.s);
+            if (e) scene?.splash(e.x, e.y, e.z);
+          }
+          break;
+        case 'roundEnd': sfx.play('countdown'); break;
+        case 'end': sfx.play('win'); break;
+        default: break;
+      }
+    },
+
+    onReconnect() {
+      core.reset();
+    },
+
+    update(dt) {
+      scene?.update(dt);
+      core.beep();
+      const L = core.latest;
+      const inp = input.sample();
+      if (L && L.phase === ARCADE_PHASE.PLAY && predicting()) {
+        const mine = core.mine();
+        const c = steer(inp, mine);
+        before.x = predictor.state.x;
+        before.y = predictor.state.y;
+        before.z = predictor.state.z;
+        evs = 0;
+        live = true;
+        core.send(c.ax, c.ay, c.buttons);
+        live = false;
+        if (evs) ownEvents(evs, before);
+      } else {
+        mouse.click = false;
+        core.idle();
+      }
+    },
+
+    render(alpha) {
+      const W = view.width;
+      const H = view.height;
+      ctx.clearRect(0, 0, W, H);
+      const L = core.latest;
+      if (!L || !course) {
+        drawText(ctx, 'Baan laden …', W / 2, H / 2, { color: '#ffffff', align: 'center', shadow: SHADOW });
+        return;
+      }
+      const me = core.mySlot();
+      const mine = core.mine();
+      const pred = predicting();
+      const k = pred ? predictor.get('k', alpha) : courseTick(L);
+      const sample = core.sample();
+      // Focus: you, or (when watching / finished) the runner in front.
+      let fx = 0;
+      let fy = 0;
+      let fz = 0;
+      if (pred) {
+        fx = predictor.get('x', alpha);
+        fy = predictor.get('y', alpha);
+        fz = predictor.get('z', alpha);
+      } else {
+        let best = null;
+        for (const e of L.ents) if (!e.done && (!best || e.y > best.y)) best = e;
+        const f = (mine && !mine.done ? mine : best) ?? mine ?? L.ents[0];
+        if (f) {
+          fx = f.x;
+          fy = f.y;
+          fz = f.z;
+        }
+      }
+      fallbackList.length = 0;
+      if (scene) {
+        if (!scene.begin(fx, fy, fz)) return;
+        scene.course(k);
+      }
+      core.each(sample, 'ents', 'slot', (eb, x, y, z) => {
+        const own = eb.slot === me && pred;
+        const s = predictor.state;
+        const px = own ? fx : x;
+        const py = own ? fy : y;
+        const pz = own ? fz : z;
+        const color = core.hex(eb.slot);
+        if (scene) {
+          ro.vx = own ? s.vx : undefined;
+          ro.vy = own ? s.vy : undefined;
+          ro.air = own ? s.plat === NONE : eb.airborne;
+          ro.stunned = own ? s.stun > 0 : eb.stunned;
+          ro.done = eb.done;
+          scene.runner(eb.slot, px, py, pz, own ? s.fx : eb.fx, own ? s.fy : eb.fy, rgb(color), ro);
+          if (own) scene.marker(px, py, pz, rgb(color), s.cool > 0 ? 0.25 : 0.7);
+        } else fallbackList.push({ x: px, y: py, z: pz, color });
+      });
+      if (scene) scene.end();
+      else drawFallback(ctx, W, H, course, k, fx, fy, fallbackList);
+
+      // Names over the others.
+      if (scene) {
+        for (const e of L.ents) {
+          if (e.slot === me) continue;
+          const p = scene.project(e.x, e.y, e.z + 2.9, lab);
+          if (p && p.depth < 60) drawText(ctx, core.name(e.slot), p.x, p.y, { color: core.hex(e.slot), align: 'center', scale: 0.8, shadow: SHADOW });
+        }
+      }
+
+      // Scoreboard rows and your place in the race.
+      rows.length = 0;
+      let rank = 1;
+      for (const e of L.ents) {
+        const v = scoreOf(e.slot);
+        const row = rowPool[rows.length] ?? {};
+        row.slot = e.slot;
+        row.name = core.name(e.slot);
+        row.color = core.hex(e.slot);
+        row.pts = v.pts;
+        row.place = e.done ? v.place : 0;
+        rows.push(row);
+        if (mine && e !== mine && !mine.done) {
+          if (e.done) rank++;
+          else if (e.y > (pred ? fy : mine.y)) rank++;
+        }
+      }
+      rows.sort((a, b) => b.pts - a.pts);
+      const t = now();
+      while (feed.length && t - feed[feed.length - 1].at > FEED_S) feed.pop();
+      drawHud(ctx, W, H, {
+        L, C: course, me, mine: mine ? { done: mine.done, place: scoreOf(me).place } : null, rows,
+        myRank: rank, runners: L.ents.length, banner, feed, left: core.secondsLeft(),
+        cool: pred ? predictor.state.cool : 0, intro, now: t,
+      });
+    },
+
+    unmount() {
+      for (const fn of cleanups) fn();
+      cleanups.length = 0;
+      scene?.destroy();
+      core.reset();
+    },
+  };
+}

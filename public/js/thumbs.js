@@ -307,6 +307,16 @@ const DRAW = {
     R(ctx, 29, 11, 8, 1, '#c49a62'); R(ctx, 36, 10, 2, 1, '#ff4d6d'); R(ctx, 36, 12, 2, 1, '#ff4d6d');
     R(ctx, 4, 8, 1, 18, '#6b4424'); R(ctx, 5, 6, 1, 3, '#6b4424'); R(ctx, 5, 25, 1, 3, '#6b4424'); R(ctx, 3, 9, 1, 16, '#f4f4f0');
   },
+  tumble(ctx) {
+    for (let y = 0; y < 32; y++) R(ctx, 0, y, 48, 1, y < 14 ? '#7cc6f2' : y < 20 ? '#fde7c8' : '#e2559a');
+    R(ctx, 3, 4, 7, 2, C.white); R(ctx, 34, 7, 9, 2, C.white);
+    R(ctx, 10, 18, 28, 2, '#ffd23e'); R(ctx, 6, 24, 36, 3, '#ffd23e'); R(ctx, 6, 27, 36, 2, '#d9a81a');
+    R(ctx, 12, 20, 24, 1, '#d9a81a');
+    R(ctx, 23, 12, 2, 7, '#f4f0e6'); R(ctx, 9, 14, 30, 2, '#e8423f'); R(ctx, 9, 14, 30, 1, '#ff8a80');
+    const bean = (x, y, c) => { R(ctx, x + 1, y, 3, 1, c); R(ctx, x, y + 1, 5, 4, c); R(ctx, x + 1, y + 5, 3, 1, c); R(ctx, x + 2, y + 2, 3, 1, '#f6f2ea'); R(ctx, x + 3, y + 2, 1, 1, '#22242c'); R(ctx, x + 1, y + 6, 1, 1, '#2b2d36'); R(ctx, x + 3, y + 6, 1, 1, '#2b2d36'); };
+    bean(13, 17, '#3ec5ff'); bean(28, 8, '#ff4d6d'); bean(34, 19, '#5dd46a');
+    R(ctx, 26, 16, 1, 1, C.white); R(ctx, 31, 16, 1, 1, C.white); R(ctx, 28, 17, 1, 1, C.white);
+  },
 };
 
 export function drawThumb(canvas, gameId) {
