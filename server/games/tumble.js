@@ -19,9 +19,11 @@ class TumbleGame extends ArcadeGame {
   constructor(room, settings) {
     super(room, settings, { countdown: 3, endHold: 5 });
     this.snapshotPerPlayer = true;
-    this.limit = Number(settings.limit) || TUMBLE.LIMIT_S;
+    // The room already checks settings against the catalog; clamp here as well.
+    const limit = Number(settings.limit);
+    this.limit = Number.isFinite(limit) ? Math.min(TUMBLE.LIMIT_MAX_S, Math.max(TUMBLE.LIMIT_MIN_S, limit)) : TUMBLE.LIMIT_S;
     const ids = TUMBLE_COURSES.map((c) => c.id);
-    const pick = settings.course ?? 'tour';
+    const pick = typeof settings.course === 'string' ? settings.course : 'tour';
     if (pick === 'tour') {
       // All courses, in a random order.
       this.order = ids.slice();
@@ -186,8 +188,9 @@ class TumbleGame extends ArcadeGame {
 
   _checkEnd() {
     const t = this.tickNo * TB.DT;
-    const left = this.ents.filter((e) => !e.done).length;
-    if (left > 0 && t < this.endAt) return;
+    if (t < this.endAt) {
+      for (let i = 0; i < this.ents.length; i++) if (!this.ents[i].done) return;
+    }
     for (const e of this.ents) if (!e.done) e.time += this.limit; // did not finish: counts as the full limit
     this.endRound(TUMBLE.ROUND_END_S, { n: this.num });
   }

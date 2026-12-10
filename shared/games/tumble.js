@@ -11,6 +11,8 @@ import { NONE, BIT } from '../physics/tumble.js';
 
 export const TUMBLE = {
   LIMIT_S: 120, // per course (setting)
+  LIMIT_MIN_S: 60,
+  LIMIT_MAX_S: 300,
   FINISH_WINDOW_S: 25, // after the first finisher the rest gets at most this long
   ROUND_END_S: 5,
   POINTS: [10, 7, 5, 3, 2, 1], // by finishing place

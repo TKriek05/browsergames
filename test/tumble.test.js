@@ -11,6 +11,7 @@ import { createTumbleBot, stepTumbleBot, beginBotTick } from '../server/games/tu
 import { ARCADE_PHASE } from '../shared/games/arcade.js';
 import { ByteWriter, ByteReader, quantizeAxis } from '../shared/binary.js';
 import { createRng } from '../shared/rng.js';
+import { normalizeSettings } from '../shared/settings.js';
 
 const DT = TB.DT;
 const IDS = TUMBLE_COURSES.map((c) => c.id);
@@ -290,4 +291,17 @@ test('snapshots: compact, own runner in full, header round trip', () => {
   assert.ok(list[0].full && (list[0].flags & TF.CONNECTED));
   assert.equal(list[0].k, game.ents[0].s.k);
   assert.ok(list[2].flags & TF.BOT);
+});
+
+test('settings: the room only accepts catalog values, the game clamps the rest', () => {
+  const clean = normalizeSettings('tumble', { course: 'maan', limit: 9999, extra: 1 });
+  assert.deepEqual(clean, { course: 'tour', limit: 120 });
+  assert.deepEqual(normalizeSettings('tumble', { course: 'wolken', limit: 90 }), { course: 'wolken', limit: 90 });
+  const make = (settings) => tumble.create(fakeRoom([bot(0), bot(1)]), { seed: 1, ...settings });
+  assert.equal(make({ limit: 99999 }).limit, 300);
+  assert.equal(make({ limit: -5 }).limit, 60);
+  assert.equal(make({ limit: 'veel' }).limit, 120);
+  assert.deepEqual(make({ course: 'maan' }).order, ['fabriek']);
+  assert.deepEqual(make({ course: { x: 1 } }).order.length, 3);
+  assert.deepEqual(make({ course: 'kasteel' }).order, ['kasteel']);
 });
