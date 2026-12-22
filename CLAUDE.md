@@ -176,6 +176,17 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   16-bit seed (`makeIslands`, geen trig); de seed en scores gaan 1×/s mee in de snapshot. Kogels nooit in de snapshot: elk
   schot één keer als record (slot, start, koers, tick), beide kanten vliegen het met `bulletAt`. De kijktijd reist mee in
   het `aim`-veld van de input (`viewTimeToAim`); de server test kogels tegen de teruggespoelde doelen (`dogfight-shots.js`).
+- **Rammelrand** (`brawl`): platform-vechtgame in zijaanzicht (x opzij, y omhoog; 3D-client met vaste, zoomende camera).
+  Podia, bewegende plankjes en gevaren (lamp, stempels, regenwater) in `shared/maps/brawl-stages.js` als pure functie van
+  de podiumtick k = de tick in de snapshotkop, dus gratis. Vechters en aanvallen (hitcirkel, startup/actief/herstel, terugslag)
+  als data in `shared/games/brawl-fighters.js`, fysica in `shared/physics/brawl.js` (stand op 1/256, exact over de lijn, eigen
+  klok `s.k` per vechter zoals Tuimelrace, `MAX_BEHIND` 10). Alleen bewegen en acties zijn voorspeld; treffers, schade,
+  terugslag (`knockback`), hitstun, power-ups en gevaar-treffers beslist de server (`launch`/`block` schrijven de uitkomst
+  in de staat). Treffers gaan via `LagHistory` met de kijktijd in `aim`; alle treffers van een tick tegelijk (ruilen kan).
+  Snapshot per ontvanger (`viewOf`): anderen 7 bytes, jijzelf 21; timer, levens, punten en gekozen vechter 1×/s of bij
+  wijziging. Vechter kiezen in het aftellen met `{ pick, ok }` (`onAction`). Bots (`server/games/brawl-bots.js`) zien de
+  anderen vertraagd via dezelfde geschiedenis. Nieuwe vechter: `SPECS` + model in `public/games/brawl/models.js` + `icon`
+  in `hud.js` (max. 4 op de draad: 2 bits); nieuw podium: `BRAWL_STAGES` + set in `sets.js` (vaste vloeren + plankjes ≤ 7).
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 - **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen
   met beweging/kanteling/lopende band en gevaren veger/molen/hamer, periodes in hele ticks), fysica in

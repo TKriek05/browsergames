@@ -1,0 +1,250 @@
+// Rammelrand HUD: cards with damage and lives, the choice of fighter, banners,
+// and the plain 2D view for browsers without WebGL 2.
+import { drawText, roundRect } from '../../js/core/hudtext.js';
+import { ARCADE_PHASE } from '../common/arcade.js';
+import { FIGHTERS, isAttack } from '../../../shared/games/brawl-fighters.js';
+import { BRAWL, ITEM_NAMES } from '../../../shared/games/brawl.js';
+import { HAZ, platX, platY, lampAt, stampAt, gushAt } from '../../../shared/maps/brawl-stages.js';
+
+const PAPER = '#f6ecd6';
+const INK = '#2b2028';
+const TEAM = ['', '#d8473f', '#3a78c9'];
+const CARD = { W: 70, H: 31, GAP: 5 };
+export const PICK = { W: 96, H: 104, GAP: 8, Y: 62 };
+
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// Damage from calm to alarming.
+function heat(pct) {
+  if (pct < 40) return INK;
+  if (pct < 80) return '#a65a10';
+  if (pct < 130) return '#c4351f';
+  return '#8d0f2c';
+}
+
+// Small drawing of a fighter, centred at (x, y), about 20 units high at s = 1.
+export function icon(ctx, i, x, y, s, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = color;
+  const dot = (cx, cy, r, fill) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  };
+  const shape = (pts, fill) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    pts.forEach(([px, py], n) => (n ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  };
+  if (i === 0) {
+    dot(-5, -6, 3.4, '#e8c566');
+    dot(5, -6, 3.4, '#e8c566');
+    dot(0, 1, 8, color);
+    dot(0, 1, 5.8, '#fff4d8');
+    ctx.beginPath();
+    ctx.moveTo(0, -2.6);
+    ctx.lineTo(0, 1);
+    ctx.lineTo(3, 2.4);
+    ctx.stroke();
+  } else if (i === 1) {
+    shape([[-6, 10], [6, 10], [4, 1], [-4, 1]], color);
+    dot(0, -1, 4.6, '#f0b894');
+    shape([[-4, 0], [4, 0], [0, 8]], '#f6f3ea');
+    shape([[-5.6, -3], [5.6, -3], [-1, -13]], color);
+  } else if (i === 2) {
+    ctx.beginPath();
+    ctx.arc(0, -3, 7, Math.PI, 0);
+    ctx.stroke();
+    shape([[6, 1], [12, -5], [10, -7], [5, -2]], color);
+    ctx.fillStyle = color;
+    roundRect(ctx, -8, -4, 16, 13, 5);
+    ctx.fill();
+    ctx.stroke();
+    dot(0, -5, 1.6, INK);
+  } else {
+    ctx.fillStyle = '#c48a4f';
+    ctx.fillRect(-1.2, -13, 2.4, 13);
+    ctx.strokeRect(-1.2, -13, 2.4, 13);
+    shape([[-7, 10], [7, 10], [4, 2], [-4, 2]], '#e3bd62');
+    shape([[-4.5, 3], [4.5, 3], [3.5, -3], [-3.5, -3]], color);
+  }
+  ctx.restore();
+}
+
+export const pickX = (W, i) => (W - (PICK.W * FIGHTERS.length + PICK.GAP * (FIGHTERS.length - 1))) / 2 + i * (PICK.W + PICK.GAP);
+
+function stat(ctx, x, y, w, label, v, color) {
+  drawText(ctx, label, x, y, { color: INK, scale: 0.72 });
+  ctx.fillStyle = 'rgba(43, 32, 40, 0.18)';
+  ctx.fillRect(x + 32, y + 2, w - 32, 3.4);
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 32, y + 2, (w - 32) * Math.max(0.08, Math.min(1, v)), 3.4);
+}
+
+function drawPick(ctx, W, H, h) {
+  const left = Math.max(0, Math.ceil(h.left));
+  drawText(ctx, h.ready ? 'Wachten op de rest …' : 'Kies je vechter', W / 2, 26, { color: PAPER, scale: 2.1, align: 'center', shadow: INK });
+  drawText(ctx, String(left), W - 14, 12, { color: PAPER, scale: 2.6, align: 'right', shadow: INK });
+  FIGHTERS.forEach((f, i) => {
+    const x = pickX(W, i);
+    const on = i === h.pick;
+    const y = PICK.Y - (on ? 4 : 0);
+    ctx.fillStyle = on ? PAPER : 'rgba(246, 236, 214, 0.72)';
+    roundRect(ctx, x, y, PICK.W, PICK.H, 4);
+    ctx.fill();
+    if (on) {
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = h.color;
+      ctx.stroke();
+    }
+    icon(ctx, i, x + PICK.W / 2, y + 23, 1.45, on ? h.color : '#a89c8c');
+    drawText(ctx, f.name, x + PICK.W / 2, y + 42, { color: INK, scale: 1.15, align: 'center' });
+    wrap(ctx, f.line, x + PICK.W / 2, y + 54, PICK.W - 10);
+    stat(ctx, x + 8, y + 73, PICK.W - 16, 'Snel', (f.run - 6.5) / 5, h.color);
+    stat(ctx, x + 8, y + 82, PICK.W - 16, 'Kracht', (f.power - 0.7) / 0.5, h.color);
+    stat(ctx, x + 8, y + 91, PICK.W - 16, 'Bereik', (f.reach - 0.75) / 0.53, h.color);
+  });
+  const y = PICK.Y + PICK.H + 7;
+  drawText(ctx, h.touch ? 'Tik op een kaart, nog een keer = klaar' : 'A/D of klik = kiezen, spatie of nog een klik = klaar', W / 2, y, { color: PAPER, scale: 0.95, align: 'center', shadow: INK });
+  if (!h.touch) drawText(ctx, 'Spatie springen (2×)  ·  J slaan  ·  K vasthouden = zwaar  ·  Shift schild, met richting rollen  ·  muis: klik en houd vast', W / 2, y + 13, { color: PAPER, scale: 0.76, align: 'center', shadow: INK });
+}
+
+function wrap(ctx, text, x, y, w) {
+  const words = text.split(' ');
+  let line = '';
+  ctx.save();
+  ctx.font = '700 6.4px system-ui, sans-serif';
+  const lines = [];
+  for (const word of words) {
+    if (line && ctx.measureText(`${line} ${word}`).width > w) {
+      lines.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  lines.push(line);
+  ctx.restore();
+  lines.slice(0, 2).forEach((l, i) => drawText(ctx, l, x, y + i * 8, { color: '#5a4a50', scale: 0.74, align: 'center' }));
+}
+
+function lives(ctx, x, y, n, color) {
+  if (n > 5) {
+    drawText(ctx, `× ${n}`, x, y - 3, { color: INK, scale: 0.8 });
+    return;
+  }
+  for (let i = 0; i < n; i++) {
+    ctx.beginPath();
+    ctx.arc(x + i * 6.4, y, 2.3, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+}
+
+// h: { phase, first, left, mode, me, mine, color, pick, ready, touch, cards, banner, feed, now, stage }
+export function drawHud(ctx, W, H, h) {
+  const n = h.cards.length;
+  const cw = Math.min(CARD.W, (W - 16 - (n - 1) * CARD.GAP) / n);
+  const x0 = (W - n * cw - (n - 1) * CARD.GAP) / 2;
+  const y = H - CARD.H - 6;
+  h.cards.forEach((c, i) => {
+    const x = x0 + i * (cw + CARD.GAP);
+    const out = h.mode === BRAWL.MODE.LIVES && c.lives <= 0;
+    const jolt = c.jolt > 0 ? Math.sin(c.jolt * 60) * c.jolt * 5 : 0;
+    ctx.globalAlpha = out ? 0.45 : 1;
+    ctx.fillStyle = PAPER;
+    roundRect(ctx, x, y, cw, CARD.H, 3);
+    ctx.fill();
+    ctx.fillStyle = c.team ? TEAM[c.team] : c.color;
+    ctx.fillRect(x, y + CARD.H - 3, cw, 3);
+    if (c.slot === h.me) {
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = c.color;
+      roundRect(ctx, x, y, cw, CARD.H, 3);
+      ctx.stroke();
+    }
+    icon(ctx, c.fighter, x + 10, y + 15, 0.8, c.color);
+    drawText(ctx, c.name.slice(0, 11), x + 20, y + 2.5, { color: INK, scale: 0.72 });
+    if (out) drawText(ctx, 'eraf', x + 20, y + 11, { color: INK, scale: 1.2 });
+    else drawText(ctx, `${c.pct}%`, x + 20 + jolt, y + 9.5, { color: heat(c.pct), scale: 1.55 });
+    if (h.mode === BRAWL.MODE.LIVES) lives(ctx, x + 22, y + 25, c.lives, c.color);
+    else drawText(ctx, `${c.score > 0 ? '+' : ''}${c.score}`, x + cw - 4, y + 13, { color: INK, scale: 1.1, align: 'right' });
+    if (c.strong || c.armour) drawText(ctx, c.strong ? 'veer' : 'plastic', x + cw - 4, y + 21, { color: c.strong ? '#c4351f' : '#2f7f9f', scale: 0.62, align: 'right' });
+    ctx.globalAlpha = 1;
+  });
+
+  const cx = W / 2;
+  if (h.phase === ARCADE_PHASE.COUNTDOWN) {
+    if (h.me >= 0 && h.left > 2.2) drawPick(ctx, W, H, h);
+    else {
+      drawText(ctx, h.stage.name, cx, 40, { color: PAPER, scale: 2, align: 'center', shadow: INK });
+      drawText(ctx, String(Math.max(1, Math.ceil(h.left))), cx, 74, { color: PAPER, scale: 5.5, align: 'center', shadow: INK });
+    }
+    return;
+  }
+  drawText(ctx, clock(Math.max(0, Math.ceil(h.left))), cx, 7, { color: h.left < 11 ? '#ffb09a' : PAPER, scale: 1.6, align: 'center', shadow: INK });
+  h.feed.forEach((f, i) => drawText(ctx, f.text, W - 8, 8 + i * 11, { color: f.color, align: 'right', scale: 0.88, shadow: INK }));
+  if (h.phase === ARCADE_PHASE.END) drawText(ctx, 'Afgelopen!', cx, 72, { color: PAPER, scale: 3.4, align: 'center', shadow: INK });
+  else if (h.banner && h.now < h.banner.until) {
+    drawText(ctx, h.banner.text, cx, 44, { color: h.banner.color, scale: 2.2, align: 'center', shadow: INK });
+    if (h.banner.sub) drawText(ctx, h.banner.sub, cx, 66, { color: PAPER, scale: 1, align: 'center', shadow: INK });
+  } else if (h.me < 0) drawText(ctx, 'Je kijkt mee', cx, 26, { color: PAPER, align: 'center', shadow: INK });
+  else if (h.mine && !h.mine.alive && h.outOfIt) drawText(ctx, 'Je ligt eraf. Kijk wie er overblijft', cx, 26, { color: PAPER, align: 'center', shadow: INK });
+}
+
+export const itemText = (i) => [ITEM_NAMES[i], ['', '35% schade weg', 'Je klappen slaan harder', 'Je vliegt minder ver'][i]];
+
+// Flat side view without WebGL 2.
+const hz = {};
+export function drawFallback(ctx, W, H, S, k, list, item) {
+  const s = W / 52;
+  const X = (x) => W / 2 + x * s;
+  const Y = (y) => H * 0.66 - y * s;
+  ctx.fillStyle = { zolder: '#6b4a33', werkbank: '#8fa3a8', dakgoot: '#5f6f8c' }[S.id];
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = { zolder: '#b07a48', werkbank: '#d3ab6d', dakgoot: '#7fae9c' }[S.id];
+  for (const b of S.solids) ctx.fillRect(X(b.x0), Y(b.y), (b.x1 - b.x0) * s, (b.y - b.b) * s);
+  for (const p of S.plats) ctx.fillRect(X(platX(p, k) - p.hw), Y(platY(p, k)), p.hw * 2 * s, 0.5 * s);
+  const Z = S.hazard;
+  ctx.fillStyle = '#f2c14e';
+  if (Z.type === HAZ.LAMP) {
+    lampAt(Z, k, hz);
+    ctx.beginPath();
+    ctx.arc(X(hz.x), Y(hz.y), Z.r * s, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (Z.type === HAZ.STAMP) {
+    Z.xs.forEach((x, i) => {
+      stampAt(Z, i, k, hz);
+      ctx.fillStyle = hz.warn ? '#ff7a4d' : '#a33c2c';
+      ctx.fillRect(X(x - Z.hw), Y(hz.y + Z.h), Z.hw * 2 * s, Z.h * s);
+    });
+  } else if (gushAt(Z, k, hz).on) {
+    ctx.fillStyle = '#cfeaf5';
+    ctx.fillRect(X(hz.x - Z.hw), Y(Z.h), Z.hw * 2 * s, Z.h * s);
+  }
+  if (item) {
+    const p = S.pads[item.pad];
+    ctx.fillStyle = '#fff1b8';
+    ctx.fillRect(X(p.x) - 4, Y(p.y) - 10, 8, 8);
+  }
+  for (const f of list) {
+    icon(ctx, f.fighter, X(f.x), Y(f.y + 1), 0.95, f.color);
+    if (isAttack(f.act)) {
+      const m = FIGHTERS[f.fighter].moves[f.act];
+      if (f.t >= m.start && f.t < m.end) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(X(f.x + f.face * m.x), Y(f.y + m.y), m.r * s, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+}

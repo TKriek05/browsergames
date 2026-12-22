@@ -5,13 +5,14 @@ import assert from 'node:assert/strict';
 import brawl from '../server/games/brawl.js';
 import { ACT, FIGHTERS } from '../shared/games/brawl-fighters.js';
 import { BRAWL_STAGES, SPAWN_X, outOfBounds } from '../shared/maps/brawl-stages.js';
-import { NONE, createFighter, placeFighter, stepFighter } from '../shared/physics/brawl.js';
+import { NONE, createFighter, copyFighter, placeFighter, stepFighter } from '../shared/physics/brawl.js';
 import { BRAWL, ITEM, ITEMS, readSnapshot, viewToAim } from '../shared/games/brawl.js';
 import { createBrawlBot, stepBrawlBot } from '../server/games/brawl-bots.js';
 import { ARCADE_PHASE } from '../shared/games/arcade.js';
-import { ByteWriter, ByteReader, writeSnapshotHeader } from '../shared/binary.js';
+import { ByteWriter, ByteReader, writeSnapshotHeader, quantizeAxis } from '../shared/binary.js';
 import { BTN } from '../shared/messages.js';
 import { createRng } from '../shared/rng.js';
+import { Predictor } from '../public/js/core/predict.js';
 import { normalizeSettings } from '../shared/settings.js';
 
 const DT = 1 / 30;
@@ -329,4 +330,65 @@ test('settings: only catalog values, sensible defaults', () => {
   const s = normalizeSettings('brawl', { stage: 'maan', mode: 'tijd', lives: 99, teams: 'ja' });
   assert.deepEqual([s.stage, s.mode, s.lives, s.teams, s.items], ['wissel', 'tijd', 3, false, true]);
   assert.equal(ACT.POUND < 32, true);
+});
+
+test('prediction with 230 ms of lag equals the server on every stage, platforms and water included', () => {
+  const UP = 4; // ticks an input travels
+  const DOWN = 3; // ticks a snapshot travels
+  for (const S of BRAWL_STAGES) {
+    const { room, game } = start([human(0), human(1)], { stage: S.id, mode: 'tijd', duration: 600 });
+    const [a, b] = game.ents;
+    toPlay(room, game);
+    b.safe = 1e9;
+    // Hits by the stage are the server's business (and rightly correct you): leave them out here.
+    a.hazCool = 1e9;
+    const predictor = new Predictor({
+      create: createFighter, copy: copyFighter,
+      step: (s, inp) => stepFighter(s, S, FIGHTERS[a.fighter], inp.ax, inp.ay, inp.buttons),
+    });
+    const rng = createRng(5);
+    const wire = [];
+    const back = [];
+    const w = new ByteWriter(256);
+    const inp = { ax: 0, ay: 0, buttons: 0, aim: 0 };
+    let checked = 0;
+    const plats = new Set();
+    for (let i = 0; i < 1500; i++) {
+      room.clock += DT * 1000;
+      while (wire.length && wire[0].at <= i) a.queue.push(wire.shift().inp);
+      b.queue.push({ seq: i & 0xffff, buttons: 0, ax: 0, ay: 0, aim: 0 });
+      game.tick(DT);
+      game.beginSnapshot();
+      writeSnapshotHeader(w, game.tickNo, room.now());
+      game.snapshot(w, game.viewOf(a.player));
+      back.push({ at: i + DOWN, tick: game.tickNo, bytes: w.toBytes() });
+      while (back.length && back[0].at <= i) {
+        const m = back.shift();
+        const r = new ByteReader(m.bytes);
+        r.pos = 14;
+        const me = readSnapshot(r, m.tick, 0).ents[0];
+        if (!me.full) {
+          predictor.reset();
+          continue;
+        }
+        const n = predictor.corrections;
+        predictor.reconcile(me.full, me.ack);
+        // The first second the server still steps for you until your inputs arrive.
+        if (i > 60 && predictor.pending.length) {
+          checked++;
+          assert.equal(predictor.corrections, n, `${S.id}: corrected at tick ${i}`);
+          plats.add(me.plat);
+        }
+      }
+      if (!predictor.ready) continue;
+      // Stay near the middle: this is about moving, not about falling off.
+      if (rng() < 0.1) inp.ax = quantizeAxis(rng() * 2 - 1 - predictor.state.x / 9);
+      inp.ay = rng() < 0.1 ? -1 : 0;
+      inp.buttons = rng() < 0.12 ? BTN.X : rng() < 0.08 ? BTN.A : rng() < 0.05 ? BTN.Y : 0;
+      const seq = predictor.apply(inp);
+      wire.push({ at: i + UP, inp: { ...inp, seq } });
+    }
+    assert.ok(checked > 700, `${S.id}: ${checked}`);
+    assert.ok([...plats].some((p) => p !== NONE && p >= S.solids.length), `${S.id}: rode a platform`);
+  }
 });

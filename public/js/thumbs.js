@@ -346,6 +346,19 @@ const DRAW = {
     R(ctx, 31, 10, 2, 1, '#ffd23e'); R(ctx, 35, 9, 2, 1, '#ffd23e');
     R(ctx, 39, 7, 7, 2, '#3ec5ff'); R(ctx, 41, 5, 2, 6, '#2a9fd8'); R(ctx, 39, 6, 1, 3, '#2a9fd8');
   },
+  brawl(ctx) {
+    // A shelf in the attic: an alarm clock knocks a gnome over the edge.
+    for (let x = 0; x < 48; x++) R(ctx, x, 0, 1, 32, x % 8 === 0 ? '#4c3323' : x % 16 < 8 ? '#6b4a33' : '#755239');
+    disc(ctx, 40, 7, 5, '#3f2a1c'); disc(ctx, 40, 7, 4, '#dfeaf0'); R(ctx, 40, 3, 1, 9, '#3f2a1c'); R(ctx, 36, 7, 9, 1, '#3f2a1c');
+    R(ctx, 0, 24, 33, 3, '#b07a48'); R(ctx, 0, 24, 33, 1, '#d09a62'); R(ctx, 5, 27, 2, 5, '#2f2a2c'); R(ctx, 24, 27, 2, 5, '#2f2a2c');
+    R(ctx, 2, 14, 3, 10, '#40606b'); R(ctx, 5, 16, 3, 8, '#a3553c'); R(ctx, 8, 13, 3, 11, '#c9a14e');
+    disc(ctx, 19, 11, 2, '#e8c566'); disc(ctx, 25, 11, 2, '#e8c566');
+    disc(ctx, 22, 17, 6, '#ff4d6d'); disc(ctx, 22, 17, 4, '#fff4d8');
+    R(ctx, 20, 15, 1, 2, '#26222b'); R(ctx, 24, 15, 1, 2, '#26222b'); R(ctx, 21, 19, 3, 1, '#a33a2c');
+    R(ctx, 19, 23, 2, 1, '#26222b'); R(ctx, 24, 23, 2, 1, '#26222b'); R(ctx, 28, 16, 4, 1, '#8d7a4a'); disc(ctx, 33, 16, 1, '#e8c566');
+    R(ctx, 35, 13, 1, 2, C.white); R(ctx, 35, 18, 1, 2, C.white); R(ctx, 36, 16, 3, 1, C.white);
+    R(ctx, 40, 19, 5, 4, '#3ec5ff'); R(ctx, 41, 16, 4, 3, '#f0b894'); R(ctx, 41, 18, 4, 2, '#f6f3ea'); R(ctx, 41, 14, 5, 2, '#3ec5ff'); R(ctx, 43, 12, 3, 2, '#3ec5ff'); R(ctx, 45, 11, 2, 1, '#3ec5ff');
+  },
 };
 
 export function drawThumb(canvas, gameId) {
