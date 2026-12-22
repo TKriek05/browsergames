@@ -176,7 +176,7 @@ class HideGame extends ArcadeGame {
     e.x = hs.x + (this.brng() - 0.5) * 16;
     e.y = hs.y + (this.brng() - 0.5) * 16;
     e.yaw = 0;
-    e.type = Math.floor(this.brng() * PROP_TYPES.length);
+    e.type = this.t.count ? this.t.type[Math.floor(this.brng() * this.t.count)] : 0; // a kind that exists here
     e.taunts = 0;
   }
 
@@ -457,9 +457,15 @@ class HideGame extends ArcadeGame {
     }
   }
 
+  _wantedSpot(e, k) {
+    const t = this.t;
+    if (Number.isInteger(k) && k >= 0 && k < t.count && !this.taken[k] && Math.hypot(t.x[k] - e.x, t.y[k] - e.y) <= HD.SNAP_DIST + TAKE_SLACK) return k;
+    return nearestSpot(t, e.x, e.y, HD.SNAP_DIST, this.taken, e.type, true);
+  }
+
   // JSON actions: seeker { k, a } = poke prop k looking at angle a;
-  // hider { d: type } = disguise (roaming), { s: 1 } = take / leave a prop
-  // (hide phase), { w: 1 } = wobble on purpose (taunt, seek phase).
+  // hider { d: type } = disguise (roaming), { s: 1, k } = take prop k (the one
+  // their screen lit up; else the nearest) or leave it (hide phase), { w: 1 } = wobble on purpose (taunt, seek phase).
   onAction(player, data) {
     const e = this.ent(player.id);
     if (!e || !data || typeof data !== 'object') return;
@@ -471,7 +477,7 @@ class HideGame extends ArcadeGame {
     if (Number.isInteger(data.d) && data.d >= 0 && data.d < PROP_TYPES.length && e.mode === MODE.ROAM) e.type = data.d;
     if (data.s === 1 && this.phase === PH.HIDE) {
       if (e.mode === MODE.SET) this._unsettle(e);
-      else if (e.mode === MODE.ROAM) this._settle(e, nearestSpot(this.t, e.x, e.y, HD.SNAP_DIST, this.taken, e.type, true));
+      else if (e.mode === MODE.ROAM) this._settle(e, this._wantedSpot(e, data.k));
     }
     if (data.w === 1) e.tauntReq = true; // handled in the next tick, with the haunting
   }

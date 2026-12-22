@@ -3,10 +3,15 @@
 import { HD, HIDE_PHASE as PH, HIDER_MODE as MODE, PROP_TYPES } from '../../../shared/games/hide.js';
 import { PLAYER_FLAG } from './net.js';
 
+const MOUSE_HINT = 'Klik om met de muis te kijken · Esc = muis los';
 const scratch = { x: 0, y: 0, depth: 0 };
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+// Rounded up, like the countdown of the seeker: 0:00 only when it is over.
+const clock = (left) => {
+  const s = Math.ceil(left);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 
-// o: { L, t, me, seeker, mine, left, labels, scene, aimTarget, takeTarget, myType, banner, hex, nameOf, mouseHint }
+// o: { L, t, me, seeker, mine, left, labels, scene, aimTarget, takeTarget, myType, kinds, checked, banner, hex, nameOf, mouseHint, hintFirst }
 export function drawOverlay(hud, o) {
   const { L, t, me, seeker, mine, hex, nameOf } = o;
   if (o.scene) {
@@ -23,17 +28,27 @@ export function drawOverlay(hud, o) {
   })));
   const hidden = L.players.filter((p) => !(p.flags & PLAYER_FLAG.SEEKER) && !p.found).length;
   if (seeker && L.phase === PH.SEEK) {
-    hud.crosshair(o.aimTarget >= 0);
+    const aim = o.aimTarget;
+    const known = aim >= 0 && t.found[aim];
+    hud.crosshair(aim >= 0 && !known);
     hud.status(`Nog ${hidden} verstopt`, '#f4d06a');
-    if (o.mouseHint) hud.hint('Klik om met de muis te kijken · Esc = muis los');
-    else if (o.aimTarget >= 0) hud.hint(`Klik of spatie: deze ${PROP_TYPES[t.type[o.aimTarget]].name} aantikken (mis = -${HD.MISS_PENALTY} s)`);
+    if (o.mouseHint && (o.hintFirst || aim < 0)) hud.hint(MOUSE_HINT);
+    else if (known) hud.hint('Hier zat iemand: al gevonden');
+    else if (aim >= 0) {
+      const name = PROP_TYPES[t.type[aim]].name;
+      hud.hint(o.checked[aim] ? `Deze ${name} heb je al geprobeerd` : `${o.mouseHint ? 'Spatie' : 'Klik of spatie'}: deze ${name} aantikken (mis = -${HD.MISS_PENALTY} s)`);
+    }
   } else if (mine && mine.mode === MODE.ROAM && L.phase === PH.HIDE) {
-    hud.picker(o.myType);
-    hud.hint(o.takeTarget >= 0 ? `Spatie: word deze ${PROP_TYPES[t.type[o.takeTarget]].name}` : `Zoek een ${PROP_TYPES[o.myType].name} en ga ernaast staan`);
+    hud.picker(o.myType, o.kinds);
+    if (o.takeTarget >= 0) hud.hint(`Spatie: word deze ${PROP_TYPES[t.type[o.takeTarget]].name}`);
+    else hud.hint(o.mouseHint ? MOUSE_HINT : o.kinds[o.myType] ? `Zoek een ${PROP_TYPES[o.myType].name} en ga ernaast staan` : `Er staat hier geen ${PROP_TYPES[o.myType].name}: kies iets anders (Q/E)`);
   } else if (mine && mine.mode === MODE.SET) {
     const what = PROP_TYPES[t.type[mine.spot]]?.name ?? '';
     if (L.phase === PH.HIDE) hud.hint(`Je bent een ${what}. Spatie = toch een andere plek`);
-    else hud.status(`Je bent een ${what} · stil = onzichtbaar · WASD = een duwtje (de zoeker ziet het) · Shift = wiebel +1`, '#9fe08a');
+    else if (L.phase === PH.SEEK) {
+      hud.status(`Je bent een ${what}: blijf stil staan`, '#9fe08a');
+      hud.status('WASD = een duwtje, Shift = wiebel (+1). De zoeker ziet dat!', '#ffffff', 1);
+    }
   } else if (mine && mine.mode === MODE.FOUND && L.phase === PH.SEEK) hud.status('Gevonden · je kijkt mee', '#ff8a6a');
   else if (me < 0) hud.status('Je kijkt mee', '#ffffff');
 

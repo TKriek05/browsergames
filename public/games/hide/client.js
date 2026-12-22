@@ -29,6 +29,7 @@ const KEY_TILT = 1.3;
 const PAD_TURN = 3.2;
 const LOOK_EVERY_MS = 150;
 const BANNER_S = 2.2;
+const MOUSE_HINT_S = 6; // how long the mouse hint may cover the other hints
 const SECRET_TYPE_HOLD_MS = 600; // show our own disguise choice until the server has it
 
 export function createGame() {
@@ -163,10 +164,10 @@ export function createGame() {
     if (h && latest.phase === PH.HIDE && h.mode !== MODE.FOUND) {
       if (h.mode === MODE.ROAM && takeTarget < 0) {
         sfx.play('error');
-        say('', `Geen ${PROP_TYPES[myType].name} in de buurt`, '#ffffff', 1.4);
+        say('', 'Geen voorwerp in de buurt', '#ffffff', 1.4);
         return;
       }
-      net.send(C2S.INPUT, { data: { s: 1 } });
+      net.send(C2S.INPUT, { data: h.mode === MODE.ROAM ? { s: 1, k: takeTarget } : { s: 1 } });
       sfx.play(h.mode === MODE.ROAM ? 'plop' : 'click');
     }
   }
@@ -231,6 +232,7 @@ export function createGame() {
           sfx.play('go');
         }
         lastPhase = s.phase;
+        hintFrom = nowS();
       }
       updateControl();
       if (ctl !== 'none') {
@@ -442,8 +444,9 @@ export function createGame() {
 
       // --- HUD ---
       drawOverlay(hud, {
-        L, t, me, seeker, mine, left, labels, scene, aimTarget, takeTarget, myType, banner,
+        L, t, me, seeker, mine, left, labels, scene, aimTarget, takeTarget, myType, kinds: table.kinds, checked, banner,
         hex, nameOf, mouseHint: !controls.locked && !controls.lockFailed && !isTouchDevice(),
+        hintFirst: nowS() - hintFrom < MOUSE_HINT_S,
       });
     },
 

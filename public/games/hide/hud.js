@@ -54,7 +54,8 @@ export function createHideHud(view) {
     },
 
     // The disguise picker for a roaming hider: all types, current one lit.
-    picker(type) {
+    // Kinds that do not exist in this round are dimmed.
+    picker(type, kinds) {
       const n = PROP_TYPES.length;
       const cw = 37;
       const x0 = W / 2 - (n * cw) / 2;
@@ -70,9 +71,11 @@ export function createHideHud(view) {
           ctx.fill();
         }
         const name = PROP_TYPES[i].name.split(' ').pop();
+        ctx.globalAlpha = kinds[i] || on ? 1 : 0.35;
         text(i < 9 ? String(i + 1) : '', x0 + i * cw + 3, y, { color: on ? '#201810' : '#bdb2a0', scale: 0.7 });
         drawText(ctx, name.length > 7 ? `${name.slice(0, 6)}.` : name, x0 + i * cw + cw / 2 - 1, y + 7, { color: on ? '#201810' : '#ffffff', scale: 0.8, align: 'center' });
       }
+      ctx.globalAlpha = 1;
     },
 
     scoreboard(rows) {
@@ -96,8 +99,8 @@ export function createHideHud(view) {
       if (sub) text(sub, W / 2, H / 2 - 14, { color: '#ffffff', align: 'center' });
     },
 
-    status(s, color = '#ffffff') {
-      text(s, 8, H - 46, { color });
+    status(s, color = '#ffffff', line = 0) {
+      text(s, 8, H - 46 + line * 12, { color });
     },
 
     hint(s, y = H - 58) {

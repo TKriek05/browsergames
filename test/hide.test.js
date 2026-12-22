@@ -567,3 +567,27 @@ test('equal scores share a place', () => {
   for (const h of hiders) h.score = 4;
   assert.deepEqual(game.results().rows.map((r) => r.rank), [1, 2, 2, 2]);
 });
+
+test('a hider gets the prop their screen lit up, if it is free and close; the first disguise exists here', () => {
+  const { game, hiders } = staged([3, 10, 20]);
+  const e = hiders[0];
+  const t = game.t;
+  game._unsettle(e);
+  const near = (k) => Array.from({ length: t.count }, (_, i) => i).filter((i) => !game.taken[i] && i !== k && Math.hypot(t.x[i] - t.x[k], t.y[i] - t.y[k]) < 13);
+  let k = 0;
+  while (game.taken[k] || !near(k).length) k++;
+  const other = near(k)[0];
+  e.x = t.x[k];
+  e.y = t.y[k];
+  e.type = t.type[k];
+  game.onAction(e.player, { s: 1, k: other });
+  assert.equal(e.spot, other);
+  game.onAction(e.player, { s: 1 });
+  const taken = hiders[1].spot;
+  game.onAction(e.player, { s: 1, k: taken });
+  assert.notEqual(e.spot, taken, 'never two players in one prop');
+  for (let i = 0; i < 40; i++) {
+    game._startHider(e);
+    assert.ok(t.type.includes(e.type));
+  }
+});

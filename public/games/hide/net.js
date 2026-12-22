@@ -1,7 +1,7 @@
 // Verstoppertje client: snapshot decoding (layout: server/games/hide-view.js)
 // and the local copy of the prop table (seeded, kept up to date by the
 // prop poses in every snapshot).
-import { HD, NO_SPOT, generateSpots } from '../../../shared/games/hide.js';
+import { HD, NO_SPOT, generateSpots, PROP_TYPES } from '../../../shared/games/hide.js';
 
 export const PLAYER_FLAG = { SEEKER: 1, FOUND: 2, BOT: 4, CONNECTED: 8 };
 const iq = (v) => v / HD.Q;
@@ -57,7 +57,9 @@ export function decode(r, time) {
 export function createTable(map) {
   let t = null;
   let seed = -1;
+  const kinds = new Uint8Array(PROP_TYPES.length); // which kinds of props exist in this round
   return {
+    kinds,
     get t() { return t; },
     // Returns true when a new round (seed) started.
     sync(s) {
@@ -69,6 +71,8 @@ export function createTable(map) {
         t.sy = new Float32Array(t.y);
         t.hop = new Float32Array(t.count);
         t.found = new Uint8Array(t.count);
+        kinds.fill(0);
+        for (const k of t.type) kinds[k] = 1;
         fresh = true;
       }
       for (let i = 0; i < s.props.length; i += 3) {
