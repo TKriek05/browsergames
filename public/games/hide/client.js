@@ -380,7 +380,7 @@ export function createGame() {
       const st = sample?.t ?? 0;
       const sx = lerp(sa.sx, sb.sx, st);
       const sy = lerp(sa.sy, sb.sy, st);
-      const syaw = sb.syaw;
+      const syaw = sa.syaw + wrapAngle(sb.syaw - sa.syaw) * Math.min(1, st);
       const ready = ctl !== 'none' && predictor.ready;
       const px = ready ? predictor.get('x', 1) : ctl === 'seek' ? L.sx : mine?.x ?? sx;
       const py = ready ? predictor.get('y', 1) : ctl === 'seek' ? L.sy : mine?.y ?? sy;
@@ -400,6 +400,7 @@ export function createGame() {
       aimTarget = seeker && L.phase === PH.SEEK ? rayProp(t, map, px, py, HD.EYE, yaw, pitch, HD.POKE_RANGE) : -1;
       takeTarget = mine && mine.mode === MODE.ROAM && L.phase === PH.HIDE ? nearestSpot(t, px, py, HD.SNAP_DIST, taken, myType, true) : -1;
 
+      const own = mine && mine.mode === MODE.SET ? mine.spot : -1;
       if (scene) {
         if (!scene.begin(cam)) return;
       } else flat.begin();
@@ -409,7 +410,7 @@ export function createGame() {
         const x = t.sx[k];
         const y = t.sy[k];
         const flash = k === aimTarget ? 0.32 : k === takeTarget ? 0.28 : 0;
-        if (scene) scene.prop(k, t.type[k], x, y, t.yaw[k], reduced ? 0 : t.hop[k], 1, flash);
+        if (scene) scene.prop(k, t.type[k], x, y, t.yaw[k], reduced ? 0 : t.hop[k], k !== own && scene.inTheWay(x, y, t.r[k], PROP_TYPES[t.type[k]].h) ? 0.25 : 1, flash);
         else flat.prop(t.type[k], x, y, flash > 0);
       }
       // Found props: public, a ring in the colour of who was found.
