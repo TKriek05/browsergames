@@ -22,7 +22,7 @@
 // - Moving: a hider moves with the same shove as haunting (same duration,
 //   speed, one step per tick), so a single move looks like a haunted one.
 import { ArcadeGame } from './arcade.js';
-import { HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, HIDE_SCORE as SC, HAUNT, PROP_TYPES, generateSpots, stepMover, pokeReach, nearestSpot } from '../../shared/games/hide.js';
+import { HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, HIDE_SCORE as SC, HAUNT, PROP_TYPES, generateSpots, stepMover, pokeReach, nearestSpot, propFits } from '../../shared/games/hide.js';
 import { HIDE_MAPS } from '../../shared/maps/hide-maps.js';
 import { BTN } from '../../shared/messages.js';
 import { PropFeed, writeSnapshot, viewOf } from './hide-view.js';
@@ -137,7 +137,7 @@ class HideGame extends ArcadeGame {
     // Public facts for the seeker bot: what any seeker can see or remember.
     this.pub = { t: this.t, found: new Uint8Array(n), checked: new Uint8Array(n), motion: new Float32Array(n) };
     this.feed.reset(n);
-    this.walkNav.markProps(this.t, HD.SEEK_R);
+    this.walkNav.markProps(this.t, HD.SEEK_PROP_R);
     this.seekerEnt = this.ent(seekerId);
     const sp = this.map.seekerSpawn;
     for (const e of this.ents) {
@@ -313,7 +313,7 @@ class HideGame extends ArcadeGame {
   }
 
   _stepSeeker(e, dt) {
-    const move = (ax, ay, run) => stepMover(e, ax, ay, run ? HD.RUN_SPEED : HD.SEEK_SPEED, dt, this.map, HD.SEEK_R, this.t, -1);
+    const move = (ax, ay, run) => stepMover(e, ax, ay, run ? HD.RUN_SPEED : HD.SEEK_SPEED, dt, this.map, HD.SEEK_R, this.t, -1, HD.SEEK_PROP_R);
     if (e.player.isBot) {
       const o = stepSeekBot(e.bot, e, this.pub, this.walkNav, e.player.botLevel, dt, this.brng);
       move(o.ax, o.ay, o.run);
@@ -334,8 +334,9 @@ class HideGame extends ArcadeGame {
     const p = this.pos;
     p.x = t.x[k];
     p.y = t.y[k];
-    stepMover(p, ax, ay, HD.PROP_SPEED, dt, this.map, t.r[k], t, k);
+    stepMover(p, ax, ay, HD.PROP_SPEED, dt, this.map, t.r[k] + HD.WALL_GAP, t, k, t.r[k] + HD.PROP_GAP);
     if (p.x === t.x[k] && p.y === t.y[k]) return;
+    if (!propFits(this.map, p.x, p.y, t.r[k])) return; // never into a doorway: the seeker must get through
     t.x[k] = p.x;
     t.y[k] = p.y;
     this.feed.moved(k);

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import hide from '../server/games/hide.js';
 import { PropFeed, PROPS_PER_SNAP, VIEW } from '../server/games/hide-view.js';
-import { HAUNT, wrapAngle, HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, PROP_TYPES, generateSpots, stepMover, pokeReach, blocked, rayProp } from '../shared/games/hide.js';
+import { inKeepClear, HAUNT, wrapAngle, HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, PROP_TYPES, generateSpots, stepMover, pokeReach, blocked, rayProp } from '../shared/games/hide.js';
 import { HIDE_MAPS } from '../shared/maps/hide-maps.js';
 import { ByteWriter, ByteReader } from '../shared/binary.js';
 import { createRng } from '../shared/rng.js';
@@ -385,4 +385,88 @@ test('an AFK hider lands on a random free prop, not the nearest one to the spawn
     for (const e of game.ents) if (e !== game.seekerEnt) spots.add(Math.hypot(game.t.x[e.spot] - game.map.hiderSpawn.x, game.t.y[e.spot] - game.map.hiderSpawn.y) > 40);
   }
   assert.ok(spots.has(true), 'some far from the spawn');
+});
+
+// --- Bugfix round: passages, walls, bots, pokes, leaving, taking a place -----------
+
+test('the seeker is never pushed into a wall by props', () => {
+  for (const map of Object.values(HIDE_MAPS)) {
+    for (let seed = 1; seed <= 8; seed++) {
+      const t = generateSpots(map, seed);
+      const rng = createRng(seed);
+      const s = { x: map.seekerSpawn.x, y: map.seekerSpawn.y };
+      let a = 0;
+      for (let i = 0; i < 3000; i++) {
+        if (i % 20 === 0) a = rng() * Math.PI * 2;
+        stepMover(s, Math.cos(a), Math.sin(a), HD.RUN_SPEED, DT, map, HD.SEEK_R, t, -1, HD.SEEK_PROP_R);
+        for (const b of map.solids) {
+          const d = Math.hypot(s.x - Math.max(b.x0, Math.min(b.x1, s.x)), s.y - Math.max(b.y0, Math.min(b.y1, s.y)));
+          assert.ok(d > HD.SEEK_R - 0.1, `${map.key} seed ${seed}: ${d} from a ${b.kind}`);
+        }
+      }
+    }
+  }
+});
+
+test('every prop can be reached and poked: nothing blocks a doorway or the start', () => {
+  const C = 2;
+  const boxDist = (x, y, b) => Math.hypot(x - Math.max(b.x0, Math.min(b.x1, x)), y - Math.max(b.y0, Math.min(b.y1, y)));
+  for (const map of Object.values(HIDE_MAPS)) {
+    const w = map.width / C;
+    const h = map.height / C;
+    for (let seed = 1; seed <= 25; seed++) { // seed 8 used to lock the seeker out of half the house
+      const t = generateSpots(map, seed);
+      const free = (x, y) => {
+        for (const b of map.solids) if (boxDist(x, y, b) < HD.SEEK_R) return false;
+        for (let i = 0; i < t.count; i++) if (Math.hypot(t.x[i] - x, t.y[i] - y) < t.r[i] + HD.SEEK_PROP_R) return false;
+        return true;
+      };
+      assert.ok(free(map.seekerSpawn.x, map.seekerSpawn.y), `${map.key} seed ${seed}: a prop on the start`);
+      const start = Math.floor(map.seekerSpawn.y / C) * w + Math.floor(map.seekerSpawn.x / C);
+      const seen = new Uint8Array(w * h);
+      const todo = new Set(Array.from({ length: t.count }, (_, i) => i));
+      const queue = [start];
+      seen[start] = 1;
+      while (queue.length && todo.size) {
+        const c = queue.pop();
+        const cx = c % w;
+        const cy = (c - cx) / w;
+        const x = cx * C + 1;
+        const y = cy * C + 1;
+        for (const i of todo) {
+          const d = Math.hypot(t.x[i] - x, t.y[i] - y);
+          if (d > 28) continue;
+          const yaw = Math.atan2(t.y[i] - y, t.x[i] - x);
+          const pitch = Math.atan2(PROP_TYPES[t.type[i]].h / 2 - HD.EYE, d);
+          if (rayProp(t, map, x, y, HD.EYE, yaw, pitch, HD.POKE_RANGE) === i && pokeReach(t, map, i, x, y, yaw)) todo.delete(i);
+        }
+        for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+          const n = ny * w + nx;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || seen[n] || !free(nx * C + 1, ny * C + 1)) continue;
+          seen[n] = 1;
+          queue.push(n);
+        }
+      }
+      assert.deepEqual([...todo], [], `${map.key} seed ${seed}: props out of reach`);
+    }
+  }
+});
+
+test('sliding props stay out of walls and doorways and keep a gap the seeker fits through', () => {
+  for (const map of ['huis', 'tuin']) {
+    const { room, game } = staged([3, 10, 20], { map });
+    ticksUntil(game, room, PH.SEEK);
+    const t = game.t;
+    const rng = createRng(4);
+    for (let i = 0; i < 6000; i++) {
+      const k = Math.floor(rng() * t.count);
+      const a = rng() * Math.PI * 2;
+      for (let j = 0; j < 8; j++) game._slide(k, Math.cos(a), Math.sin(a), DT);
+      assert.ok(!inKeepClear(game.map, t.x[k], t.y[k], t.r[k]), 'in a doorway');
+      for (const b of game.map.solids) {
+        const d = Math.hypot(t.x[k] - Math.max(b.x0, Math.min(b.x1, t.x[k])), t.y[k] - Math.max(b.y0, Math.min(b.y1, t.y[k])));
+        assert.ok(d > t.r[k] + HD.WALL_GAP - 0.1, `prop ${k} in a ${b.kind}`);
+      }
+    }
+  }
 });

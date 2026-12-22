@@ -20,7 +20,10 @@ export const HD = Object.freeze({
   RUN_SPEED: 78, // seeker with Shift
   GHOST_SPEED: 66, // hiders roaming in the hide phase
   PROP_SPEED: 20, // a prop sliding over the floor (hider or haunting)
-  SEEK_R: 3.2,
+  SEEK_R: 3.2, // the seeker against walls and furniture
+  SEEK_PROP_R: 1.6, // … and against props: slim, so two props never close off a passage
+  PROP_GAP: 3.6, // free floor between two props (> 2 × SEEK_PROP_R), at the start and after sliding
+  WALL_GAP: 1.1, // a sliding prop stays this far from walls (corners stick out of the round footprint)
   GHOST_R: 2.6,
   EYE: 16,
   POKE_RANGE: 30, // from the eye to the prop's edge
@@ -129,14 +132,27 @@ function freeAt(map, list, x, y, r) {
   for (const s of map.solids) {
     if (circleBox(x, y, r + 1.5, s)) return false;
   }
-  for (const k of map.keepClear ?? []) if (circleBox(x, y, r, k)) return false;
+  if (inKeepClear(map, x, y, r)) return false;
   for (const o of list) {
     const dx = o.x - x;
     const dy = o.y - y;
-    const min = o.r + r + 3;
+    const min = o.r + r + HD.PROP_GAP + 0.1;
     if (dx * dx + dy * dy < min * min) return false;
   }
   return true;
+}
+
+// Doorways and the seeker's start: no prop may ever stand (or slide) there.
+export function inKeepClear(map, x, y, r) {
+  for (const k of map.keepClear ?? []) if (circleBox(x, y, r, k)) return true;
+  return false;
+}
+
+// May a sliding prop with radius r stand at (x, y)? Not in a doorway and not
+// squeezed between two walls.
+export function propFits(map, x, y, r) {
+  for (const s of map.solids) if (circleBox(x, y, r + HD.WALL_GAP - 0.05, s)) return false;
+  return !inKeepClear(map, x, y, r);
 }
 
 const circleBox = (x, y, r, b) => {
@@ -150,9 +166,10 @@ const circleBox = (x, y, r, b) => {
 // ---------------------------------------------------------------------------
 // Movement: s = { x, y } moves by the world vector (ax, ay) (length ≤ 1) at
 // `speed`, collides with the solids, optionally with the props of table `t`
-// (skipping prop `skip`), stays inside the map, and ends on the 1/Q grid.
+// (skipping prop `skip`, with radius `pr`), stays inside the map, and ends on
+// the 1/Q grid. Walls go last: a prop can never push someone into a wall.
 // ---------------------------------------------------------------------------
-export function stepMover(s, ax, ay, speed, dt, map, r, t = null, skip = -1) {
+export function stepMover(s, ax, ay, speed, dt, map, r, t = null, skip = -1, pr = r) {
   let len = ax * ax + ay * ay;
   if (len > 1) {
     len = Math.sqrt(len);
@@ -162,8 +179,8 @@ export function stepMover(s, ax, ay, speed, dt, map, r, t = null, skip = -1) {
   s.x += ax * speed * dt;
   s.y += ay * speed * dt;
   for (let pass = 0; pass < 2; pass++) {
+    if (t) pushOutProps(s, pr, t, skip);
     for (let i = 0; i < map.solids.length; i++) pushOutBox(s, r, map.solids[i]);
-    if (t) pushOutProps(s, r, t, skip);
   }
   if (s.x < r) s.x = r;
   if (s.y < r) s.y = r;

@@ -71,7 +71,7 @@ export function createGame() {
   function stepFor(st, i) {
     const t = table?.t;
     if (!t) return;
-    if (ctl === 'seek') stepMover(st, i.ax, i.ay, i.buttons & BTN.Y ? HD.RUN_SPEED : HD.SEEK_SPEED, HD.DT, map, HD.SEEK_R, t, -1);
+    if (ctl === 'seek') stepMover(st, i.ax, i.ay, i.buttons & BTN.Y ? HD.RUN_SPEED : HD.SEEK_SPEED, HD.DT, map, HD.SEEK_R, t, -1, HD.SEEK_PROP_R);
     else if (ctl === 'ghost') stepMover(st, i.ax, i.ay, HD.GHOST_SPEED, HD.DT, map, HD.GHOST_R);
     // 'shove': the server moves our prop like a haunting push; nothing to predict.
   }

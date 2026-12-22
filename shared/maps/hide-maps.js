@@ -2,7 +2,7 @@
 // solids: axis-aligned boxes { x0, y0, x1, y1, h, kind } that block walking;
 //   those at least HD.LOS_HEIGHT tall also block sight and pointing.
 // zones: rectangles where the seed places n props, types from the list.
-// keepClear: boxes where no prop may stand (doorways, paths).
+// keepClear: boxes where no prop may stand or slide (doorways, the seeker's start).
 // The look per kind/map lives in public/games/hide/world.js.
 import { PROP } from '../games/hide.js';
 
@@ -58,7 +58,8 @@ const huis = {
     box(84, 83, 118, 89, 20, 'shelf'),
   ],
   keepClear: [
-    box(110, 26, 130, 52, 0), box(24, 72, 50, 90, 0), box(134, 72, 162, 90, 0), box(72, 94, 88, 120, 0),
+    box(110, 26, 130, 52, 0), box(24, 72, 50, 90, 0), box(134, 72, 162, 90, 0), box(152, 62, 168, 78, 0), box(72, 94, 88, 120, 0),
+    box(3, 82, 33, 98, 0), // the narrow strip above the bed
   ],
   zones: [
     { x0: 4, y0: 4, x1: 116, y1: 77, n: 16, types: [P.chair, P.chair, P.plant, P.plant, P.vase, P.lamp, P.books, P.stool, P.clock, P.chest] },
@@ -92,7 +93,8 @@ const tuin = {
     box(135, 60, 145, 70, 26, 'tree'),
     box(18, 70, 26, 78, 26, 'tree'),
   ],
-  keepClear: [box(36, 48, 66, 62, 0), box(112, 20, 128, 48, 0), box(112, 62, 128, 88, 0), box(172, 100, 200, 116, 0), box(100, 140, 120, 157, 0)],
+  keepClear: [box(36, 48, 66, 62, 0), box(112, 20, 128, 48, 0), box(112, 62, 128, 88, 0), box(172, 100, 200, 116, 0), box(100, 140, 120, 157, 0),
+    box(160, 111, 217, 124, 0), box(160, 124, 172, 157, 0), box(206, 3, 217, 44, 0)], // along the vegetable beds and behind the shed: too narrow for a prop,
   zones: [
     { x0: 4, y0: 4, x1: 116, y1: 51, n: 12, types: [P.plant, P.plant, P.gnome, P.can, P.chair, P.vase, P.pumpkin, P.stool] },
     { x0: 124, y0: 4, x1: 214, y1: 104, n: 13, types: [P.barrel, P.chest, P.can, P.gnome, P.plant, P.stool, P.chest] },
