@@ -1,12 +1,15 @@
 // Luchtgevecht: the wire format (decoded with the client's own decoder) and
 // the edges of the netcode: lag that changes mid-flight, rewound rolls and
-// shields, missing input, view times from the future, leaving and joining.
+// shields, missing input, view times from the future, leaving and joining,
+// and the packed shot and rocket records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import dogfight from '../server/games/dogfight.js';
 import { decodeSnapshot } from '../public/games/dogfight/net.js';
-import { PLANE, HEADINGS } from '../shared/physics/dogfight.js';
-import { viewTimeToAim, aimToViewTime, DOG_RULES, u8ToSpeed, speedToU8 } from '../shared/games/dogfight.js';
+import { PLANE, HEADINGS, Z_SPAWN, makeCones } from '../shared/physics/dogfight.js';
+import {
+  viewTimeToAim, aimToViewTime, DOG_RULES, writeShot, readShot, writeRocket, readRocket, expandAck,
+} from '../shared/games/dogfight.js';
 import { ARCADE_PHASE } from '../shared/games/arcade.js';
 import { ByteWriter, ByteReader, writeSnapshotHeader } from '../shared/binary.js';
 import { BTN } from '../shared/messages.js';
@@ -52,13 +55,13 @@ function tick(room, game, inputs = new Map()) {
 
 function duel() {
   const { room, game } = startGame([human('a', 0), human('b', 1)]);
-  game.obstacles = new Float32Array(0);
+  game.cones = makeCones([]);
   const [a, b] = game.ents;
   a.shield = 0;
   b.shield = 0;
   return { room, game, a, b };
 }
-const put = (e, x, y, h) => { Object.assign(e.s, { x, y, h, v: PLANE.V_CRUISE, gun: 0, roll: 0 }); e.owed = 0; };
+const put = (e, x, y, h) => { Object.assign(e.s, { x, y, z: Z_SPAWN, h, p: 0, v: PLANE.V_CRUISE, gun: 0, roll: 0 }); e.owed = 0; };
 
 test('a bullet keeps the lag it was fired with, whatever the shooter sends later', () => {
   // Same crossing as the lag-compensation test: hit only with 200 ms of lag.
@@ -183,12 +186,18 @@ test('snapshots decode with the client decoder, every field matches, and stay sm
   const { room, game } = startGame(players);
   const humans = game.ents.filter((e) => !e.player.isBot);
   const w = new ByteWriter(512);
-  let total = 0, n = 0, max = 0, shots = 0, locks = 0, down = 0, slow = 0;
+  let total = 0, n = 0, max = 0, shots = 0, locks = 0, down = 0, slow = 0, rolls = 0, rockets = 0, up = 0, dive = 0;
+  let endsAt = 0;
   for (let i = 0; i < 30 * 40 && !room.results; i++) {
     // Humans steer in circles and fire now and then.
-    const inputs = new Map(humans.map((e, k) => [e, { ax: k ? -0.6 : 0.6, buttons: i % 50 < 20 ? BTN.A : 0, lag: 100 }]));
+    const inputs = new Map(humans.map((e, k) => [e, {
+      ax: k ? -0.6 : 0.6, ay: Math.floor(i / 40) % 3 - 1, buttons: i % 50 < 20 ? BTN.A : i % 200 === 60 ? BTN.B : 0, lag: 100,
+    }]));
     tick(room, game, inputs);
     if (i % 3 !== 0) continue;
+    const fired = [...Array(game.shots.pending).keys()].map((q) => ({
+      slot: game.shots.pSlot[q], x: game.shots.pX[q], y: game.shots.pY[q], z: game.shots.pZ[q], h: game.shots.pH[q], p: game.shots.pP[q],
+    }));
     writeSnapshotHeader(w, i, room.clock);
     game.snapshot(w);
     const bytes = w.toBytes();
@@ -197,7 +206,10 @@ test('snapshots decode with the client decoder, every field matches, and stay sm
     n++;
     const reader = new ByteReader(bytes);
     reader.pos = HEADER;
-    const s = decodeSnapshot({ reader, time: room.clock });
+    const s = decodeSnapshot({ reader, time: room.clock }, endsAt);
+    endsAt = s.endsAt;
+    assert.ok(n > 1 || s.slow, 'the first snapshot has the clock and the map');
+    assert.ok(Math.abs(s.endsAt - room.clock - (game.endsAt - game.time) * 1000) <= 101, 'the clock keeps running between slow sections');
     assert.equal(reader.remaining, 0, 'every byte read');
     assert.equal(s.phase, game.phase);
     assert.equal(s.mode, game.mode);
@@ -209,7 +221,7 @@ test('snapshots decode with the client decoder, every field matches, and stay sm
       assert.equal(p.connected, true);
       assert.equal(p.shield, e.shield > 0);
       assert.equal(p.rocketReady, e.rocketCd <= 0);
-      if (!p.bot) assert.equal(p.ack, e.queue.ackSeq);
+      if (!p.bot) assert.equal(expandAck(p.ack, (e.seq + 7) & 0xffff), e.queue.ackSeq);
       if (!e.alive) {
         down++;
         assert.equal(p.respawn, Math.min(255, Math.ceil(Math.max(0, e.respawn) * 10)) / 10);
@@ -217,9 +229,13 @@ test('snapshots decode with the client decoder, every field matches, and stay sm
       }
       assert.equal(p.x, e.s.x);
       assert.equal(p.y, e.s.y);
+      assert.equal(p.z, e.s.z);
       assert.equal(p.h, e.s.h);
+      assert.equal(p.p, e.s.p);
+      if (p.p > 20) up++;
+      if (p.p < -20) dive++;
+      if (p.roll) rolls++;
       assert.equal(p.gun, e.s.gun);
-      assert.equal(p.v, u8ToSpeed(speedToU8(e.s.v)));
       assert.equal(p.v, e.s.v, 'speed is exact on the wire');
       assert.equal(p.roll, e.s.roll);
       assert.equal(p.rdir, e.s.rdir);
@@ -229,8 +245,19 @@ test('snapshots decode with the client decoder, every field matches, and stay sm
       if (e.lockTarget) locks++;
     }
     shots += s.shots.length;
-    for (const sh of s.shots) assert.ok(sh.slot < 6 && sh.h < HEADINGS);
-    assert.equal(s.rockets.length, game.rockets.list.filter((r) => r.on).length);
+    assert.deepEqual(s.shots.map(({ slot, x, y, z, h, p }) => ({ slot, x, y, z, h, p })), fired, 'shots are exact on the wire');
+    for (const sh of s.shots) assert.ok(sh.t0 <= room.clock && sh.t0 > room.clock - 101);
+    const live = game.rockets.list.filter((r) => r.on);
+    assert.equal(s.rockets.length, live.length);
+    s.rockets.forEach((r, k) => {
+      const g = live[k];
+      rockets++;
+      assert.equal(r.owner, g.owner.player.slot);
+      assert.equal(r.target, g.target ? g.target.player.slot : -1);
+      assert.ok(Math.hypot(r.x - g.x, r.y - g.y, r.z - g.z) < 0.2);
+      const dir = [Math.cos(r.a) * Math.cos(r.pitch), Math.sin(r.a) * Math.cos(r.pitch), Math.sin(r.pitch)];
+      assert.ok(dir[0] * g.hx + dir[1] * g.hy + dir[2] * g.hz > 0.999, 'rocket direction');
+    });
     if (s.slow) {
       slow++;
       assert.equal(s.slow.seed, game.seed);
@@ -243,8 +270,39 @@ test('snapshots decode with the client decoder, every field matches, and stay sm
   }
   const avg = total / n;
   assert.ok(shots > 20, 'shots travel in the snapshot');
-  assert.ok(locks > 0 && down > 0 && slow > 0, `cover every branch (locks ${locks}, down ${down}, slow ${slow})`);
+  const seen = { locks, down, slow, rolls, rockets, up, dive };
+  for (const [k, v] of Object.entries(seen)) assert.ok(v > 0, `cover every branch: ${JSON.stringify(seen)} (${k})`);
   console.log(`# snapshot bytes: avg ${avg.toFixed(1)}, max ${max}`);
   assert.ok(avg < 120, `average snapshot ${avg.toFixed(1)} bytes`);
   assert.ok(max < 250, `max snapshot ${max} bytes`);
+});
+
+test('one ack byte is enough, also when the sequence number wraps', () => {
+  for (const newest of [0, 5, 89, 255, 256, 40_000, 65_535]) {
+    for (const behind of [0, 1, 30, 90, 255]) {
+      const ack = (newest - behind) & 0xffff;
+      assert.equal(expandAck(ack & 255, newest), ack, `${newest} - ${behind}`);
+    }
+  }
+});
+
+test('shot and rocket records survive the wire at the extremes', () => {
+  const w = new ByteWriter(64);
+  const shots = [
+    { slot: 0, x: 0, y: 0, z: 0, h: 0, p: -120, back: 0 },
+    { slot: 5, x: 1599.875, y: 16.125, z: 187.5, h: HEADINGS - 1, p: 120, back: 3 },
+    { slot: 7, x: 800, y: 1600, z: 14, h: 2048, p: 0, back: 2 },
+  ];
+  for (const s of shots) writeShot(w, s.slot, s.x, s.y, s.z, s.h, s.p, s.back);
+  writeRocket(w, 5, -1, 1700, 3, 190, -Math.PI / 2, Math.PI / 2);
+  writeRocket(w, 0, 5, -40, 900, -1, Math.PI, -Math.PI / 2);
+  const r = new ByteReader(w.toBytes());
+  assert.equal(r.remaining, 5 * 8);
+  for (const s of shots) assert.deepEqual(readShot(r), s);
+  const a = readRocket(r);
+  assert.deepEqual([a.owner, a.target, a.x, a.y, a.z], [5, -1, 1700, 3, 190]);
+  assert.ok(Math.abs(a.a - Math.PI * 1.5) < 0.02 && Math.abs(a.pitch - Math.PI / 2) < 0.02);
+  const b = readRocket(r);
+  assert.deepEqual([b.owner, b.target, b.x, b.y, b.z], [0, 5, 0, 900, 0], 'outside the world: clamped');
+  assert.ok(Math.abs(b.a - Math.PI) < 0.02 && Math.abs(b.pitch + Math.PI / 2) < 0.02);
 });

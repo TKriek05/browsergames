@@ -539,7 +539,7 @@ const entries = [
   {
     id: 'dogfight', title: 'Luchtgevecht', tagline: 'Propellervliegtuigjes boven een eilandengroep: schiet de anderen uit de lucht.',
     kind: 'realtime', phase: 9, available: true, bots: true,
-    controls: 'W/S gas en rem, A/D of pijltjes sturen, spatie schieten, Shift rol, E raket. Muis/trackpad: stuur met de cursor, klik om te schieten',
+    controls: 'W/S of pijl omhoog/omlaag: neus op en neer, A/D of pijltjes sturen, spatie schieten, Shift rol, E raket. Muis/trackpad: stuur met de cursor (omhoog = klimmen), klik om te schieten',
     settings: [
       {
         key: 'mode', label: 'Spelvorm', type: 'select',

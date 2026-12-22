@@ -18,6 +18,7 @@ export class LagHistory {
       xs: new Float32Array(capacity),
       ys: new Float32Array(capacity),
       zs: new Float32Array(capacity),
+      ws: new Float32Array(capacity),
     }));
     this.capacity = capacity;
     this.head = -1; // index of the newest frame
@@ -35,13 +36,15 @@ export class LagHistory {
     this.current = f;
   }
 
-  add(id, x, y, z = 0) {
+  // w: any extra value to rewind along with the position (e.g. a 0/1 flag).
+  add(id, x, y, z = 0, w = 0) {
     const f = this.current;
     if (!f || f.count >= this.capacity) return;
     f.ids[f.count] = id;
     f.xs[f.count] = x;
     f.ys[f.count] = y;
     f.zs[f.count] = z;
+    f.ws[f.count] = w;
     f.count++;
   }
 
@@ -60,7 +63,8 @@ export class LagHistory {
     return this.frames[(this.head - back + this.frames.length * 2) % this.frames.length];
   }
 
-  // Interpolated position of entity `id` at `time`. Writes into out {x, y, z}.
+  // Interpolated position of entity `id` at `time`. Writes into out {x, y, z},
+  // and w when out has one.
   // Returns false when the entity did not exist around that time.
   positionAt(id, time, out) {
     if (!this.size) return false;
@@ -75,12 +79,14 @@ export class LagHistory {
           out.x = f.xs[ia];
           out.y = f.ys[ia];
           out.z = f.zs[ia];
+          if (out.w !== undefined) out.w = f.ws[ia];
           return true;
         }
         const t = (time - f.time) / (newer.time - f.time);
         out.x = f.xs[ia] + (newer.xs[ib] - f.xs[ia]) * t;
         out.y = f.ys[ia] + (newer.ys[ib] - f.ys[ia]) * t;
         out.z = f.zs[ia] + (newer.zs[ib] - f.zs[ia]) * t;
+        if (out.w !== undefined) out.w = f.ws[ia] + (newer.ws[ib] - f.ws[ia]) * t;
         return true;
       }
       newer = f;
@@ -92,6 +98,7 @@ export class LagHistory {
     out.x = oldest.xs[i];
     out.y = oldest.ys[i];
     out.z = oldest.zs[i];
+    if (out.w !== undefined) out.w = oldest.ws[i];
     return true;
   }
 

@@ -2,18 +2,20 @@
 // that the server and the client share.
 //
 // Bullets are never in the snapshot. The server sends each new shot once as a
-// compact record (slot, start, heading, tick) and both sides fly it with
-// bulletAt(): a straight line at BULLET_SPEED, cut short by the first
-// mountain on its path (bulletRange()).
+// compact record (slot, start, heading, pitch, tick) and both sides fly it
+// with bulletAt(): a straight line at BULLET_SPEED, cut short by the first
+// mountain or the sea on its path (bulletRange()).
 import { createRng } from '../rng.js';
-import { DIR_X, DIR_Y, PLANE, WORLD, CENTER, ARENA_R, HEADINGS } from '../physics/dogfight.js';
+import {
+  DIR_X, DIR_Y, PLANE, WORLD, CENTER, ARENA_R, HEADINGS, pitchCos, pitchSin, makeCones, rayCones,
+} from '../physics/dogfight.js';
 
 export const DOG_RULES = {
   HP: 10,
   BULLET_DAMAGE: 1,
   BULLET_SPEED: 230,
   BULLET_LIFE_S: 0.95,
-  HIT_RADIUS: 5.2, // plane hitbox for bullets
+  HIT_RADIUS: 6, // plane hitbox (a sphere) for bullets
   RESPAWN_S: 3,
   SPAWN_SHIELD_S: 2,
   LIVES: 3,
@@ -54,9 +56,14 @@ export function spawnPoints() {
   return out;
 }
 
-// Islands: { x, y, r (beach radius), peak (mountain height, 0 = flat),
-// obstacle (radius at flight altitude, 0 = you can fly over it), kind }.
-// kind: 0 = flat with palms, 1 = mountain, 2 = volcano-ish double peak, 3 = rock spire.
+// Islands: { x, y, r (beach radius), peak (highest point, 0 = flat), kind,
+// cones: [{ x, y, r (radius at sea level), peak }] (the rock you can hit) }.
+// kind: 0 = flat with palms, 1 = mountain, 2 = mountain with a side peak, 3 = rock spire.
+// The drawn terrain is 1/CONE_FIT wider, so the rock is a bit forgiving.
+export const CONE_FIT = 0.95;
+// The side peak sits on a vertex of the client's terrain grid (ring 9 of 24, 20°), so it is drawn sharp.
+const SIDE_X = 0.42991;
+const SIDE_Y = 0.15648;
 export function makeIslands(seed, count = ISLAND_COUNTS.normaal) {
   const rng = createRng((seed * 2654435761) >>> 0);
   const spawns = spawnPoints();
@@ -68,8 +75,9 @@ export function makeIslands(seed, count = ISLAND_COUNTS.normaal) {
     const x = CENTER + (rng() * 2 - 1) * (ARENA_R - 60);
     const y = CENTER + (rng() * 2 - 1) * (ARENA_R - 60);
     const big = rng();
-    if (dist(x, y, CENTER, CENTER) > ARENA_R - 60) continue;
     const r = 38 + big * 72;
+    // Rock stays inside the arena: the auto-turn at the edge never steers you into it.
+    if (dist(x, y, CENTER, CENTER) > ARENA_R - 10 - r * 0.9) continue;
     // Keep the spawns and the first stretch of their flight free.
     let ok = true;
     for (const sp of spawns) {
@@ -83,18 +91,19 @@ export function makeIslands(seed, count = ISLAND_COUNTS.normaal) {
     if (!ok) continue;
     const roll = rng();
     const kind = islands.length === 0 ? 1 : roll < 0.3 ? 0 : roll < 0.75 ? 1 : roll < 0.88 ? 2 : 3;
-    let peak = 0;
-    let obstacle = 0;
+    const isl = { x: Math.round(x), y: Math.round(y), r: Math.round(r), peak: 0, kind, cones: [], seed: 0 };
     if (kind === 3) {
       // A narrow rock spire: small but tall.
-      peak = 70 + rng() * 30;
-      obstacle = Math.round(r * 0.32);
+      isl.peak = Math.round(85 + rng() * 40);
+      isl.cones.push({ x: isl.x, y: isl.y, r: r * 0.42 * CONE_FIT, peak: isl.peak });
     } else if (kind !== 0) {
-      peak = 55 + rng() * 45;
-      // A cone: its cross-section at flight altitude (a bit forgiving).
-      obstacle = Math.round(r * 0.78 * (1 - 30 / peak) * 0.92);
+      // Up to 130 high, but small islands get no needles.
+      isl.peak = Math.round(Math.min(70 + rng() * 60, 60 + r * 0.8));
+      isl.cones.push({ x: isl.x, y: isl.y, r: r * 0.78 * CONE_FIT, peak: isl.peak });
+      if (kind === 2) isl.cones.push({ x: isl.x + r * SIDE_X, y: isl.y + r * SIDE_Y, r: r * 0.4 * CONE_FIT, peak: Math.round(isl.peak * 0.6) });
     }
-    islands.push({ x: Math.round(x), y: Math.round(y), r: Math.round(r), peak: Math.round(peak), obstacle, kind, seed: (rng() * 65536) | 0 });
+    isl.seed = (rng() * 65536) | 0;
+    islands.push(isl);
   }
   return islands;
 }
@@ -103,75 +112,62 @@ function dist(ax, ay, bx, by) {
   return Math.sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
 }
 
-// Flat [x, y, r, …] of the mountains at flight altitude, for the physics.
-export function obstaclesOf(islands) {
-  const out = [];
-  for (const i of islands) if (i.obstacle > 0) out.push(i.x, i.y, i.obstacle);
-  return Float32Array.from(out);
-}
+// Every mountain as a flat array for the physics.
+export const conesOf = (islands) => makeCones(islands.flatMap((i) => i.cones));
 
 // ---------------------------------------------------------------------------
 // Bullets
 // ---------------------------------------------------------------------------
 // Where a shot starts: the muzzle in front of the plane (quantized like the wire).
+const q8 = (v) => Math.round(v * 8) / 8;
 export function muzzleOf(s, out) {
-  out.x = Math.round((s.x + DIR_X[s.h] * PLANE.MUZZLE) * 32) / 32;
-  out.y = Math.round((s.y + DIR_Y[s.h] * PLANE.MUZZLE) * 32) / 32;
+  const flat = pitchCos(s.p) * PLANE.MUZZLE;
+  out.x = q8(s.x + DIR_X[s.h] * flat);
+  out.y = q8(s.y + DIR_Y[s.h] * flat);
+  out.z = q8(s.z + pitchSin(s.p) * PLANE.MUZZLE);
   out.h = s.h;
+  out.p = s.p;
   return out;
 }
 
 const MAX_RANGE = DOG_RULES.BULLET_SPEED * DOG_RULES.BULLET_LIFE_S;
 
-// How far a bullet from (x, y) along heading h flies before a mountain stops it.
-export function bulletRange(x, y, h, obstacles) {
-  const dx = DIR_X[h];
-  const dy = DIR_Y[h];
-  let best = MAX_RANGE;
-  for (let i = 0; i < obstacles.length; i += 3) {
-    const ox = obstacles[i] - x;
-    const oy = obstacles[i + 1] - y;
-    const r = obstacles[i + 2];
-    const t = ox * dx + oy * dy; // along the ray
-    if (t < -r) continue;
-    const perp2 = ox * ox + oy * oy - t * t;
-    if (perp2 > r * r) continue;
-    const hit = t - Math.sqrt(r * r - perp2);
-    if (hit < best) best = hit < 0 ? 0 : hit;
-  }
-  return best;
+// How far a bullet from (x, y, z) along heading h and pitch p flies before a mountain or the sea stops it.
+export function bulletRange(x, y, z, h, p, cones) {
+  const flat = pitchCos(p);
+  const dz = pitchSin(p);
+  const max = dz < 0 && z / -dz < MAX_RANGE ? z / -dz : MAX_RANGE;
+  return rayCones(x, y, z, DIR_X[h] * flat, DIR_Y[h] * flat, dz, max, cones);
 }
 
-// Position of a bullet `age` seconds after it left (x, y) along h. Returns
-// false when it is gone (too old or stopped by a mountain at `range`).
-export function bulletAt(x, y, h, range, age, out) {
+// Position of a bullet `age` seconds after it left (x, y, z). Returns false
+// when it is gone (too old or stopped at `range`).
+export function bulletAt(x, y, z, h, p, range, age, out) {
   const dist = age * DOG_RULES.BULLET_SPEED;
   if (age < 0 || dist > range) return false;
-  out.x = x + DIR_X[h] * dist;
-  out.y = y + DIR_Y[h] * dist;
+  const flat = pitchCos(p) * dist;
+  out.x = x + DIR_X[h] * flat;
+  out.y = y + DIR_Y[h] * flat;
+  out.z = z + pitchSin(p) * dist;
   return true;
 }
 
-// Distance² from point (px, py) to the segment (ax, ay) → (bx, by).
-export function segDist2(ax, ay, bx, by, px, py) {
+// Distance² from point (px, py, pz) to the segment (ax, ay, az) → (bx, by, bz).
+export function segDist2(ax, ay, az, bx, by, bz, px, py, pz) {
   const vx = bx - ax;
   const vy = by - ay;
-  const len2 = vx * vx + vy * vy;
-  let t = len2 > 0 ? ((px - ax) * vx + (py - ay) * vy) / len2 : 0;
+  const vz = bz - az;
+  const len2 = vx * vx + vy * vy + vz * vz;
+  let t = len2 > 0 ? ((px - ax) * vx + (py - ay) * vy + (pz - az) * vz) / len2 : 0;
   t = t < 0 ? 0 : t > 1 ? 1 : t;
   const dx = ax + vx * t - px;
   const dy = ay + vy * t - py;
-  return dx * dx + dy * dy;
+  const dz = az + vz * t - pz;
+  return dx * dx + dy * dy + dz * dz;
 }
 
-// Is the straight line between two points free of mountains? (bots, lock-on)
-export function clearLine(x0, y0, x1, y1, obstacles) {
-  for (let i = 0; i < obstacles.length; i += 3) {
-    const r = obstacles[i + 2];
-    if (segDist2(x0, y0, x1, y1, obstacles[i], obstacles[i + 1]) < r * r) return false;
-  }
-  return true;
-}
+// Is the straight line between two planes free of mountains? (bots, lock-on)
+export const clearLine = (a, b, cones) => rayCones(a.x, a.y, a.z, b.x - a.x, b.y - a.y, b.z - a.z, 1, cones) >= 1;
 
 // ---------------------------------------------------------------------------
 // Wire helpers
@@ -191,14 +187,51 @@ export function aimToViewTime(aim, now) {
   return back > MOD / 2 ? now : now - back;
 }
 
+// The snapshot carries only the low byte of an acknowledged input. Its owner
+// has at most a few seconds (< 256 inputs) under way, so its own newest
+// sequence number gives the rest.
+export const expandAck = (low, newest) => (newest - ((newest - low) & 255)) & 0xffff;
+
 export const posToU16 = (v) => Math.round(v * 32);
 export const u16ToPos = (v) => v / 32;
-export const speedToU8 = (v) => Math.max(0, Math.min(255, Math.round((v - PLANE.V_FLOOR) * 4)));
-export const u8ToSpeed = (b) => PLANE.V_FLOOR + b / 4;
+export const speedToU11 = (v) => Math.max(0, Math.min(2047, Math.round((v - PLANE.V_FLOOR) * 32)));
+export const u11ToSpeed = (b) => PLANE.V_FLOOR + b / 32;
+
+// Shots and rockets travel as two u32 with positions in 1/8 (up to 2047 wide, 255 high).
+//   shot:   x14 y14 slot3 back(low bit)      | h12 z11 p8 back(high bit)
+//   rocket: x14 y14 owner3                   | h8  z11 p8 target+1 3
+const pack8 = (v, max) => Math.max(0, Math.min(max, Math.round(v * 8)));
+export function writeShot(w, slot, x, y, z, h, p, back) {
+  w.u32(pack8(x, 16383) + pack8(y, 16383) * 2 ** 14 + slot * 2 ** 28 + (back & 1) * 2 ** 31);
+  w.u32(h + pack8(z, 2047) * 2 ** 12 + (p + 128) * 2 ** 23 + (back >> 1) * 2 ** 31);
+}
+export function readShot(r) {
+  const a = r.u32();
+  const b = r.u32();
+  return {
+    slot: (a >>> 28) & 7, back: (a >>> 31) | ((b >>> 31) << 1),
+    x: (a & 16383) / 8, y: ((a >>> 14) & 16383) / 8, z: ((b >>> 12) & 2047) / 8,
+    h: b & 4095, p: ((b >>> 23) & 255) - 128,
+  };
+}
+// heading and pitch in radians; target: slot or -1.
+export function writeRocket(w, owner, target, x, y, z, heading, pitch) {
+  w.u32(pack8(x, 16383) + pack8(y, 16383) * 2 ** 14 + owner * 2 ** 28);
+  const h = Math.round((heading / (Math.PI * 2)) * 256) & 255;
+  const p = Math.round((pitch / Math.PI) * 254) + 128;
+  w.u32(h + pack8(z, 2047) * 2 ** 8 + p * 2 ** 19 + (target + 1) * 2 ** 27);
+}
+export function readRocket(r) {
+  const a = r.u32();
+  const b = r.u32();
+  return {
+    owner: (a >>> 28) & 7, target: ((b >>> 27) & 7) - 1,
+    x: (a & 16383) / 8, y: ((a >>> 14) & 16383) / 8, z: ((b >>> 8) & 2047) / 8,
+    a: ((b & 255) / 256) * Math.PI * 2, pitch: ((((b >>> 19) & 255) - 128) / 254) * Math.PI,
+  };
+}
 
 // Mode setting → DOG_MODE.
 export const modeOf = (key) => Math.max(0, DOG_MODE_KEYS.indexOf(key));
-
-// Spawn heading towards the centre for an arbitrary point (respawns).
 
 export { WORLD, CENTER, ARENA_R };

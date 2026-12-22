@@ -1,10 +1,8 @@
 // Luchtgevecht meshes: our own propeller plane (faces +x, wings along z,
-// painted parts take the player's colour), the islands (built from their
-// seed: beaches, grass, mountains that match the obstacle circles exactly,
-// palms, huts and a lighthouse) and puffy clouds.
+// painted parts take the player's colour), rockets, the height marker and
+// puffy clouds. The islands are in terrain.js.
 import { MeshBuilder } from '../../js/gl/mesh.js';
 import { createRng } from '../../../shared/rng.js';
-import { FLY_Y } from '../../../shared/physics/dogfight.js';
 
 const PAINT = { tint: 1 };
 
@@ -126,169 +124,15 @@ export function buildRocket() {
   return b.build();
 }
 
-// ---------------------------------------------------------------------------
-// Islands
-// ---------------------------------------------------------------------------
-const RINGS = 16;
-const SEGS = 36;
-
-// Height of an island at distance d from its centre in direction a.
-function islandHeight(isl, d, a, noise) {
-  const r = isl.r;
-  let land = 2.6 * (1 - (d / r) * (d / r)) + noise * 0.9;
-  if (d > r) land = -3 * ((d - r) / (r * 0.18));
-  let h = land;
-  if (isl.kind === 1 || isl.kind === 2) {
-    const base = r * 0.78;
-    const cone = isl.peak * (1 - d / base) * (1 + noise * 0.03);
-    if (cone > h) h = cone;
-    if (isl.kind === 2) {
-      // A smaller side peak that stays below the flight altitude.
-      const sx = Math.cos(a) * d - r * 0.45;
-      const sz = Math.sin(a) * d - r * 0.2;
-      const sd = Math.sqrt(sx * sx + sz * sz);
-      const side = (FLY_Y - 8) * (1 - sd / (r * 0.4));
-      if (side > h) h = side;
-    }
-  } else if (isl.kind === 3) {
-    const rb = (isl.obstacle / 0.92) / (1 - FLY_Y / isl.peak);
-    const spire = isl.peak * (1 - d / rb);
-    if (spire > h) h = spire;
-    const skirt = 12 * (1 - d / (r * 0.7));
-    if (skirt > h) h = skirt;
-  }
-  return h;
-}
-
-function islandColor(h, peak, slope) {
-  if (h < 0.4) return '#d9c48a';
-  if (h < 1.6) return '#e6d39b';
-  if (peak > 72 && h > peak * 0.82) return '#f4f6f8';
-  if (h > 26 || slope > 1.4) return h > 40 ? '#8a8378' : '#7b745f';
-  if (h > 14) return '#4f7a3a';
-  return '#5f9445';
-}
-
-// One mesh for every island: terrain, palms, huts, a lighthouse, foam rings apart.
-export function buildIslands(islands) {
+// Flat ring with a dot: marks the spot right below a plane, so you can read its height.
+export function buildMarker() {
   const b = new MeshBuilder();
-  for (const isl of islands) {
-    const rng = createRng(isl.seed + 1);
-    const noise = new Float32Array((RINGS + 1) * SEGS);
-    for (let i = 0; i < noise.length; i++) noise[i] = rng() * 2 - 1;
-    const pt = (i, j) => {
-      const jj = j % SEGS;
-      const a = (jj / SEGS) * Math.PI * 2;
-      const d = (i / RINGS) * isl.r * 1.22;
-      const n = i === 0 ? 0 : noise[i * SEGS + jj];
-      const h = islandHeight(isl, d, a, n);
-      return [isl.x + Math.cos(a) * d, h, isl.y + Math.sin(a) * d];
-    };
-    const grid = [];
-    for (let i = 0; i <= RINGS; i++) {
-      const row = [];
-      for (let j = 0; j < SEGS; j++) row.push(pt(i, j));
-      grid.push(row);
-    }
-    for (let i = 0; i < RINGS; i++) {
-      for (let j = 0; j < SEGS; j++) {
-        const a = grid[i][j];
-        const c = grid[i + 1][j];
-        const d = grid[i + 1][(j + 1) % SEGS];
-        const e = grid[i][(j + 1) % SEGS];
-        const run = Math.hypot(c[0] - a[0], c[2] - a[2]) || 1;
-        const slope = Math.abs(c[1] - a[1]) / run;
-        if (i === 0) {
-          b.color(islandColor((a[1] + c[1] + d[1]) / 3, isl.peak, slope));
-          b.face([a, c, d], [0, 1, 0]);
-        } else {
-          b.color(islandColor((a[1] + c[1] + d[1] + e[1]) / 4, isl.peak, slope));
-          b.face([a, c, d], [0, 1, 0]);
-          b.face([a, d, e], [0, 1, 0]);
-        }
-      }
-    }
-    decorate(b, isl, rng);
-  }
-  return b.build();
-}
-
-function decorate(b, isl, rng) {
-  const ground = (x, z) => {
-    const dx = x - isl.x;
-    const dz = z - isl.y;
-    return islandHeight(isl, Math.hypot(dx, dz), Math.atan2(dz, dx), 0);
-  };
-  // Palms on the low ring around the island.
-  const palms = isl.kind === 0 ? 7 + Math.floor(rng() * 5) : 3 + Math.floor(rng() * 4);
-  for (let i = 0; i < palms; i++) {
-    const a = rng() * Math.PI * 2;
-    const d = isl.r * (isl.kind === 0 ? 0.15 + rng() * 0.6 : 0.8 + rng() * 0.12);
-    const x = isl.x + Math.cos(a) * d;
-    const z = isl.y + Math.sin(a) * d;
-    const y = ground(x, z);
-    if (y < 0.5 || y > 10) continue;
-    const hgt = 5 + rng() * 3;
-    const lean = (rng() - 0.5) * 1.6;
-    b.color('#7a5a36');
-    b.cylinder(x, y, z, 0.35, hgt * 0.5, 5);
-    b.cylinder(x + lean * 0.5, y + hgt * 0.5, z, 0.3, hgt * 0.5, 5);
-    b.color('#3f8f3a');
-    for (let k = 0; k < 5; k++) {
-      const la = (k / 5) * Math.PI * 2 + rng();
-      const tx = x + lean, ty = y + hgt, tz = z;
-      b.face([[tx, ty + 0.3, tz], [tx + Math.cos(la + 0.25) * 1.2, ty + 0.2, tz + Math.sin(la + 0.25) * 1.2], [tx + Math.cos(la) * 3.6, ty - 1.4, tz + Math.sin(la) * 3.6]], [0, 1, 0]);
-      b.face([[tx, ty + 0.3, tz], [tx + Math.cos(la) * 3.6, ty - 1.4, tz + Math.sin(la) * 3.6], [tx + Math.cos(la - 0.25) * 1.2, ty + 0.2, tz + Math.sin(la - 0.25) * 1.2]], [0, 1, 0]);
-    }
-  }
-  // A few huts near the beach.
-  if (rng() < 0.6) {
-    const n = 1 + Math.floor(rng() * 3);
-    const a0 = rng() * Math.PI * 2;
-    for (let i = 0; i < n; i++) {
-      const a = a0 + i * 0.22;
-      const d = isl.r * 0.72;
-      const x = isl.x + Math.cos(a) * d;
-      const z = isl.y + Math.sin(a) * d;
-      const y = ground(x, z);
-      if (y < 0.6 || y > 8) continue;
-      b.color(i % 2 ? '#e8dcc0' : '#f1ece0');
-      b.orientedBox(x, y - 0.3, z, 3.4, 2.6, 2.8, -a);
-      b.color(i % 2 ? '#b0472f' : '#c9673d');
-      b.orientedBox(x, y + 2.3, z, 3.8, 0.9, 3.2, -a);
-    }
-  }
-  // Lighthouse on some flat islands.
-  if (isl.kind === 0 && rng() < 0.7) {
-    const a = rng() * Math.PI * 2;
-    const x = isl.x + Math.cos(a) * isl.r * 0.55;
-    const z = isl.y + Math.sin(a) * isl.r * 0.55;
-    const y = ground(x, z) - 0.2;
-    for (let k = 0; k < 5; k++) {
-      b.color(k % 2 ? '#d8402f' : '#f4f1ea');
-      b.cylinder(x, y + k * 3, z, 1.8 - k * 0.12, 3, 8);
-    }
-    b.color('#ffe9a0', { emissive: 1 });
-    b.cylinder(x, y + 15, z, 1.1, 1.6, 8);
-    b.color('#3a3a44');
-    b.cone(x, y + 16.6, z, 1.4, 1.4, 8);
-  }
-}
-
-// White surf ring around each island (drawn see-through).
-export function buildFoam(islands) {
-  const b = new MeshBuilder();
-  b.color('#f4fbff', { emissive: 0.4 });
-  for (const isl of islands) {
-    const seg = 40;
-    for (let j = 0; j < seg; j++) {
-      const a0 = (j / seg) * Math.PI * 2;
-      const a1 = ((j + 1) / seg) * Math.PI * 2;
-      const r0 = isl.r * 1.0;
-      const r1 = isl.r * 1.09;
-      const P = (a, r) => [isl.x + Math.cos(a) * r, 0.55, isl.y + Math.sin(a) * r];
-      b.face([P(a0, r0), P(a0, r1), P(a1, r1), P(a1, r0)], [0, 1, 0]);
-    }
+  b.color('#ffffff', { tint: 1, emissive: 0.7 });
+  const seg = 28;
+  const at = (i, r) => [Math.cos((i / seg) * Math.PI * 2) * r, 0, Math.sin((i / seg) * Math.PI * 2) * r];
+  for (let i = 0; i < seg; i++) {
+    b.face([at(i, 4), at(i, 4.8), at(i + 1, 4.8), at(i + 1, 4)], [0, 1, 0]);
+    b.face([at(i, 0), at(i, 1.1), at(i + 1, 1.1)], [0, 1, 0]);
   }
   return b.build();
 }
