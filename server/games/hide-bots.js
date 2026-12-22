@@ -5,7 +5,7 @@
 // poses (what every seeker sees), which props were found, which props it
 // poked already and how much each prop moved lately. It never sees which
 // prop is a player. Hider bots may see the other hiders (like human hiders).
-import { HD, PROP_TYPES } from '../../shared/games/hide.js';
+import { HD, PROP_TYPES, pokeReach } from '../../shared/games/hide.js';
 import { NAV_FAR } from './hide-nav.js';
 
 // Per level: walking speed factor, reaction (s), how much a moved prop
@@ -25,11 +25,12 @@ const topK = new Int16Array(TOP);
 const topS = new Float64Array(TOP);
 
 export function createHideBot(nav) {
-  return { field: nav.newField(), target: -1, think: 0, wait: 0, dir: { x: 0, y: 0 }, stuck: 0, lastX: 0, lastY: 0, out: { ax: 0, ay: 0, run: false, yaw: 0, pitch: 0, poke: -1, settle: false, taunt: false } };
+  return { field: nav.newField(), target: -1, skip: new Uint8Array(256), think: 0, wait: 0, dir: { x: 0, y: 0 }, stuck: 0, lastX: 0, lastY: 0, out: { ax: 0, ay: 0, run: false, yaw: 0, pitch: 0, poke: -1, settle: false, taunt: false } };
 }
 
 export function resetBot(b) {
   b.target = -1;
+  b.skip.fill(0);
   b.think = 0;
   b.wait = 0;
   b.stuck = 0;
@@ -49,25 +50,31 @@ export function stepSeekBot(b, e, pub, nav, level, dt, rng) {
   o.pitch = -0.35;
   const t = pub.t;
   b.think -= dt;
-  if (b.target < 0 || pub.checked[b.target] || pub.found[b.target]) {
+  if (b.target < 0 || b.skip[b.target] || pub.checked[b.target] || pub.found[b.target]) {
     if (b.think > 0) return o;
-    b.target = pickTarget(e, pub, L, rng);
+    b.target = pickTarget(b, e, pub, L, rng);
     b.think = L.think;
-    if (b.target < 0) return o;
+    if (b.target < 0) {
+      b.skip.fill(0); // seen everything: have another look at what it passed over
+      return o;
+    }
     nav.field(b.field, t.x[b.target], t.y[b.target], true, t.r[b.target] + HD.SEEK_R + 4);
     b.stuck = 0;
+    b.wait = 0;
   }
   const k = b.target;
   const dx = t.x[k] - e.x;
   const dy = t.y[k] - e.y;
   const d = Math.hypot(dx, dy);
-  if (d < HD.POKE_RANGE * 0.55 + t.r[k]) {
-    o.yaw = Math.atan2(dy, dx);
+  const yaw = Math.atan2(dy, dx);
+  // Close enough, and not on the other side of a wall.
+  if (d < HD.POKE_RANGE * 0.55 + t.r[k] && pokeReach(t, pub.map, k, e.x, e.y, yaw)) {
+    o.yaw = yaw;
     o.pitch = Math.atan2(PROP_TYPES[t.type[k]].h * 0.5 - HD.EYE, d);
     b.wait += dt;
-    if (b.wait < L.think * 0.6) return o;
+    if (b.wait < L.think * 0.6 || e.pokeCd > 0) return o;
     b.wait = 0;
-    if (rng() < L.skip) pub.checked[k] = 1; // looked, but did not poke
+    if (rng() < L.skip) b.skip[k] = 1; // looked, but did not poke
     else o.poke = k;
     return o;
   }
@@ -86,18 +93,18 @@ export function stepSeekBot(b, e, pub, nav, level, dt, rng) {
   b.lastX = e.x;
   b.lastY = e.y;
   if (b.stuck > 1.5) {
-    pub.checked[k] = 1;
+    b.skip[k] = 1;
     b.target = -1;
   }
   return o;
 }
 
-function pickTarget(e, pub, L, rng) {
+function pickTarget(b, e, pub, L, rng) {
   const t = pub.t;
   let best = -1;
   let bestScore = Infinity;
   for (let i = 0; i < t.count; i++) {
-    if (pub.checked[i] || pub.found[i]) continue;
+    if (b.skip[i] || pub.checked[i] || pub.found[i]) continue;
     const d = Math.hypot(t.x[i] - e.x, t.y[i] - e.y);
     const moved = Math.hypot(t.x[i] - t.hx[i], t.y[i] - t.hy[i]);
     const score = d - L.suspicion * (moved * 2 + pub.motion[i] * 6) + rng() * 60 * L.wander;

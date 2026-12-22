@@ -470,3 +470,26 @@ test('sliding props stay out of walls and doorways and keep a gap the seeker fit
     }
   }
 });
+
+test('the seeker bot does not poke through walls and keeps looking when it saw everything', () => {
+  const players = [bot(0, 'easy'), human(1), human(2)];
+  const room = fakeRoom(players);
+  const game = hide.create(room, { map: 'huis', time: 180, hide: 15, seed: 5 });
+  while (!game.seekerEnt.player.isBot) game._newRound();
+  ticksUntil(game, room, PH.SEEK);
+  const s = game.seekerEnt;
+  let refused = 0;
+  const poke = game._poke.bind(game);
+  game._poke = (e, k, yaw) => {
+    const n = room.events.length;
+    poke(e, k, yaw);
+    if (room.events.length === n) refused++;
+  };
+  s.bot.skip.fill(1); // it passed over every prop
+  s.bot.target = -1;
+  const at = [s.x, s.y];
+  tick(game, room, 30 * 8);
+  assert.ok(Math.hypot(s.x - at[0], s.y - at[1]) > 5, 'walks on');
+  tick(game, room, 30 * 60);
+  assert.equal(refused, 0);
+});

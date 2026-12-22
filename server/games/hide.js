@@ -135,7 +135,7 @@ class HideGame extends ArcadeGame {
     this.owner = new Int16Array(n).fill(-1); // SECRET: slot of the hider on each prop
     this.push = new Float32Array(n * 3); // haunting shifts: [seconds left, dir x, dir y]
     // Public facts for the seeker bot: what any seeker can see or remember.
-    this.pub = { t: this.t, found: new Uint8Array(n), checked: new Uint8Array(n), motion: new Float32Array(n) };
+    this.pub = { t: this.t, map: this.map, found: new Uint8Array(n), checked: new Uint8Array(n), motion: new Float32Array(n) };
     this.feed.reset(n);
     this.walkNav.markProps(this.t, HD.SEEK_PROP_R);
     this.seekerEnt = this.ent(seekerId);
