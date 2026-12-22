@@ -1,18 +1,17 @@
 // Luchtgevecht (client side): your plane is predicted with the shared flight
 // model, the others are interpolated 100 ms in the past. Bullets are not in
 // the snapshot: each shot arrives once and is flown here with the same
-// function as on the server (your own shots appear the moment you fire).
-// Steer with the keys, a gamepad, touch, or the mouse/trackpad (the cursor's
-// offset from the centre steers and sets the throttle, click to fire).
+// function as on the server (bullets.js; your own shots appear the moment you
+// fire). Steer with the keys, a gamepad, touch, or the mouse/trackpad
+// (controls.js): sideways turns, up and down moves the nose.
 import { PLAYER_COLORS, INTERP_DELAY_MS } from '../../../shared/constants.js';
 import { BTN } from '../../../shared/messages.js';
 import { ByteWriter, encodeInput, quantizeAxis } from '../../../shared/binary.js';
 import {
-  PLANE, STEP, DIR_X, DIR_Y, HEADINGS, createPlaneState, copyPlaneState, stepPlane, headingDiff,
+  PLANE, STEP, DIR_X, DIR_Y, HEADINGS, Z_SPAWN, createPlaneState, copyPlaneState, stepPlane, headingDiff,
+  pitchCos, pitchSin, pitchToAngle, makeCones,
 } from '../../../shared/physics/dogfight.js';
-import {
-  DOG_RULES, makeIslands, obstaclesOf, muzzleOf, bulletRange, bulletAt, viewTimeToAim,
-} from '../../../shared/games/dogfight.js';
+import { DOG_RULES, makeIslands, conesOf, muzzleOf, viewTimeToAim, expandAck } from '../../../shared/games/dogfight.js';
 import { ARCADE_PHASE } from '../../../shared/games/arcade.js';
 import { SnapshotBuffer, lerp } from '../../js/core/interp.js';
 import { Predictor } from '../../js/core/predict.js';
@@ -21,6 +20,8 @@ import { decodeSnapshot } from './net.js';
 import { createDogScene } from './scene.js';
 import { createDogHud, createDogFallback } from './hud.js';
 import { drawOverlay } from './overlay.js';
+import { createBullets } from './bullets.js';
+import { createMouseStick } from './controls.js';
 
 export const meta = {
   width: 480,
@@ -40,10 +41,6 @@ export const meta = {
   touchButtons: [{ label: 'VUUR', bit: BTN.A }, { label: 'ROL', bit: BTN.B }, { label: 'RAKET', bit: BTN.X }],
 };
 
-const MAX_BULLETS = 200;
-const MOUSE_X_RANGE = 0.26; // of the width: full stick this far from the centre
-const MOUSE_Y_RANGE = 0.3;
-const MOUSE_DEAD = 0.06;
 const FEED_S = 5;
 const TAU = Math.PI * 2;
 const angleOf = (h) => (h / HEADINGS) * TAU;
@@ -53,7 +50,7 @@ export function createGame() {
   let net, session, input, sfx, view, scene, hud, flat, reducedMotion;
   let latest = null;
   let islands = null;
-  let obstacles = new Float32Array(0);
+  let cones = makeCones([]);
   let seed = -1;
   let scores = new Map();
   let lastFlags = 0;
@@ -72,23 +69,19 @@ export function createGame() {
   const writer = new ByteWriter(16);
   const sendInput = { ax: 0, ay: 0, buttons: 0, aim: 0 };
   const serverState = createPlaneState();
-  const mouse = { x: 0, y: 0, on: false, down: false };
+  let mouse = null;
   const banks = new Map(); // slot → smoothed bank (rad)
   const lastHp = new Map();
-  const cleanups = [];
   const scratch = { x: 0, y: 0, depth: 0 };
-  const mz = { x: 0, y: 0, h: 0 };
-  const bp = { x: 0, y: 0 };
+  const mz = { x: 0, y: 0, z: 0, h: 0, p: 0 };
   // Per-frame scratch (render() allocates nothing): the planes as shown,
   // the camera target and the draw options.
-  const shownPool = Array.from({ length: 8 }, () => ({ p: null, x: 0, y: 0, h: 0, roll: 0, rdir: 0, bank: 0, me: false }));
+  const shownPool = Array.from({ length: 8 }, () => ({ p: null, x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, rdir: 0, bank: 0, me: false }));
   const shown = [];
-  const follow = { x: 0, y: 0, hx: 1, hy: 0, bank: 0, v: 0 };
-  const planeOpts = { alpha: 1, flash: 0, v: 0, dt: 0, smokeLevel: 0, alt: 0 };
+  const follow = { x: 0, y: 0, z: 0, hx: 1, hy: 0, pitch: 0, bank: 0, v: 0 };
+  const planeOpts = { alpha: 1, flash: 0, v: 0, dt: 0, smokeLevel: 0 };
   let myBank = 0;
-  // Client bullets: [x, y, h, range, t0 (server ms), slot, own (1 = render in the present)]
-  const bullets = new Float64Array(MAX_BULLETS * 7);
-  let bulletCount = 0;
+  const bullets = createBullets();
 
   // What the overlay needs to read (getters: the values change while playing).
   const overlayState = {
@@ -96,7 +89,8 @@ export function createGame() {
     get latest() { return latest; }, get scores() { return scores; }, get islands() { return islands; },
     get banner() { return banner; }, get playStart() { return playStart; }, get hurt() { return hurt; },
     get reducedMotion() { return reducedMotion; },
-    feed, mouse, scratch,
+    get mouse() { return mouse; },
+    feed, scratch,
     get predictor() { return predictor; },
     mySlot: () => mySlot(), myPlane: () => myPlane(), iAmLocked: () => iAmLocked(),
     nameOf: (s) => nameOf(s), hexOf: (s) => hexOf(s),
@@ -105,7 +99,8 @@ export function createGame() {
   const predictor = new Predictor({
     create: () => createPlaneState(),
     copy: copyPlaneState,
-    step: (s, inp) => { lastFlags = stepPlane(s, inp.ax, inp.ay, inp.buttons, obstacles); },
+    step: (s, inp) => { lastFlags = stepPlane(s, inp.ax, inp.ay, inp.buttons, cones); },
+    smoothKeys: ['x', 'y', 'z'],
   });
 
   const mySlot = () => {
@@ -123,20 +118,13 @@ export function createGame() {
     for (let i = 0; i < list.length; i++) if (list[i].slot === slot) return list[i];
     return null;
   };
+  const bulletColor = (slot) => rgb(hexOf(slot));
   const myPlane = () => (latest ? find(latest.planes, mySlot()) : null);
-
-  function addBullet(x, y, h, t0, slot, own) {
-    if (bulletCount >= MAX_BULLETS) return;
-    const o = bulletCount++ * 7;
-    bullets[o] = x; bullets[o + 1] = y; bullets[o + 2] = h;
-    bullets[o + 3] = bulletRange(x, y, h, obstacles);
-    bullets[o + 4] = t0; bullets[o + 5] = slot; bullets[o + 6] = own ? 1 : 0;
-  }
 
   function setSeed(s, count) {
     seed = s;
     islands = makeIslands(s, count);
-    obstacles = obstaclesOf(islands);
+    cones = conesOf(islands);
     scene?.setIslands(islands);
   }
 
@@ -159,10 +147,8 @@ export function createGame() {
     let ay = inp.ay;
     if (ax || ay) mouse.on = false; // keys, stick or touch take over
     else if (mouse.on) {
-      const dx = (mouse.x - view.width / 2) / (view.width * MOUSE_X_RANGE);
-      const dy = (mouse.y - view.height / 2) / (view.height * MOUSE_Y_RANGE);
-      ax = Math.abs(dx) < MOUSE_DEAD ? 0 : clamp1(dx);
-      ay = Math.abs(dy) < MOUSE_DEAD ? 0 : clamp1(dy);
+      ax = mouse.ax;
+      ay = mouse.ay;
     }
     sendInput.ax = quantizeAxis(ax);
     sendInput.ay = quantizeAxis(ay);
@@ -185,41 +171,11 @@ export function createGame() {
         view.glCanvas?.remove();
         flat = createDogFallback(view);
       }
-      const canvas = view.canvas;
-      const move = (e) => {
-        if (e.pointerType === 'touch') return;
-        const p = view.toLogical(e.clientX, e.clientY);
-        if (Math.hypot(p.x - mouse.x, p.y - mouse.y) > 2) mouse.on = true;
-        mouse.x = p.x;
-        mouse.y = p.y;
-      };
-      const down = (e) => {
-        if (e.pointerType === 'touch' || e.button !== 0) return;
-        const p = view.toLogical(e.clientX, e.clientY);
-        mouse.x = p.x;
-        mouse.y = p.y;
-        mouse.on = true;
-        mouse.down = true;
-      };
-      const up = () => { mouse.down = false; };
-      const leave = () => { mouse.on = false; mouse.down = false; };
-      const menu = (e) => e.preventDefault();
-      canvas.addEventListener('pointermove', move);
-      canvas.addEventListener('pointerdown', down);
-      canvas.addEventListener('pointerleave', leave);
-      window.addEventListener('pointerup', up);
-      canvas.addEventListener('contextmenu', menu);
-      cleanups.push(() => {
-        canvas.removeEventListener('pointermove', move);
-        canvas.removeEventListener('pointerdown', down);
-        canvas.removeEventListener('pointerleave', leave);
-        window.removeEventListener('pointerup', up);
-        canvas.removeEventListener('contextmenu', menu);
-      });
+      mouse = createMouseStick(view);
     },
 
     onSnapshot(snap) {
-      const s = decodeSnapshot(snap);
+      const s = decodeSnapshot(snap, latest?.endsAt);
       if (s.slow) {
         if (s.slow.seed !== seed) setSeed(s.slow.seed, s.slow.islands);
         scores = new Map(s.slow.scores.map((q) => [q.slot, q]));
@@ -238,7 +194,7 @@ export function createGame() {
             scene?.shake(3);
             sfx.play('hit');
           } else {
-            scene?.sparks(p.x, p.y);
+            scene?.sparks(p.x, p.y, p.z);
             if (performance.now() - firedAt < 1200) sfx.play('marker');
           }
         }
@@ -246,15 +202,14 @@ export function createGame() {
       }
       if (mine && mine.alive && islands) {
         if (!wasAlive) predictor.reset();
-        serverState.x = mine.x; serverState.y = mine.y; serverState.h = mine.h; serverState.v = mine.v;
-        serverState.gun = mine.gun; serverState.roll = mine.roll; serverState.rdir = mine.rdir;
-        predictor.reconcile(serverState, mine.ack);
+        copyPlaneState(serverState, mine);
+        predictor.reconcile(serverState, expandAck(mine.ack, predictor.seq));
       }
       wasAlive = !!mine?.alive;
       // New shots of the others (ours were already shown when we fired).
       for (const sh of s.shots) {
         if (sh.slot === me && wasAlive) continue;
-        addBullet(sh.x, sh.y, sh.h, sh.t0, sh.slot, false);
+        bullets.add(sh, cones, sh.t0, sh.slot, false);
       }
     },
 
@@ -265,8 +220,8 @@ export function createGame() {
         case 'down': {
           const p = latest ? find(latest.planes, msg.s) : null;
           const v = p?.v ?? PLANE.V_CRUISE;
-          scene?.explosion(msg.x, msg.y, rgb(hexOf(msg.s)));
-          scene?.wreck(msg.x, msg.y, DIR_X[msg.h], DIR_Y[msg.h], v, rgb(hexOf(msg.s)));
+          scene?.explosion(msg.x, msg.y, msg.z, rgb(hexOf(msg.s)));
+          scene?.wreck(msg.x, msg.y, msg.z, DIR_X[msg.h], DIR_Y[msg.h], v * pitchCos(msg.p), v * pitchSin(msg.p), rgb(hexOf(msg.s)));
           scene?.clearTrail(msg.s);
           sfx.play('explode');
           const how = msg.how === 'c' ? 'is neergestort' : msg.how === 'r' ? 'is geraakt door een raket' : 'is neergeschoten';
@@ -280,7 +235,7 @@ export function createGame() {
           }
           break;
         }
-        case 'rx': scene?.explosion(msg.x, msg.y, null, false); sfx.play('pop'); break;
+        case 'rx': scene?.explosion(msg.x, msg.y, msg.z, null, false); sfx.play('pop'); break;
         case 'rocket':
           sfx.play('rocket');
           if (msg.t === me) banner = { text: 'RAKET!', sub: 'rol weg met Shift', color: '#ff4d4d', until: performance.now() + 1500, by: -1 };
@@ -313,7 +268,7 @@ export function createGame() {
         const s = predictor.state;
         if (lastFlags & STEP.FIRED) {
           muzzleOf(s, mz);
-          addBullet(mz.x, mz.y, mz.h, net.serverNow(), mySlot(), true);
+          bullets.add(mz, cones, net.serverNow(), mySlot(), true);
           sfx.play('gunFar');
           firedAt = performance.now();
           myGunFlash = true;
@@ -366,11 +321,13 @@ export function createGame() {
         for (const pb of b.planes) {
           const fa = find(a.planes, pb.slot);
           const pa = fa && fa.alive ? fa : pb; // just respawned: no slide across the map
-          let x, y, h, roll, rdir, bank;
+          let x, y, z, h, pitch, roll, rdir, bank;
           const isMe = pb.slot === me && predicted;
           if (isMe) {
             x = predictor.get('x', alpha);
             y = predictor.get('y', alpha);
+            z = predictor.get('z', alpha);
+            pitch = pitchToAngle(predictor.get('p', alpha));
             const ps = predictor.prev.h;
             h = angleOf(ps + headingDiff(ps, predictor.state.h) * alpha);
             roll = predictor.state.roll;
@@ -379,6 +336,8 @@ export function createGame() {
           } else {
             x = lerp(pa.x, pb.x, sample.t);
             y = lerp(pa.y, pb.y, sample.t);
+            z = lerp(pa.z, pb.z, sample.t);
+            pitch = pitchToAngle(lerp(pa.p, pb.p, sample.t));
             const d = headingDiff(pa.h, pb.h);
             h = angleOf(pa.h + d * sample.t);
             roll = pb.roll;
@@ -391,7 +350,7 @@ export function createGame() {
           }
           const live = find(latest.planes, pb.slot) ?? pb;
           const q = shownPool[shown.length];
-          q.p = live; q.x = x; q.y = y; q.h = h; q.roll = roll; q.rdir = rdir; q.bank = bank; q.me = pb.slot === me;
+          q.p = live; q.x = x; q.y = y; q.z = z; q.h = h; q.pitch = pitch; q.roll = roll; q.rdir = rdir; q.bank = bank; q.me = pb.slot === me;
           shown.push(q);
         }
       }
@@ -402,12 +361,12 @@ export function createGame() {
       if (scene) {
         const chase = fs && fs.p.alive;
         if (chase) {
-          follow.x = fs.x; follow.y = fs.y; follow.hx = Math.cos(fs.h); follow.hy = Math.sin(fs.h);
+          follow.x = fs.x; follow.y = fs.y; follow.z = fs.z; follow.pitch = fs.pitch; follow.hx = Math.cos(fs.h); follow.hy = Math.sin(fs.h);
           follow.bank = fs.bank; follow.v = fs.p.v;
         }
         if (!scene.begin(chase ? follow : null, frameDt)) return;
       } else {
-        flat.begin(fs ? fs.x : 800, fs ? fs.y : 800, islands);
+        flat.begin(fs ? fs.x : 800, fs ? fs.y : 800, fs ? fs.z : Z_SPAWN, islands);
       }
 
       // Planes.
@@ -422,29 +381,16 @@ export function createGame() {
           // Spawn shield: see-through, flickering unless motion is reduced.
           const alpha2 = q.p.shield ? (reducedMotion ? 0.55 : 0.45 + 0.25 * Math.sin(t * 18)) : 1;
           const smokeLevel = q.p.hp <= 2 ? 2 : q.p.hp <= 5 ? 1 : 0;
-          const alt = (q.p.slot - 2.5) * 0.5 + (reducedMotion ? 0 : Math.sin(t * 1.3 + q.p.slot) * 0.5);
           planeOpts.alpha = alpha2; planeOpts.v = q.p.v; planeOpts.dt = frameDt;
-          planeOpts.smokeLevel = smokeLevel; planeOpts.alt = alt;
-          const mat = scene.plane(q.p.slot, q.x, q.y, Math.cos(q.h), Math.sin(q.h), bank, (PLANE.V_CRUISE - q.p.v) * 0.004, rgb(color), planeOpts);
+          planeOpts.smokeLevel = smokeLevel;
+          const mat = scene.plane(q.p.slot, q.x, q.y, q.z, Math.cos(q.h), Math.sin(q.h), bank, q.pitch, rgb(color), planeOpts);
           if (q.me && myGunFlash) scene.muzzle(mat, q.p.v);
           else if (!q.me && q.p.gun === PLANE.FIRE_TICKS - 1 && Math.random() < 0.5) scene.muzzle(mat, q.p.v);
-        } else flat.plane(q.x, q.y, q.h, color);
+        } else flat.plane(q.x, q.y, q.z, q.h, color);
       }
       myGunFlash = false;
 
-      // Bullets (others' in the interpolated past, ours in the present).
-      for (let i = bulletCount - 1; i >= 0; i--) {
-        const o = i * 7;
-        const age = ((bullets[o + 6] ? now : now - INTERP_DELAY_MS) - bullets[o + 4]) / 1000;
-        if (age > DOG_RULES.BULLET_LIFE_S || !bulletAt(bullets[o], bullets[o + 1], bullets[o + 2], bullets[o + 3], Math.max(0, age), bp)) {
-          if (age > 0) removeBullet(i);
-          continue;
-        }
-        if (age < 0) continue;
-        const h = bullets[o + 2];
-        if (scene) scene.tracer(bp.x, bp.y, DIR_X[h], DIR_Y[h], rgb(hexOf(bullets[o + 5])));
-        else flat.bullet(bp.x, bp.y);
-      }
+      bullets.draw(now, scene, flat, bulletColor);
       // Rockets (one per owner at a time).
       if (sample) {
         for (const rb of sample.b.state.rockets) {
@@ -452,8 +398,9 @@ export function createGame() {
           for (const q of sample.a.state.rockets) if (q.owner === rb.owner) ra = q;
           const x = ra ? lerp(ra.x, rb.x, sample.t) : rb.x;
           const y = ra ? lerp(ra.y, rb.y, sample.t) : rb.y;
+          const z = ra ? lerp(ra.z, rb.z, sample.t) : rb.z;
           const a = ra ? ra.a + angleDelta(ra.a, rb.a) * sample.t : rb.a;
-          if (scene) scene.rocket(x, y, a);
+          if (scene) scene.rocket(x, y, z, a, rb.pitch);
           else flat.rocket(x, y);
         }
       }
@@ -463,17 +410,11 @@ export function createGame() {
     },
 
     unmount() {
-      for (const fn of cleanups) fn();
+      mouse.destroy();
       scene?.destroy();
       buffer.clear();
     },
   };
-
-  function removeBullet(i) {
-    const last = --bulletCount;
-    if (i === last) return;
-    for (let k = 0; k < 7; k++) bullets[i * 7 + k] = bullets[last * 7 + k];
-  }
 
   function iAmLocked() {
     const me = mySlot();

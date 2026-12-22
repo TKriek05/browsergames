@@ -170,12 +170,17 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   ritme van een taunt). Een taunt verklapt bewust ongeveer waar je zit (afweging van de speler, levert een punt op), maar wijst
   nooit één voorwerp aan: dezelfde tick wiebelen `HAUNT.TAUNT_DECOYS` willekeurige andere voorwerpen mee. Taunts en wiebels gaan pas na de tick en gesorteerd de deur uit (timing!). De rondeseed is publiek,
   dus spoken en bots gebruiken een geheime 128-bit rng (`server/games/hide-rng.js`); `settings.seed` maakt tests deterministisch. Tests in `test/hide.test.js` bewijzen o.a. dat de zoeker-snapshot byte-gelijk is bij andere plekken.
-- **Luchtgevecht** (`dogfight`): vaste hoogteband (wereld 2D, getekend op `FLY_Y`): simpele netcode en lichte bots, bergen
-  zijn echte obstakels. Gedeelde fysica `shared/physics/dogfight.js`: koers als index 0..4095 in een richtingstabel (gebouwd
-  met letterlijke cos/sin, geen trig), x/y op 1/32 en snelheid op 1/4 afgerond, dus exact op de draad. Eilanden uit een
-  16-bit seed (`makeIslands`, geen trig); de seed en scores gaan 1×/s mee in de snapshot. Kogels nooit in de snapshot: elk
-  schot één keer als record (slot, start, koers, tick), beide kanten vliegen het met `bulletAt`. De kijktijd reist mee in
-  het `aim`-veld van de input (`viewTimeToAim`); de server test kogels tegen de teruggespoelde doelen (`dogfight-shots.js`).
+- **Luchtgevecht** (`dogfight`): vliegen in echt 3D (x, y, hoogte `z`; getekend op (x, z, y)). Gedeelde fysica
+  `shared/physics/dogfight.js`: koers `h` als index 0..4095 in een richtingstabel (letterlijke cos/sin, geen trig), neusstand
+  `p` als geheel getal ±120 in dezelfde tabel (`pitchCos`/`pitchSin`, 1 stap = 4 koersstappen); x/y/z en snelheid op 1/32,
+  dus exact op de draad. De stick geeft een gewenste neusstand, loslaten = langzaam vlak. Geen gas: snelheid komt uit hoogte
+  (zwaartekracht langs de neus tegen weerstand naar kruissnelheid). Zee (`Z_MIN`) en plafond (`Z_MAX`) zijn zachte grenzen.
+  Bergen zijn kegels (`isl.cones` → `conesOf`, vlakke array van `CONE_STRIDE`): `pushOut` in de fysica, `rayCones` voor
+  kogels, zicht en lock. Het getekende terrein (`public/games/dogfight/terrain.js`) komt uit dezelfde kegels; al het andere
+  op een eiland blijft onder `Z_MIN`. Eilanden uit een 16-bit seed (`makeIslands`, geen trig); klok, seed en scores gaan 1×/s
+  mee (en bij een faseovergang). Kogels nooit in de snapshot: elk schot één keer als record van 8 bytes (`writeShot`), beide
+  kanten vliegen het met `bulletAt`. De kijktijd reist mee in het `aim`-veld van de input (`viewTimeToAim`); de server test
+  kogels tegen de teruggespoelde doelen (`dogfight-shots.js`; `LagHistory` bewaart z en in `w` of het doel onraakbaar was).
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 - **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen
   met beweging/kanteling/lopende band en gevaren veger/molen/hamer, periodes in hele ticks), fysica in
