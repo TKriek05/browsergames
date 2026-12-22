@@ -558,6 +558,40 @@ const entries = [
       },
     ],
   },
+  {
+    id: 'brawl', title: 'Rammelrand', tagline: 'Een wekker, een kabouter, een fluitketel en een bezem slaan elkaar van de plank. Hoe meer schade, hoe verder je vliegt.',
+    kind: 'realtime', phase: 9, available: true, bots: true,
+    controls: 'A/D of pijltjes lopen, spatie/W springen (nog een keer in de lucht), S door een plankje zakken, J slaan, K zware klap (houd vast), Shift schild, met een richting erbij rollen. Muis/trackpad: klik = slaan naar de cursor, vasthouden = zware klap',
+    settings: [
+      {
+        key: 'stage', label: 'Podium', type: 'select',
+        options: [
+          { value: 'wissel', label: 'Verrassing' },
+          { value: 'zolder', label: 'Zolderplank (hanglamp)' },
+          { value: 'werkbank', label: 'Werkbank (stempels)' },
+          { value: 'dakgoot', label: 'Dakgoot (regenwater)' },
+        ],
+        default: 'wissel',
+      },
+      {
+        key: 'mode', label: 'Spelvorm', type: 'select',
+        options: [{ value: 'levens', label: 'Levens (laatste blijft over)' }, { value: 'tijd', label: 'Op tijd (meeste punten)' }],
+        default: 'levens',
+      },
+      {
+        key: 'lives', label: 'Levens', type: 'select',
+        options: [{ value: 2, label: '2 levens' }, { value: 3, label: '3 levens' }, { value: 5, label: '5 levens' }],
+        default: 3,
+      },
+      {
+        key: 'duration', label: 'Speelduur (op tijd)', type: 'select',
+        options: [{ value: 120, label: '2 minuten' }, { value: 180, label: '3 minuten' }, { value: 300, label: '5 minuten' }],
+        default: 180,
+      },
+      { key: 'teams', label: 'Teams (rood tegen blauw)', type: 'toggle', default: false },
+      { key: 'items', label: 'Power-ups', type: 'toggle', default: true },
+    ],
+  },
 ];
 
 // Fill in limits + defaults so consumers can rely on every field existing.

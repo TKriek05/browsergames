@@ -6,7 +6,7 @@ build-stap, geen database, geen accounts, geen tracking.
 
 - **Frontend:** vanilla JavaScript (ES modules), HTML, CSS, Canvas; 3D met [three.js](https://threejs.org) (lokaal meegeleverd, geen CDN)
 - **Backend:** Node.js (LTS, ≥ 22) met precies één dependency: [`ws`](https://github.com/websockets/ws)
-- **Status:** 35 spellen (bordspellen, kaartspel, quiz, realtime arcade en tien games in 3D), allemaal met bots,
+- **Status:** 36 spellen (bordspellen, kaartspel, quiz, realtime arcade en elf games in 3D), allemaal met bots,
   plus een **party-lobby**: de host kiest de games, iedereen stemt, de arcade kiest, of je speelt een toernooi.
 
 > **Nieuw hier of code nog niet op GitHub?** Volg eerst [docs/SETUP.md](docs/SETUP.md):
@@ -121,6 +121,7 @@ In het spel zet 🎵 de muziek aan/uit (onthouden in de browser); 🔊 dempt all
 | Tuimelrace | 2-6 | **3D.** Hindernisbaan: rennen, springen en duwen langs draaiende balken, molens, hamers, wiebel- en schuifvloeren, lopende banden en gaten. Drie banen (speelgoedfabriek, kasteel, wolkenparcours) na elkaar of los; punten per finishplek, vallen = terug naar het checkpoint |
 | Verstoppertje | 3-6 | **3D.** Eén zoeker, de rest neemt de plek in van een voorwerp (stoel, plant, vaas, kist, lamp …) tussen identieke voorwerpen in het huis of de tuin. De zoeker telt blind, loopt daarna in first person rond en tikt verdachte voorwerpen aan (mis kost 5 s, hetzelfde voorwerp nog eens niet). Wie beweegt, valt op; het huis "spookt" ook (willekeurige voorwerpen wiebelen of schuiven, verstoppers inbegrepen). Iedereen zoekt een keer; gevonden spelers kijken mee |
 | Luchtgevecht | 2-6 | **3D.** Propellervliegtuigjes boven een eilandengroep uit een seed: W/S neus op en neer, A/D sturen, spatie vuur, Shift ontwijkrol, E raket met lock-on (of stuur met de muis/trackpad: cursor omhoog = klimmen, klik = vuur). Klimmen kost snelheid, duiken geeft snelheid; vlieg om de bergen heen of eroverheen. Hoogtemeter links, radar met ▲/▼ voor hoger en lager. Op tijd, eerste tot 10 of 3 levens |
+| Rammelrand | 2-6 | **3D.** Platform-vechtgame op het randje van een plank: hoe meer schade, hoe verder je vliegt. Vier vechters (Wekker, Kabouter, Fluitketel, Bezem) met eigen snelheid, gewicht en bereik; lichte en laadbare zware klappen in drie richtingen, dubbele sprong, schild en ontwijkrol. Drie podia met een eigen gevaar (zwaaiende lamp, stempels, regenwater), power-ups, teams, op levens of op tijd |
 
 Bij alle bordspellen: beurtindicator, zet-animaties, **zet terugnemen alleen als de ander akkoord gaat**
 (tegen een bot mag het meteen), **nog een potje** (wie begint wisselt), score over alle potjes in de lobby,

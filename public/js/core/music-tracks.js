@@ -180,6 +180,10 @@ export const GAME_MUSIC = {
   tumble: { style: 'race', root: 43, bpm: 140, scale: 'major', chords: [0, 5, 3, 4] },
   hide: { style: 'puzzle', root: 45, scale: 'dorian', bpm: 92, chords: [0, 6, 3, 4], vol: 0.7 },
   dogfight: { style: 'action', root: 43, scale: 'dorian', bpm: 140, chords: [0, 6, 5, 4] },
+  brawl: {
+    style: 'action', root: 45, scale: 'dorian', bpm: 156, chords: [0, 3, 0, 6, 0, 3, 5, 4], bass: at(SND.funkBass, 0),
+    bassPattern: '0.00..3.0.00.2a.', drums: { kick: 'x..x..x.x..x....', snare: '....x..o....x..o', clap: '....x.......x...', hat: 'o.xoo.xoo.xoo.xo' }, fill: 'xxxx',
+  },
 };
 
 // Stable 32-bit seed from a game id (FNV-1a).
