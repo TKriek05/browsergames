@@ -107,4 +107,5 @@ export const GAME_LIMITS = {
   tumble: { min: 2, max: 6 },
   hide: { min: 3, max: 6 },
   dogfight: { min: 2, max: 6 },
+  brawl: { min: 2, max: 6 },
 };
