@@ -77,9 +77,9 @@ function stool(b) {
 }
 
 function can(b) {
-  b.color('#5f9e8a').cylinder(0, 0, 0, 2, 4.2, 10, { top: '#4c8473' });
-  b.color('#4c8473').orientedBox(2.6, 2.8, 0, 3.6, 0.7, 0.7, 0).box(4.3, 2.8, 0, 0.7, 2.4, 0.7);
-  b.color('#3e6e60').box(-0.6, 4.2, 0, 3.2, 1.6, 0.6);
+  b.color('#5f9e8a').cylinder(-0.9, 0, 0, 2, 4.2, 10, { top: '#4c8473' });
+  b.color('#4c8473').orientedBox(1.7, 2.8, 0, 2.2, 0.7, 0.7, 0).box(2.6, 2.8, 0, 0.7, 2.4, 0.7);
+  b.color('#3e6e60').box(-1.2, 4.2, 0, 2.6, 1.6, 0.6);
 }
 
 function gnome(b) {

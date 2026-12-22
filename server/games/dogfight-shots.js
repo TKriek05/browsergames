@@ -4,15 +4,17 @@
 // bullet keeps the shooter's view lag from the moment it was fired (fixed for
 // its whole flight): it is tested against the targets as the shooter saw them
 // (now - lag, from server/lagcomp.js), so you hit what you aimed at even with
-// 100+ ms of ping. The history's z holds 1 while a plane was untouchable
+// 100+ ms of ping. The history's w holds 1 while a plane was untouchable
 // (rolling or spawn shield), so that is rewound too. New shots are kept in a small
 // list until the next snapshot carries them to the clients.
-import { DOG_RULES as R, bulletRange, muzzleOf, segDist2 } from '../../shared/games/dogfight.js';
-import { DIR_X, DIR_Y, isRolling } from '../../shared/physics/dogfight.js';
+import { DOG_RULES as R, bulletRange, muzzleOf, segDist2, writeShot, writeRocket } from '../../shared/games/dogfight.js';
+import { DIR_X, DIR_Y, pitchCos, pitchSin, isRolling, CONE_STRIDE, WORLD, Z_MAX } from '../../shared/physics/dogfight.js';
+import { SIM_TICK_RATE } from '../../shared/constants.js';
 
 const CAPACITY = 160;
-const PENDING = 64;
-const MAX_ROCKETS = 12;
+const PENDING = 31; // 5 bits on the wire; six planes fire far less between two snapshots
+const MAX_ROCKETS = 7; // 3 bits on the wire; the cooldown is longer than a rocket's life, so one per plane
+const ROCKET_TOP = Z_MAX + 40;
 const SLOTS = 8;
 
 export class ShotPool {
@@ -21,26 +23,29 @@ export class ShotPool {
     this.owner = new Uint8Array(CAPACITY); // slot of the shooter
     this.x = new Float32Array(CAPACITY);
     this.y = new Float32Array(CAPACITY);
+    this.z = new Float32Array(CAPACITY);
     this.h = new Uint16Array(CAPACITY);
+    this.p = new Int8Array(CAPACITY);
     this.range = new Float32Array(CAPACITY);
     this.age = new Float32Array(CAPACITY);
     this.lag = new Float32Array(CAPACITY); // ms
-    // Shots not sent yet: slot, x, y, h, tick.
+    // Shots not sent yet: slot, x, y, z, h, p, tick.
     this.pending = 0;
     this.pSlot = new Uint8Array(PENDING);
     this.pX = new Float32Array(PENDING);
     this.pY = new Float32Array(PENDING);
+    this.pZ = new Float32Array(PENDING);
     this.pH = new Uint16Array(PENDING);
+    this.pP = new Int8Array(PENDING);
     this.pTick = new Uint32Array(PENDING);
     // Rewound targets for one (shooter, lag) pair, per target slot. Bullets of
     // one burst share their lag, so this is refilled only when it changes.
     this.seenX = new Float32Array(SLOTS);
     this.seenY = new Float32Array(SLOTS);
+    this.seenZ = new Float32Array(SLOTS);
     this.seenSafe = new Uint8Array(SLOTS);
     this.seenOk = new Uint8Array(SLOTS);
-    this.tmp = { x: 0, y: 0, h: 0, z: 0 };
-    this.p0 = { x: 0, y: 0 };
-    this.p1 = { x: 0, y: 0 };
+    this.tmp = { x: 0, y: 0, z: 0, h: 0, p: 0, w: 0 };
   }
 
   clear() {
@@ -48,15 +53,17 @@ export class ShotPool {
     this.pending = 0;
   }
 
-  fire(e, tick, obstacles) {
+  fire(e, tick, cones) {
     if (this.count >= CAPACITY) return;
     const m = muzzleOf(e.s, this.tmp);
     const i = this.count++;
     this.owner[i] = e.player.slot;
     this.x[i] = m.x;
     this.y[i] = m.y;
+    this.z[i] = m.z;
     this.h[i] = m.h;
-    this.range[i] = bulletRange(m.x, m.y, m.h, obstacles);
+    this.p[i] = m.p;
+    this.range[i] = bulletRange(m.x, m.y, m.z, m.h, m.p, cones);
     this.age[i] = 0;
     this.lag[i] = e.lag;
     if (this.pending < PENDING) {
@@ -64,7 +71,9 @@ export class ShotPool {
       this.pSlot[p] = e.player.slot;
       this.pX[p] = m.x;
       this.pY[p] = m.y;
+      this.pZ[p] = m.z;
       this.pH[p] = m.h;
+      this.pP[p] = m.p;
       this.pTick[p] = tick;
     }
   }
@@ -85,11 +94,16 @@ export class ShotPool {
       let d1 = a1 * R.BULLET_SPEED;
       const gone = d1 >= this.range[i] || a1 > R.BULLET_LIFE_S;
       if (d1 > this.range[i]) d1 = this.range[i];
-      const h = this.h[i];
-      const x0 = this.x[i] + DIR_X[h] * d0;
-      const y0 = this.y[i] + DIR_Y[h] * d0;
-      const x1 = this.x[i] + DIR_X[h] * d1;
-      const y1 = this.y[i] + DIR_Y[h] * d1;
+      const flat = pitchCos(this.p[i]);
+      const dx = DIR_X[this.h[i]] * flat;
+      const dy = DIR_Y[this.h[i]] * flat;
+      const dz = pitchSin(this.p[i]);
+      const x0 = this.x[i] + dx * d0;
+      const y0 = this.y[i] + dy * d0;
+      const z0 = this.z[i] + dz * d0;
+      const x1 = this.x[i] + dx * d1;
+      const y1 = this.y[i] + dy * d1;
+      const z1 = this.z[i] + dz * d1;
       const s = this.owner[i];
       if (s !== cacheOwner || this.lag[i] !== cacheLag) {
         cacheOwner = s;
@@ -105,9 +119,10 @@ export class ShotPool {
         if (ok ? this.seenSafe[k] : isSafe(t)) continue;
         const px = ok ? this.seenX[k] : t.s.x;
         const py = ok ? this.seenY[k] : t.s.y;
-        if (segDist2(x0, y0, x1, y1, px, py) <= r2) { hit = t; break; }
+        const pz = ok ? this.seenZ[k] : t.s.z;
+        if (segDist2(x0, y0, z0, x1, y1, z1, px, py, pz) <= r2) { hit = t; break; }
       }
-      if (hit) onHit(hit, s, x1, y1);
+      if (hit) onHit(hit, s);
       if (hit || gone) this._remove(i);
     }
   }
@@ -121,7 +136,8 @@ export class ShotPool {
       if (history.positionAt(k + 1, time, this.tmp)) {
         this.seenX[k] = this.tmp.x;
         this.seenY[k] = this.tmp.y;
-        this.seenSafe[k] = this.tmp.z >= 0.5 ? 1 : 0;
+        this.seenZ[k] = this.tmp.z;
+        this.seenSafe[k] = this.tmp.w >= 0.5 ? 1 : 0;
         this.seenOk[k] = 1;
       }
     }
@@ -133,21 +149,19 @@ export class ShotPool {
     this.owner[i] = this.owner[j];
     this.x[i] = this.x[j];
     this.y[i] = this.y[j];
+    this.z[i] = this.z[j];
     this.h[i] = this.h[j];
+    this.p[i] = this.p[j];
     this.range[i] = this.range[j];
     this.age[i] = this.age[j];
     this.lag[i] = this.lag[j];
   }
 
-  // Snapshot: u8 n × [u8 slot | ticksBack << 3, u16 x*32, u16 y*32, u16 h].
-  // Clears the pending list.
+  // Snapshot: `pending` × writeShot (the count is in the snapshot itself).
+  // Clears the pending list. ticksBack has 2 bits: a snapshot follows within 2 ticks.
   write(w, tick) {
-    const n = Math.min(this.pending, 255);
-    w.u8(n);
-    for (let p = 0; p < n; p++) {
-      const back = Math.min(31, tick - this.pTick[p]);
-      w.u8(this.pSlot[p] | (back << 3));
-      w.u16(Math.round(this.pX[p] * 32)).u16(Math.round(this.pY[p] * 32)).u16(this.pH[p]);
+    for (let i = 0; i < this.pending; i++) {
+      writeShot(w, this.pSlot[i], this.pX[i], this.pY[i], this.pZ[i], this.pH[i], this.pP[i], Math.min(3, tick - this.pTick[i]));
     }
     this.pending = 0;
   }
@@ -156,9 +170,14 @@ export class ShotPool {
 // ---------------------------------------------------------------------------
 // Rockets: few and slow, simulated on the server only and sent in the snapshot.
 // ---------------------------------------------------------------------------
+const TURN_COS = Math.cos(R.ROCKET_TURN / SIM_TICK_RATE);
+const TURN_SIN = Math.sin(R.ROCKET_TURN / SIM_TICK_RATE);
+
 export class RocketPool {
   constructor() {
-    this.list = Array.from({ length: MAX_ROCKETS }, () => ({ on: false, owner: null, target: null, x: 0, y: 0, hx: 1, hy: 0, age: 0 }));
+    this.list = Array.from({ length: MAX_ROCKETS }, () => ({
+      on: false, owner: null, target: null, x: 0, y: 0, z: 0, hx: 1, hy: 0, hz: 0, age: 0,
+    }));
     this.count = 0;
   }
 
@@ -168,16 +187,20 @@ export class RocketPool {
   }
 
   launch(owner, target) {
-    const r = this.list.find((q) => !q.on);
+    let r = null;
+    for (const q of this.list) if (!q.on) { r = q; break; }
     if (!r) return false;
     const s = owner.s;
+    const flat = pitchCos(s.p);
     r.on = true;
     r.owner = owner;
     r.target = target;
-    r.hx = DIR_X[s.h];
-    r.hy = DIR_Y[s.h];
+    r.hx = DIR_X[s.h] * flat;
+    r.hy = DIR_Y[s.h] * flat;
+    r.hz = pitchSin(s.p);
     r.x = s.x + r.hx * 8;
     r.y = s.y + r.hy * 8;
+    r.z = s.z + r.hz * 8;
     r.age = 0;
     this.count++;
     return true;
@@ -193,45 +216,26 @@ export class RocketPool {
   }
 
   // onBoom(rocket, hitEnt|null): the rocket explodes (it is switched off after).
-  step(dt, obstacles, onBoom) {
+  step(dt, cones, onBoom) {
     if (!this.count) return;
-    const turn = R.ROCKET_TURN * dt;
     for (const r of this.list) {
       if (!r.on) continue;
       r.age += dt;
       const t = r.target;
       // A roll or a respawn shakes the rocket off.
       if (t && (!t.alive || t.shield > 0 || isRolling(t.s))) r.target = null;
-      if (r.target) {
-        const dx = r.target.s.x - r.x;
-        const dy = r.target.s.y - r.y;
-        const d = Math.sqrt(dx * dx + dy * dy) || 1;
-        const cross = r.hx * dy - r.hy * dx;
-        const dot = (r.hx * dx + r.hy * dy) / d;
-        if (dot < 0.9995) {
-          const a = cross >= 0 ? turn : -turn;
-          const c = Math.cos(a);
-          const s = Math.sin(a);
-          const nx = r.hx * c - r.hy * s;
-          r.hy = r.hx * s + r.hy * c;
-          r.hx = nx;
-        }
-      }
+      if (r.target) steer(r, r.target.s);
       r.x += r.hx * R.ROCKET_SPEED * dt;
       r.y += r.hy * R.ROCKET_SPEED * dt;
+      r.z += r.hz * R.ROCKET_SPEED * dt;
       let hit = null;
       if (r.target) {
         const dx = r.target.s.x - r.x;
         const dy = r.target.s.y - r.y;
-        if (dx * dx + dy * dy < R.ROCKET_RADIUS * R.ROCKET_RADIUS) hit = r.target;
+        const dz = r.target.s.z - r.z;
+        if (dx * dx + dy * dy + dz * dz < R.ROCKET_RADIUS * R.ROCKET_RADIUS) hit = r.target;
       }
-      let boom = hit !== null || r.age > R.ROCKET_LIFE_S;
-      for (let i = 0; i < obstacles.length && !boom; i += 3) {
-        const ox = r.x - obstacles[i];
-        const oy = r.y - obstacles[i + 1];
-        if (ox * ox + oy * oy < obstacles[i + 2] * obstacles[i + 2]) boom = true;
-      }
-      if (boom) {
+      if (hit !== null || r.age > R.ROCKET_LIFE_S || outside(r) || inRock(r, cones)) {
         r.on = false;
         this.count--;
         onBoom(r, hit);
@@ -239,18 +243,50 @@ export class RocketPool {
     }
   }
 
-  // Snapshot: u8 n × [u8 owner slot | (target slot + 1) << 3, u16 x*32, u16 y*32, u8 heading/16].
+  // Snapshot: `count` × writeRocket (the count is in the snapshot itself).
   write(w) {
-    w.u8(this.count);
     for (const r of this.list) {
       if (!r.on) continue;
-      const target = r.target ? r.target.player.slot + 1 : 0;
-      w.u8(r.owner.player.slot | (target << 3));
-      w.u16(Math.round(clampPos(r.x) * 32)).u16(Math.round(clampPos(r.y) * 32));
-      const a = Math.atan2(r.hy, r.hx);
-      w.u8(Math.round(((a < 0 ? a + Math.PI * 2 : a) / (Math.PI * 2)) * 256) & 255);
+      const pitch = Math.asin(r.hz < -1 ? -1 : r.hz > 1 ? 1 : r.hz);
+      writeRocket(w, r.owner.player.slot, r.target ? r.target.player.slot : -1, r.x, r.y, r.z, Math.atan2(r.hy, r.hx), pitch);
     }
   }
 }
 
-const clampPos = (v) => (v < 0 ? 0 : v > 2047 ? 2047 : v);
+// Turn the rocket's direction at most ROCKET_TURN towards the target.
+function steer(r, to) {
+  let dx = to.x - r.x;
+  let dy = to.y - r.y;
+  let dz = to.z - r.z;
+  const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+  dx /= d; dy /= d; dz /= d;
+  const dot = dx * r.hx + dy * r.hy + dz * r.hz;
+  if (dot >= TURN_COS) {
+    r.hx = dx; r.hy = dy; r.hz = dz;
+    return;
+  }
+  // The part of the wanted direction across the nose; straight behind: turn sideways.
+  let ux = dx - r.hx * dot;
+  let uy = dy - r.hy * dot;
+  let uz = dz - r.hz * dot;
+  let u = Math.sqrt(ux * ux + uy * uy + uz * uz);
+  if (u < 1e-4) { ux = -r.hy; uy = r.hx; uz = 0; u = Math.sqrt(ux * ux + uy * uy) || 1; }
+  r.hx = r.hx * TURN_COS + (ux / u) * TURN_SIN;
+  r.hy = r.hy * TURN_COS + (uy / u) * TURN_SIN;
+  r.hz = r.hz * TURN_COS + (uz / u) * TURN_SIN;
+}
+
+// In the sea, far above the ceiling or past the edge of the world (the wire cannot carry it there).
+const outside = (r) => r.z <= 0 || r.z > ROCKET_TOP || r.x < 0 || r.y < 0 || r.x > WORLD || r.y > WORLD;
+
+function inRock(r, cones) {
+  for (let i = 0; i < cones.length; i += CONE_STRIDE) {
+    const left = 1 - r.z / cones[i + 3];
+    if (left <= 0) continue;
+    const ox = r.x - cones[i];
+    const oy = r.y - cones[i + 1];
+    const rad = cones[i + 2] * left;
+    if (ox * ox + oy * oy < rad * rad) return true;
+  }
+  return false;
+}

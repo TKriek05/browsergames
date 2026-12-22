@@ -1,15 +1,17 @@
 // Luchtgevecht in 3D: a sunny archipelago with an animated sea, islands from
-// the seed, clouds (some at flight level to hide in), the planes with a
+// the seed, clouds at every height to hide in, the planes with a
 // spinning propeller, wingtip contrails, tracers, rockets with smoke, damage
-// smoke and fire, falling wrecks with a splash, and a banking chase camera.
-// World mapping: game (x, y) → 3D (x, FLY_Y, y).
+// smoke and fire, falling wrecks with a splash, a ring below each plane that
+// shows its height, and a chase camera that banks and pitches along.
+// World mapping: game (x, y, z) → 3D (x, z, y).
 import { createRenderer3D } from '../../js/gl/renderer.js';
 import { rgb, FLOATS_PER_VERTEX } from '../../js/gl/mesh.js';
 import { create, compose } from '../../js/gl/mat4.js';
 import { createParticles3D } from '../../js/gl/particles.js';
 import { createRng } from '../../../shared/rng.js';
-import { FLY_Y, WORLD, CENTER } from '../../../shared/physics/dogfight.js';
-import { buildPlane, buildProp, buildPropDisc, buildRocket, buildIslands, buildFoam, buildCloud, PROP_X } from './models.js';
+import { WORLD, CENTER, Z_SPAWN } from '../../../shared/physics/dogfight.js';
+import { buildPlane, buildProp, buildPropDisc, buildRocket, buildMarker, buildCloud, PROP_X } from './models.js';
+import { buildIslands, buildFoam, groundHeight } from './terrain.js';
 import { createSea } from './sea.js';
 
 const PLANE_SCALE = 1.05;
@@ -17,6 +19,12 @@ const TRAIL_LEN = 46; // samples per wingtip
 const TRAIL_EVERY = 1 / 30;
 const MAX_TRACERS = 220;
 const CLOUD_KINDS = 4;
+const CLOUDS = 34;
+const CLOUD_LOW = 42; // cloud heights: CLOUD_LOW + 0..CLOUD_BAND
+const CLOUD_BAND = 150;
+const CLOUD_FADE = 75; // clouds fade over this distance in front of the camera
+const IMPACT_VIEW = 420; // bullet impacts farther away are not drawn
+const CAM_CLEAR = 3; // the camera stays this far above the ground
 const WRECK_GRAVITY = 26;
 const CAM_BACK = 23;
 const CAM_UP = 6.5;
@@ -38,6 +46,10 @@ export function createDogScene(canvas, { reducedMotion }) {
   const prop = r.mesh(buildProp());
   const disc = r.mesh(buildPropDisc());
   const rocket = r.mesh(buildRocket());
+  const marker = r.mesh(buildMarker());
+  const spots = Array.from({ length: 8 }, () => ({ x: 0, y: 0, z: 0, color: DARK }));
+  let spotCount = 0;
+  let land = []; // the islands
   const clouds = Array.from({ length: CLOUD_KINDS }, (_, i) => r.mesh(buildCloud(101 + i * 17)));
   const deep = r.mesh(buildDeep());
   let islandMesh = null;
@@ -72,7 +84,7 @@ export function createDogScene(canvas, { reducedMotion }) {
   const trailMesh = r.mesh(new Float32Array(trailData.length));
   const wrecks = Array.from({ length: 8 }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, spin: 0, roll: 0, t: 0, color: DARK }));
   const m = create();
-  const cam = { x: CENTER, y: 80, z: CENTER, tx: CENTER, ty: FLY_Y, tz: CENTER, ready: false, roll: 0, fov: 1.05, yaw: 0 };
+  const cam = { x: CENTER, y: 80, z: CENTER, tx: CENTER, ty: Z_SPAWN, tz: CENTER, ready: false, roll: 0, fov: 1.05, yaw: 0, pitch: 0 };
   let time = 0;
   let shake = 0;
 
@@ -120,26 +132,38 @@ export function createDogScene(canvas, { reducedMotion }) {
     tr.n = Math.min(TRAIL_LEN, tr.n + 1);
   }
 
+  // A ring straight below each plane, lying on the sea or against the slope.
+  function drawSpots() {
+    for (let i = 0; i < spotCount; i++) {
+      const q = spots[i];
+      const g = groundHeight(land, q.x, q.y);
+      const gx = groundHeight(land, q.x + 2, q.y) - groundHeight(land, q.x - 2, q.y);
+      const gz = groundHeight(land, q.x, q.y + 2) - groundHeight(land, q.x, q.y - 2);
+      const up = Math.min(1, Math.max(0, (q.z - g) / 150)); // higher = larger and fainter
+      compose(m, q.x, g < 1 ? 1.7 : g + 0.8, q.y, Math.atan2(-gz, gx), 0, Math.atan(Math.hypot(gx, gz) / 4), 0.8 + up * 0.9);
+      r.draw(marker, m, q.color, 0.75 - up * 0.35);
+    }
+  }
+
   const scene = {
     r,
     fire,
     smoke,
 
     setIslands(islands) {
+      land = islands;
       if (islandMesh) { r.free(islandMesh); r.free(foamMesh); r.free(seaMesh); }
       islandMesh = r.mesh(buildIslands(islands));
       foamMesh = r.mesh(buildFoam(islands));
       sea = createSea(islands, { reducedMotion });
       seaMesh = r.mesh(sea.build(cam.x, cam.z, 0));
-      // Clouds: high ones (shadows on the sea) and a few at flight level to hide in.
+      // Clouds through the whole flight band: cover, and a sense of height.
       const rng = createRng(islands.length * 7919 + (islands[0]?.seed ?? 1));
       cloudList = [];
-      for (let i = 0; i < 26; i++) {
-        const low = i < 6;
+      for (let i = 0; i < CLOUDS; i++) {
         cloudList.push({
-          x: rng() * WORLD, z: rng() * WORLD,
-          y: low ? FLY_Y - 2 + rng() * 6 : 78 + rng() * 50,
-          kind: i % CLOUD_KINDS, s: low ? 0.9 + rng() * 0.5 : 1.2 + rng() * 1.3, yaw: rng() * 6.28, low,
+          x: rng() * WORLD, z: rng() * WORLD, y: CLOUD_LOW + rng() * CLOUD_BAND,
+          kind: i % CLOUD_KINDS, s: 0.8 + rng() * 1.1, yaw: rng() * 6.28, a: 1, wx: 0, wz: 0,
         });
       }
     },
@@ -164,33 +188,39 @@ export function createDogScene(canvas, { reducedMotion }) {
           smoke.spawn(w.x, w.y, w.z, 0, 3, 0, 1.8, '#3b3836', 3.2, 0, 0.985);
           fire.spawn(w.x, w.y, w.z, 0, 1, 0, 0.35, '#ff8a2a', 2.2, 0, 0.95);
         }
-        if (w.y < 0.5) {
+        const ground = groundHeight(land, w.x, w.z);
+        if (w.y < ground + 0.5) {
           w.on = false;
-          scene.splash(w.x, w.z, 1);
+          if (ground > 0.5) scene.explosion(w.x, w.z, w.y, null, false);
+          else scene.splash(w.x, w.z, 1);
         }
       }
     },
 
-    // follow: { x, y, hx, hy, bank, v } of the plane the camera chases.
+    // follow: { x, y, z, hx, hy, pitch, bank, v } of the plane the camera chases.
     begin(follow, dt) {
       if (!islandMesh) return false;
       if (follow) {
         // The camera turns after the plane (a little lag shows the turn) but
         // always sits right behind it.
         const want = Math.atan2(follow.hy, follow.hx);
-        if (!cam.ready) cam.yaw = want;
+        if (!cam.ready) { cam.yaw = want; cam.pitch = follow.pitch; }
         let d = want - cam.yaw;
         while (d > Math.PI) d -= Math.PI * 2;
         while (d < -Math.PI) d += Math.PI * 2;
         cam.yaw += d * Math.min(1, dt * 6);
         const cx = Math.cos(cam.yaw);
         const cz = Math.sin(cam.yaw);
-        cam.x = follow.x - cx * CAM_BACK;
-        cam.z = follow.y - cz * CAM_BACK;
-        cam.y = FLY_Y + CAM_UP;
-        cam.tx = follow.x + cx * 30;
-        cam.tz = follow.y + cz * 30;
-        cam.ty = FLY_Y + 1;
+        cam.pitch += (follow.pitch - cam.pitch) * Math.min(1, dt * 5);
+        const cp = Math.cos(cam.pitch);
+        const sp = Math.sin(cam.pitch);
+        // Behind the plane along its nose, and up along its (unbanked) roof.
+        cam.x = follow.x - cx * (cp * CAM_BACK + sp * CAM_UP);
+        cam.z = follow.y - cz * (cp * CAM_BACK + sp * CAM_UP);
+        cam.y = Math.max(follow.z - sp * CAM_BACK + cp * CAM_UP, groundHeight(land, cam.x, cam.z) + CAM_CLEAR);
+        cam.tx = follow.x + cx * cp * 30;
+        cam.tz = follow.y + cz * cp * 30;
+        cam.ty = follow.z + sp * 30 + 1;
         cam.roll += ((reducedMotion ? 0 : follow.bank * 0.35) - cam.roll) * Math.min(1, dt * 4);
         cam.fov += (1.0 + (follow.v - 34) * 0.0035 - cam.fov) * Math.min(1, dt * 3);
         cam.ready = true;
@@ -199,7 +229,7 @@ export function createDogScene(canvas, { reducedMotion }) {
         const a = time * 0.05;
         cam.x = CENTER + Math.cos(a) * 520;
         cam.z = CENTER + Math.sin(a) * 520;
-        cam.y = 230;
+        cam.y = 270;
         cam.tx = CENTER; cam.ty = 0; cam.tz = CENTER;
         cam.roll = 0;
         cam.fov = 1.0;
@@ -215,19 +245,28 @@ export function createDogScene(canvas, { reducedMotion }) {
       r.draw(seaMesh, m);
       r.draw(islandMesh, m);
       for (const c of cloudList) {
-        if (c.low) continue;
-        compose(m, wrapNear(c.x + time * 2.5, cam.x), c.y, wrapNear(c.z + time * 1.2, cam.z), c.yaw, 0, 0, c.s);
+        c.wx = wrapNear(c.x + time * 2.5, cam.x);
+        c.wz = wrapNear(c.z + time * 1.2, cam.z);
+        // Clouds you fly through fade (endFrame draws those), so the view never turns into a white wall.
+        const d = Math.hypot(c.wx - cam.x, c.y - cam.y, c.wz - cam.z);
+        c.a = Math.min(1, Math.max(0, (d - 26 * c.s) / CLOUD_FADE));
+        if (c.a < 1) continue;
+        compose(m, c.wx, c.y, c.wz, c.yaw, 0, 0, c.s);
         r.draw(clouds[c.kind], m);
       }
+      spotCount = 0;
       return true;
     },
 
     // hx/hy: heading direction; bank (rad, + = right wing down); roll: extra spin of an evasive roll.
-    // opts: { alpha, flash, v, dt, smokeLevel, alt } (reused by the caller, so not destructured with defaults).
-    plane(slot, x, y, hx, hy, bank, pitch, color, opts) {
-      const { alpha, flash, v, dt, smokeLevel, alt } = opts;
-      const yy = FLY_Y + alt;
-      planeMatrix(pm, x, yy, y, hx, hy, bank, pitch, PLANE_SCALE);
+    // pitch (rad, + = nose up). opts: { alpha, flash, v, dt, smokeLevel } (reused by the caller, so not destructured with defaults).
+    plane(slot, x, y, z, hx, hy, bank, pitch, color, opts) {
+      const { alpha, flash, v, dt, smokeLevel } = opts;
+      if (spotCount < spots.length) {
+        const q = spots[spotCount++];
+        q.x = x; q.y = y; q.z = z; q.color = color;
+      }
+      planeMatrix(pm, x, z, y, hx, hy, bank, pitch, PLANE_SCALE);
       r.draw(plane, pm, color, alpha, flash);
       // Propeller: spin around the model's x axis.
       const spin = time * 55 + slot;
@@ -247,7 +286,7 @@ export function createDogScene(canvas, { reducedMotion }) {
         r.draw(disc, spinM, DARK, 0.22);
       }
       // Contrails: stronger when fast or turning hard.
-      const strength = Math.min(1, Math.max(0, (v - 50) / 30) + Math.abs(bank) * 0.5);
+      const strength = Math.min(1, Math.max(0, (v - 56) / 26) + Math.abs(bank) * 0.5);
       pushTrail(slot, pm, dt, 0.15 + strength * 0.6);
       // Damage: smoke (and fire when it is bad) from the engine.
       if (smokeLevel > 0 && dt > 0) {
@@ -274,12 +313,13 @@ export function createDogScene(canvas, { reducedMotion }) {
     },
 
     // Tracers: call tracer() per bullet between begin() and endFrame().
-    tracer(x, y, dx, dy, color) {
+    // (dx, dy, dz) is the unit direction in game axes (z = up).
+    tracer(x, y, z, dx, dy, dz, color) {
       if (tracerCount >= MAX_TRACERS) return;
       for (let k = 0; k < TRACER_PTS; k++) {
         const o = (tracerCount * TRACER_PTS + k) * 8;
         tracerData[o] = x - dx * k * TRACER_GAP;
-        tracerData[o + 1] = FLY_Y + 0.3;
+        tracerData[o + 1] = z + 0.3 - dz * k * TRACER_GAP;
         tracerData[o + 2] = y - dy * k * TRACER_GAP;
         tracerData[o + 3] = k === 0 ? 1 : color[0];
         tracerData[o + 4] = k === 0 ? 0.95 : color[1];
@@ -290,32 +330,39 @@ export function createDogScene(canvas, { reducedMotion }) {
       tracerCount++;
     },
 
-    rocket(x, y, angle) {
-      compose(m, x, FLY_Y, y, -angle);
+    rocket(x, y, z, angle, pitch) {
+      const hx = Math.cos(angle) * Math.cos(pitch);
+      const hz = Math.sin(angle) * Math.cos(pitch);
+      const hy = Math.sin(pitch);
+      compose(m, x, z, y, -angle, 0, pitch);
       r.draw(rocket, m);
       if (Math.random() < (reducedMotion ? 0.4 : 1)) {
-        smoke.spawn(x - Math.cos(angle) * 2, FLY_Y, y - Math.sin(angle) * 2, 0, 1, 0, 1.1, '#e6e2dc', 1.8, 0, 0.96);
-        fire.spawn(x - Math.cos(angle) * 2, FLY_Y, y - Math.sin(angle) * 2, 0, 0, 0, 0.12, '#ffb347', 1.6, 0, 0.9);
+        smoke.spawn(x - hx * 2, z - hy * 2, y - hz * 2, 0, 1, 0, 1.1, '#e6e2dc', 1.8, 0, 0.96);
+        fire.spawn(x - hx * 2, z - hy * 2, y - hz * 2, 0, 0, 0, 0.12, '#ffb347', 1.6, 0, 0.9);
       }
     },
 
-    explosion(x, y, color, big = true) {
-      const z = y;
-      fire.burst(x, FLY_Y, z, '#ffd36b', big ? 40 : 18, { speed: big ? 26 : 16, life: 0.6, size: 3, gravity: 0, up: 1 });
-      fire.burst(x, FLY_Y, z, '#ff6a1f', big ? 30 : 12, { speed: big ? 18 : 12, life: 0.9, size: 4, gravity: 0, up: 1 });
-      smoke.burst(x, FLY_Y, z, '#4a4644', big ? 30 : 12, { speed: 9, life: 2.2, size: 5, gravity: 2, up: 1 });
-      if (color) smoke.burst(x, FLY_Y, z, color, big ? 16 : 0, { speed: 22, life: 1.4, size: 1.4, gravity: -18, up: 0.8 });
-      if (big) scene.shakeNear(x, y, 6);
+    explosion(x, y, z, color, big = true) {
+      fire.burst(x, z, y, '#ffd36b', big ? 40 : 18, { speed: big ? 26 : 16, life: 0.6, size: 3, gravity: 0, up: 1 });
+      fire.burst(x, z, y, '#ff6a1f', big ? 30 : 12, { speed: big ? 18 : 12, life: 0.9, size: 4, gravity: 0, up: 1 });
+      smoke.burst(x, z, y, '#4a4644', big ? 30 : 12, { speed: 9, life: 2.2, size: 5, gravity: 2, up: 1 });
+      if (color) smoke.burst(x, z, y, color, big ? 16 : 0, { speed: 22, life: 1.4, size: 1.4, gravity: -18, up: 0.8 });
+      if (big) {
+        const d = Math.hypot(x - cam.tx, z - cam.ty, y - cam.tz);
+        if (d < 140) scene.shake(6 * (1 - d / 140));
+      }
     },
 
-    shakeNear(x, y, a) {
-      const d = Math.hypot(x - cam.tx, y - cam.tz);
-      if (d < 140) scene.shake(a * (1 - d / 140));
+    sparks(x, y, z, color = '#ffd27a') {
+      fire.burst(x, z, y, color, 8, { speed: 20, life: 0.25, size: 1.2, gravity: 0, up: 1 });
+      smoke.burst(x, z, y, '#8c8782', 3, { speed: 5, life: 0.7, size: 2, gravity: 0, up: 1 });
     },
 
-    sparks(x, y, color = '#ffd27a') {
-      fire.burst(x, FLY_Y, y, color, 8, { speed: 20, life: 0.25, size: 1.2, gravity: 0, up: 1 });
-      smoke.burst(x, FLY_Y, y, '#8c8782', 3, { speed: 5, life: 0.7, size: 2, gravity: 0, up: 1 });
+    // A bullet that ends in the sea or against a mountain.
+    impact(x, y, z) {
+      if (Math.hypot(x - cam.x, y - cam.z) > IMPACT_VIEW) return;
+      if (z < 1) smoke.burst(x, 0.5, y, '#f2fbff', 4, { speed: 7, life: 0.6, size: 1.4, gravity: -20, up: 1.6 });
+      else smoke.burst(x, z, y, '#a39a8a', 3, { speed: 6, life: 0.6, size: 1.5, gravity: -8, up: 1 });
     },
 
     splash(x, y, big = 0) {
@@ -323,18 +370,20 @@ export function createDogScene(canvas, { reducedMotion }) {
     },
 
     // A plane that went down: tumbles, smokes and falls into the sea.
-    wreck(x, y, hx, hy, v, color) {
+    // v: horizontal speed, climb: vertical speed.
+    wreck(x, y, z, hx, hy, v, climb, color) {
       const w = wrecks.find((q) => !q.on) ?? wrecks[0];
-      Object.assign(w, { on: true, x, y: FLY_Y, z: y, vx: hx * v * 0.6, vy: 2, vz: hy * v * 0.6, yaw: Math.atan2(-hy, hx), spin: (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 2), roll: 0, t: 0, color });
+      Object.assign(w, { on: true, x, y: z, z: y, vx: hx * v * 0.6, vy: 2 + climb * 0.6, vz: hy * v * 0.6, yaw: Math.atan2(-hy, hx), spin: (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 2), roll: 0, t: 0, color });
     },
 
-    // Particles, trails, tracers, flight-level clouds (see-through) and wrecks: after all planes.
+    // Particles, trails, tracers, nearby clouds (see-through), height rings and wrecks: after all planes.
     endFrame() {
       for (const w of wrecks) {
         if (!w.on) continue;
         compose(m, w.x, w.y, w.z, w.yaw, w.roll, -0.5 - w.t * 0.3, PLANE_SCALE);
         r.draw(plane, m, w.color);
       }
+      drawSpots();
       // Contrails: tapering white ribbons (a vertical and a flat strip per segment).
       trailOut = 0;
       for (const tr of trails) {
@@ -369,20 +418,14 @@ export function createDogScene(canvas, { reducedMotion }) {
       r.points(tracerData, tracerCount * TRACER_PTS, 1, true);
       tracerCount = 0;
       for (const c of cloudList) {
-        if (!c.low) continue;
-        const x = wrapNear(c.x + time * 2.5, cam.x);
-        const z = wrapNear(c.z + time * 1.2, cam.z);
-        // Fade the clouds you fly through, so the view never turns into a white wall.
-        const d = Math.hypot(x - cam.x, z - cam.z);
-        const a = 0.72 * Math.min(1, Math.max(0, (d - 30 * c.s) / 70));
-        if (a < 0.04) continue;
-        compose(m, x, c.y, z, c.yaw, 0, 0, c.s);
-        r.draw(clouds[c.kind], m, undefined, a);
+        if (c.a >= 1 || c.a < 0.04) continue;
+        compose(m, c.wx, c.y, c.wz, c.yaw, 0, 0, c.s);
+        r.draw(clouds[c.kind], m, undefined, c.a);
       }
     },
 
-    project(x, y, h, out) {
-      return r.project(x, FLY_Y + h, y, out);
+    project(x, y, z, out) {
+      return r.project(x, z, y, out);
     },
 
     destroy() {

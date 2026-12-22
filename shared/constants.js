@@ -6,7 +6,7 @@ export const APP_VERSION = '0.1.0';
 
 // Bump whenever the wire format changes. A client with another version gets
 // a friendly "please refresh" message instead of weird bugs.
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 
 // ---------------------------------------------------------------------------
 // Rooms
@@ -107,4 +107,5 @@ export const GAME_LIMITS = {
   tumble: { min: 2, max: 6 },
   hide: { min: 3, max: 6 },
   dogfight: { min: 2, max: 6 },
+  brawl: { min: 2, max: 6 },
 };

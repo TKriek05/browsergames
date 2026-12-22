@@ -4,12 +4,15 @@
 // devices without WebGL 2.
 import { drawText, roundRect } from '../../js/core/hudtext.js';
 import { DOG_RULES } from '../../../shared/games/dogfight.js';
-import { PLANE, CENTER, ARENA_R, WORLD } from '../../../shared/physics/dogfight.js';
+import { PLANE, CENTER, ARENA_R, WORLD, Z_MIN, Z_MAX } from '../../../shared/physics/dogfight.js';
 
 const SHADOW = '#10263a';
 const PANEL = 'rgba(12,32,52,0.55)';
 const RADAR_R = 30;
 const RADAR_RANGE = 520;
+const LEVEL_BAND = 12; // this close in height counts as level on the radar
+const ALT_TOP = 96; // altimeter: top edge and length
+const ALT_LEN = 118;
 
 export function createDogHud(view) {
   const { ctx, width: W, height: H } = view;
@@ -143,12 +146,44 @@ export function createDogHud(view) {
       roundRect(ctx, x - 4, y - 4, 108, 32, 4);
       ctx.fill();
       drawText(ctx, 'ROMP', x, y, { color: '#cfe3f2' });
-      bar(x + 30, y + 2, 70, 4, hp / DOG_RULES.HP, hp <= 3 ? '#ff5a4d' : hp <= 5 ? '#ffb347' : '#7be08a');
-      drawText(ctx, 'GAS', x, y + 9, { color: '#cfe3f2' });
-      bar(x + 30, y + 11, 70, 4, (v - PLANE.V_MIN + 4) / (PLANE.V_MAX - PLANE.V_MIN + 4), '#8fd3ff');
+      bar(x + 35, y + 2, 65, 4, hp / DOG_RULES.HP, hp <= 3 ? '#ff5a4d' : hp <= 5 ? '#ffb347' : '#7be08a');
+      drawText(ctx, 'VAART', x, y + 9, { color: '#cfe3f2' });
+      bar(x + 35, y + 11, 65, 4, (v - PLANE.V_MIN + 4) / (PLANE.V_MAX - PLANE.V_MIN + 4), v > PLANE.V_CRUISE + 6 ? '#ffd23e' : v < PLANE.V_MIN + 6 ? '#ff9a5a' : '#8fd3ff');
       drawText(ctx, rollReady ? 'ROL ✓' : 'ROL', x, y + 18, { color: rollReady ? '#ffffff' : '#7d93a6' });
       if (!rollReady) bar(x + 22, y + 20, 26, 3, rollFrac, '#c9d6e2');
       drawText(ctx, rocketReady ? 'RAKET ✓' : 'RAKET', x + 54, y + 18, { color: rocketReady ? '#ffd23e' : '#7d93a6' });
+    },
+
+    // Altimeter (left): sea at the bottom, ceiling at the top, the ground
+    // under you in brown, the other planes as coloured ticks.
+    altimeter(z, ground, planes) {
+      const x = 12;
+      const yOf = (alt) => ALT_TOP + ALT_LEN * (1 - Math.max(0, Math.min(1, alt / Z_MAX)));
+      ctx.fillStyle = PANEL;
+      roundRect(ctx, x - 8, ALT_TOP - 14, 38, ALT_LEN + 22, 4);
+      ctx.fill();
+      drawText(ctx, 'HOOGTE', x - 5, ALT_TOP - 12, { color: '#cfe3f2', scale: 0.75 });
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(x, ALT_TOP, 5, ALT_LEN);
+      ctx.fillStyle = '#2f86b8';
+      ctx.fillRect(x, yOf(Z_MIN), 5, ALT_TOP + ALT_LEN - yOf(Z_MIN));
+      if (ground > 2) {
+        ctx.fillStyle = '#a08a5c';
+        ctx.fillRect(x, yOf(ground), 5, ALT_TOP + ALT_LEN - yOf(ground));
+      }
+      for (const q of planes) {
+        ctx.fillStyle = q.color;
+        ctx.fillRect(x - 3, yOf(q.z) - 0.8, 11, 1.6);
+      }
+      const y = yOf(z);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(x + 5, y);
+      ctx.lineTo(x + 10, y - 3.5);
+      ctx.lineTo(x + 10, y + 3.5);
+      ctx.closePath();
+      ctx.fill();
+      drawText(ctx, String(Math.round(z)), x + 12, y - 4, { color: z - ground < 20 ? '#ff9a5a' : '#ffffff' });
     },
 
     // Radar (bottom right): heading up, islands and planes around you.
@@ -191,17 +226,32 @@ export function createDogHud(view) {
         ctx.beginPath();
         ctx.arc(p[0], p[1], Math.max(1, isl.r * k), 0, Math.PI * 2);
         ctx.fill();
-        if (isl.obstacle) {
-          ctx.fillStyle = '#7b745f';
+        // The rock at your own height: what you would fly into right now.
+        for (const cone of isl.cones) {
+          const cut = cone.r * (1 - me.z / cone.peak);
+          if (cut <= 0) continue;
+          toR(cone.x, cone.y, p);
+          ctx.fillStyle = '#6b5f4c';
           ctx.beginPath();
-          ctx.arc(p[0], p[1], Math.max(1, isl.obstacle * k), 0, Math.PI * 2);
+          ctx.arc(p[0], p[1], Math.max(1, cut * k), 0, Math.PI * 2);
           ctx.fill();
         }
       }
       for (const q of planes) {
         toR(q.x, q.y, p);
         ctx.fillStyle = q.color;
-        ctx.fillRect(p[0] - 1.5, p[1] - 1.5, 3, 3);
+        // ▲ above you, ▼ below you, a square at your height.
+        const dz = q.z - me.z;
+        if (Math.abs(dz) < LEVEL_BAND) ctx.fillRect(p[0] - 1.6, p[1] - 1.6, 3.2, 3.2);
+        else {
+          const t = dz > 0 ? -1 : 1;
+          ctx.beginPath();
+          ctx.moveTo(p[0], p[1] + 2.8 * t);
+          ctx.lineTo(p[0] - 2.6, p[1] - 1.8 * t);
+          ctx.lineTo(p[0] + 2.6, p[1] - 1.8 * t);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
       ctx.restore();
       ctx.fillStyle = '#ffffff';
@@ -225,8 +275,9 @@ export function createDogHud(view) {
       drawText(ctx, text, W / 2, 30, { color: '#ff4d4d', scale: 1.4, align: 'center', shadow: '#2a0000' });
     },
 
-    hint(text) {
-      drawText(ctx, text, W / 2, H - 50, { color: '#ffffff', align: 'center', shadow: SHADOW });
+    hint(text, sub) {
+      drawText(ctx, text, W / 2, H - 58, { color: '#ffffff', align: 'center', shadow: SHADOW });
+      drawText(ctx, sub, W / 2, H - 47, { color: '#ffe14d', align: 'center', shadow: SHADOW });
     },
 
     center(text, sub = '', color = '#ffe14d') {
@@ -246,16 +297,19 @@ export function createDogHud(view) {
   };
 }
 
-// Top-down fallback without WebGL 2: sea, islands and planes around you.
+// Top-down fallback without WebGL 2: sea, islands (dark = rock at your height)
+// and planes around you; higher planes are drawn larger.
 export function createDogFallback(view) {
   const { ctx, width: W, height: H } = view;
   const scale = 0.32;
   let cx = CENTER;
   let cy = CENTER;
+  let cz = 0;
   const sx = (x) => W / 2 + (x - cx) * scale;
   const sy = (y) => H / 2 + (y - cy) * scale;
   return {
-    begin(focusX, focusY, islands) {
+    begin(focusX, focusY, focusZ, islands) {
+      cz = focusZ;
       cx = focusX;
       cy = focusY;
       ctx.fillStyle = '#1f6fa0';
@@ -270,16 +324,26 @@ export function createDogFallback(view) {
         ctx.beginPath();
         ctx.arc(sx(isl.x), sy(isl.y), isl.r * scale, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = isl.obstacle ? '#6f6a58' : '#5f9445';
+        ctx.fillStyle = '#5f9445';
         ctx.beginPath();
-        ctx.arc(sx(isl.x), sy(isl.y), (isl.obstacle || isl.r * 0.6) * scale, 0, Math.PI * 2);
+        ctx.arc(sx(isl.x), sy(isl.y), isl.r * 0.8 * scale, 0, Math.PI * 2);
         ctx.fill();
+        for (const cone of isl.cones) {
+          const cut = cone.r * (1 - focusZ / cone.peak);
+          if (cut <= 0) continue;
+          ctx.fillStyle = '#5a5244';
+          ctx.beginPath();
+          ctx.arc(sx(cone.x), sy(cone.y), cut * scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     },
-    plane(x, y, angle, color) {
+    plane(x, y, z, angle, color) {
+      const k = Math.max(0.5, Math.min(1.7, 1 + (z - cz) / 150));
       ctx.save();
       ctx.translate(sx(x), sy(y));
       ctx.rotate(angle);
+      ctx.scale(k, k);
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.moveTo(6, 0);

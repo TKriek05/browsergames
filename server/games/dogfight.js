@@ -3,10 +3,10 @@
 // machine-gun bullets are judged with lag compensation, rockets lock on and
 // home in. Modes: most kills in the time, first to KILL_GOAL, or 3 lives.
 //
-// Bandwidth: the snapshot carries the plane states quantized (u16 position,
-// u16 heading index, u8 speed), new shots once as compact records, rockets
-// and, once a second or when it changes, the scores and the map seed. The
-// islands themselves are rebuilt from the seed on the client.
+// Bandwidth: the snapshot carries the plane states quantized (11 bytes each),
+// new shots once as compact records, rockets and, once a second or when it
+// changes, the clock, the scores and the map seed. The islands themselves are
+// rebuilt from the seed on the client.
 import { ArcadeGame } from './arcade.js';
 import { LagHistory } from '../lagcomp.js';
 import { ShotPool, RocketPool } from './dogfight-shots.js';
@@ -15,11 +15,11 @@ import { ARCADE_PHASE } from '../../shared/games/arcade.js';
 import { BTN } from '../../shared/messages.js';
 import { INPUT_CREDIT_MAX } from '../../shared/constants.js';
 import {
-  createPlaneState, stepPlane, isRolling, STEP, DIR_X, DIR_Y, PLANE,
+  createPlaneState, stepPlane, isRolling, pitchCos, pitchSin, STEP, DIR_X, DIR_Y, PLANE, Z_SPAWN,
 } from '../../shared/physics/dogfight.js';
 import {
-  DOG_RULES as R, DOG_MODE, DOG_FLAG, ISLAND_COUNTS, makeIslands, obstaclesOf, spawnPoints,
-  aimToViewTime, clearLine, speedToU8, modeOf,
+  DOG_RULES as R, DOG_MODE, DOG_FLAG, ISLAND_COUNTS, makeIslands, conesOf, spawnPoints,
+  aimToViewTime, clearLine, posToU16, speedToU11, modeOf,
 } from '../../shared/games/dogfight.js';
 
 // Tuning
@@ -37,7 +37,7 @@ class DogfightGame extends ArcadeGame {
     this.duration = settings.duration ?? 180;
     this.seed = settings.mapSeed ?? Math.floor(this.rng() * 65536);
     this.islands = makeIslands(this.seed, ISLAND_COUNTS[settings.islands] ?? ISLAND_COUNTS.normaal);
-    this.obstacles = obstaclesOf(this.islands);
+    this.cones = conesOf(this.islands);
     this.spawns = spawnPoints();
     this.history = new LagHistory({ frames: 16, capacity: 8 });
     this.shots = new ShotPool();
@@ -45,6 +45,7 @@ class DogfightGame extends ArcadeGame {
     this.tickNo = 0;
     this.snaps = 0;
     this.scoresDirty = true;
+    this.sentPhase = -1;
     this.endsAt = Infinity;
     this.addPlayers();
   }
@@ -80,6 +81,12 @@ class DogfightGame extends ArcadeGame {
     this.scoresDirty = true;
   }
 
+  // The next snapshot tells the returning client the clock, map and scores.
+  onReconnect(player) {
+    super.onReconnect(player);
+    this.scoresDirty = true;
+  }
+
   onStart() {
     this.endsAt = this.time + this.duration;
   }
@@ -88,7 +95,9 @@ class DogfightGame extends ArcadeGame {
     const s = e.s;
     s.x = Math.round(sp.x * 32) / 32;
     s.y = Math.round(sp.y * 32) / 32;
+    s.z = Z_SPAWN;
     s.h = sp.h;
+    s.p = 0;
     s.v = PLANE.V_CRUISE;
     s.gun = 0;
     s.roll = 0;
@@ -102,6 +111,10 @@ class DogfightGame extends ArcadeGame {
     e.lockTicks = 0;
     e.rocketCd = 2;
     e.owed = 0;
+    // Forget the old stick: without fresh input the plane flies straight on.
+    e.inAx = 0;
+    e.inAy = 0;
+    e.inBtn = 0;
   }
 
   // The spawn farthest from every living enemy (and free of them).
@@ -114,7 +127,8 @@ class DogfightGame extends ArcadeGame {
         if (o === e || !o.alive) continue;
         const dx = o.s.x - sp.x;
         const dy = o.s.y - sp.y;
-        d = Math.min(d, Math.sqrt(dx * dx + dy * dy));
+        const dz = o.s.z - Z_SPAWN;
+        d = Math.min(d, Math.sqrt(dx * dx + dy * dy + dz * dz));
       }
       if (d > bestD) { bestD = d; best = sp; }
     }
@@ -157,10 +171,10 @@ class DogfightGame extends ArcadeGame {
 
     // Record where everyone is now (for the shots of the next ticks).
     this.history.begin(now);
-    for (const e of this.ents) if (e.alive) this.history.add(e.player.slot + 1, e.s.x, e.s.y, this._isSafe(e) ? 1 : 0);
+    for (const e of this.ents) if (e.alive) this.history.add(e.player.slot + 1, e.s.x, e.s.y, e.s.z, this._isSafe(e) ? 1 : 0);
 
     this.shots.step(dt, now, this.ents, this.history, this._onBullet, this._isSafe);
-    this.rockets.step(dt, this.obstacles, this._onRocket);
+    this.rockets.step(dt, this.cones, this._onRocket);
     this._locks();
     this._checkEnd();
   }
@@ -187,8 +201,8 @@ class DogfightGame extends ArcadeGame {
   _isSafe = (e) => e.shield > 0 || isRolling(e.s);
 
   _fly(e, ax, ay, buttons) {
-    const out = stepPlane(e.s, ax, ay, buttons, this.obstacles);
-    if (out & STEP.FIRED) this.shots.fire(e, this.tickNo, this.obstacles);
+    const out = stepPlane(e.s, ax, ay, buttons, this.cones);
+    if (out & STEP.FIRED) this.shots.fire(e, this.tickNo, this.cones);
     if (out & STEP.CRASH && e.shield <= 0) {
       const by = e.lastHitBy && this.time - e.lastHitAt < R.ASSIST_S ? e.lastHitBy : null;
       this._down(e, by, 'c');
@@ -213,7 +227,7 @@ class DogfightGame extends ArcadeGame {
   };
 
   _onRocket = (r, hit) => {
-    this.room.emit('rx', { x: Math.round(r.x), y: Math.round(r.y) });
+    this.room.emit('rx', { x: Math.round(r.x), y: Math.round(r.y), z: Math.round(r.z) });
     if (hit) this._damage(hit, r.owner, R.ROCKET_DAMAGE, 'r');
   };
 
@@ -239,7 +253,7 @@ class DogfightGame extends ArcadeGame {
     this.scoresDirty = true;
     this.room.emit('down', {
       s: e.player.slot, by: by && by !== e ? by.player.slot : -1, how,
-      x: Math.round(e.s.x), y: Math.round(e.s.y), h: e.s.h,
+      x: Math.round(e.s.x), y: Math.round(e.s.y), z: Math.round(e.s.z), h: e.s.h, p: e.s.p,
     });
   }
 
@@ -248,18 +262,21 @@ class DogfightGame extends ArcadeGame {
     for (const e of this.ents) {
       if (!e.alive) { e.lockTarget = null; e.lockTicks = 0; continue; }
       const s = e.s;
-      const hx = DIR_X[s.h];
-      const hy = DIR_Y[s.h];
+      const flat = pitchCos(s.p);
+      const hx = DIR_X[s.h] * flat;
+      const hy = DIR_Y[s.h] * flat;
+      const hz = pitchSin(s.p);
       let best = null;
       let bestCos = R.LOCK_COS;
       for (const o of this.ents) {
         if (o === e || !o.alive || o.shield > 0) continue;
         const dx = o.s.x - s.x;
         const dy = o.s.y - s.y;
-        const d2 = dx * dx + dy * dy;
+        const dz = o.s.z - s.z;
+        const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 > R.LOCK_RANGE * R.LOCK_RANGE || d2 < 1) continue;
-        const c = (dx * hx + dy * hy) / Math.sqrt(d2);
-        if (c > bestCos && clearLine(s.x, s.y, o.s.x, o.s.y, this.obstacles)) { bestCos = c; best = o; }
+        const c = (dx * hx + dy * hy + dz * hz) / Math.sqrt(d2);
+        if (c > bestCos && clearLine(s, o.s, this.cones)) { bestCos = c; best = o; }
       }
       if (best && best === e.lockTarget) e.lockTicks = Math.min(R.LOCK_TICKS, e.lockTicks + 1);
       else {
@@ -284,42 +301,44 @@ class DogfightGame extends ArcadeGame {
   // Snapshot + results
   // ---------------------------------------------------------------------------
   // Body (after the 14-byte header), decoded in public/games/dogfight/net.js:
-  // u8 phase, u16 seconds left × 10, u8 mode, u8 n | 0x80 when the slow section follows,
-  // n × [u8 slot | flags, (humans:) u16 ack,
-  //      alive: u16 x*32, u16 y*32, u16 heading | gun << 12 | 0x8000 when a lock byte follows,
-  //             u8 speed, u8 roll | rdir << 7, u8 hp, (lock:) u8 (target+1) << 5 | ticks
+  // u8 phase(2) | mode(2) | n(3) | 0x80 when the slow section follows,
+  // n × [u8 slot | flags, (humans:) u8 low byte of the ack (the owner knows the rest: expandAck),
+  //      alive: u16 x*32, u16 y*32, u16 z*32 (13 bits), u16 heading | gun << 12 | 0x8000 when a lock byte follows,
+  //             u16 speed(11) | hp << 11 | 0x8000 when a roll byte follows, i8 pitch,
+  //             (lock:) u8 (target+1) << 5 | ticks, (roll:) u8 roll | rdir << 7
   //      down:  u8 respawn × 10]
-  // shots (ShotPool.write), rockets (RocketPool.write)
-  // slow: u16 seed, u8 island count, n × [u8 kills, u8 deaths, u8 lives]
+  // u8 shots(5) | rockets(3), shots (writeShot, 8 bytes each), rockets (writeRocket, 8 bytes each)
+  // slow (once a second, and when it changes): u16 seconds left × 10, u16 seed, u8 island count,
+  //      n × [u8 kills, u8 deaths, u8 lives]
   snapshot(w) {
-    const playing = this.phase === ARCADE_PHASE.PLAY;
-    const left = playing ? this.endsAt - this.time : this.phaseEnd - this.time;
-    w.u8(this.phase).u16(Math.min(65535, Math.max(0, Math.ceil(left * 10)))).u8(this.mode);
-    const slow = this.scoresDirty || this.snaps % SLOW_EVERY === 0;
+    const slow = this.scoresDirty || this.phase !== this.sentPhase || this.snaps % SLOW_EVERY === 0;
     this.snaps++;
-    const n = this.ents.length;
-    w.u8(n | (slow ? 0x80 : 0));
+    w.u8(this.phase | (this.mode << 2) | (this.ents.length << 4) | (slow ? 0x80 : 0));
     for (const e of this.ents) {
       const p = e.player;
       const s = e.s;
       const flags = p.slot | (e.alive ? DOG_FLAG.ALIVE : 0) | (p.isBot || p.connected ? DOG_FLAG.CONNECTED : 0)
         | (e.shield > 0 ? DOG_FLAG.SHIELD : 0) | (e.rocketCd <= 0 ? DOG_FLAG.ROCKET : 0) | (p.isBot ? DOG_FLAG.BOT : 0);
       w.u8(flags);
-      if (!p.isBot) w.u16(e.queue.ackSeq);
+      if (!p.isBot) w.u8(e.queue.ackSeq & 255);
       if (!e.alive) {
         w.u8(Math.min(255, Math.ceil(Math.max(0, e.respawn) * 10)));
         continue;
       }
       const lock = e.lockTarget ? ((e.lockTarget.player.slot + 1) << 5) | Math.min(31, e.lockTicks) : 0;
-      w.u16(Math.round(s.x * 32)).u16(Math.round(s.y * 32)).u16(s.h | (s.gun << 12) | (lock ? 0x8000 : 0));
-      w.u8(speedToU8(s.v)).u8(s.roll | (s.rdir << 7)).u8(Math.max(0, e.hp));
+      w.u16(posToU16(s.x)).u16(posToU16(s.y)).u16(posToU16(s.z)).u16(s.h | (s.gun << 12) | (lock ? 0x8000 : 0));
+      w.u16(speedToU11(s.v) | (Math.max(0, e.hp) << 11) | (s.roll ? 0x8000 : 0)).i8(s.p);
       if (lock) w.u8(lock);
+      if (s.roll) w.u8(s.roll | (s.rdir << 7));
     }
+    w.u8(this.shots.pending | (this.rockets.count << 5));
     this.shots.write(w, this.tickNo);
     this.rockets.write(w);
     if (slow) {
       this.scoresDirty = false;
-      w.u16(this.seed).u8(this.islands.length);
+      this.sentPhase = this.phase;
+      const left = this.phase === ARCADE_PHASE.PLAY ? this.endsAt - this.time : this.phaseEnd - this.time;
+      w.u16(Math.min(65535, Math.max(0, Math.ceil(left * 10)))).u16(this.seed).u8(this.islands.length);
       for (const e of this.ents) w.u8(Math.min(255, e.kills)).u8(Math.min(255, e.deaths)).u8(e.lives);
     }
   }

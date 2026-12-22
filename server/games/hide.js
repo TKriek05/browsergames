@@ -9,7 +9,7 @@
 //   prop in the seek phase. "Haunting" moves and wobbles random props of ALL
 //   kinds (hiders included, uniformly) with the same movement, so a moving
 //   or never-moving prop is no proof either way.
-// - Events never name a player: { e:'poke', k, r } and { e:'wob', k } carry
+// - Events never name a player: { e:'poke', k, r, s } and { e:'wob', k } carry
 //   only a prop id. Points a hider earns in a round (surviving, taunting)
 //   stay hidden until the reveal, so a score change cannot point at a prop.
 // - The seeker bot gets only the public view (stepSeekBot(…, pub, …)).
@@ -22,7 +22,7 @@
 // - Moving: a hider moves with the same shove as haunting (same duration,
 //   speed, one step per tick), so a single move looks like a haunted one.
 import { ArcadeGame } from './arcade.js';
-import { HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, HIDE_SCORE as SC, HAUNT, PROP_TYPES, generateSpots, stepMover, pokeReach, nearestSpot } from '../../shared/games/hide.js';
+import { HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, HIDE_SCORE as SC, HAUNT, PROP_TYPES, generateSpots, stepMover, pokeReach, nearestSpot, propFits, keepsGap } from '../../shared/games/hide.js';
 import { HIDE_MAPS } from '../../shared/maps/hide-maps.js';
 import { BTN } from '../../shared/messages.js';
 import { PropFeed, writeSnapshot, viewOf } from './hide-view.js';
@@ -32,6 +32,8 @@ import { secretRng } from './hide-rng.js';
 
 const REVEAL_S = 6;
 const END_HOLD_S = 5;
+const POKE_JITTER_S = 0.15; // a poke may arrive this much before the cooldown is over (network jitter)
+const TAKE_SLACK = 8; // the server may see a hider this far from where they saw themself
 
 class HideGame extends ArcadeGame {
   constructor(room, settings) {
@@ -101,11 +103,14 @@ class HideGame extends ArcadeGame {
       this.owner[e.spot] = -1; // the prop stays where it is, as a decoy
     }
     super.onLeave(player);
+    // Whoever left will not seek any more: the round counter must be right.
+    this.order = this.order.filter((id, i) => i <= this.round || id !== player.id);
+    this.rounds = Math.min(255, this.order.length);
     // Leaving (or being kicked) never earns anyone a bonus.
     if (e && e === this.seekerEnt && this.phase <= PH.SEEK) {
       this.seekerEnt = null;
-      this._reveal(false);
-    } else if (this.phase === PH.SEEK && this._hidersLeft() === 0) this._reveal(false);
+      this._reveal(false, true);
+    } else if (this.phase === PH.SEEK && this._hidersLeft() === 0) this._reveal(false, true);
   }
 
   onBotTakeover(player) {
@@ -135,9 +140,9 @@ class HideGame extends ArcadeGame {
     this.owner = new Int16Array(n).fill(-1); // SECRET: slot of the hider on each prop
     this.push = new Float32Array(n * 3); // haunting shifts: [seconds left, dir x, dir y]
     // Public facts for the seeker bot: what any seeker can see or remember.
-    this.pub = { t: this.t, found: new Uint8Array(n), checked: new Uint8Array(n), motion: new Float32Array(n) };
+    this.pub = { t: this.t, map: this.map, found: new Uint8Array(n), checked: new Uint8Array(n), motion: new Float32Array(n) };
     this.feed.reset(n);
-    this.walkNav.markProps(this.t, HD.SEEK_R);
+    this.walkNav.markProps(this.t, HD.SEEK_PROP_R);
     this.seekerEnt = this.ent(seekerId);
     const sp = this.map.seekerSpawn;
     for (const e of this.ents) {
@@ -171,7 +176,7 @@ class HideGame extends ArcadeGame {
     e.x = hs.x + (this.brng() - 0.5) * 16;
     e.y = hs.y + (this.brng() - 0.5) * 16;
     e.yaw = 0;
-    e.type = Math.floor(this.brng() * PROP_TYPES.length);
+    e.type = this.t.count ? this.t.type[Math.floor(this.brng() * this.t.count)] : 0; // a kind that exists here
     e.taunts = 0;
   }
 
@@ -211,10 +216,11 @@ class HideGame extends ArcadeGame {
   }
 
   // End of a seek phase: bank the hidden points and show who was where.
-  _reveal(allFound) {
+  // `aborted`: someone left, so nobody gets the bonus for the end of the round.
+  _reveal(allFound, aborted = false) {
     if (this.phase >= PH.REVEAL) return;
     const s = this.seekerEnt;
-    const sought = this.phase === PH.SEEK;
+    const sought = this.phase === PH.SEEK && !aborted;
     if (allFound && s) s.roundPts += SC.ALL_FOUND;
     for (const e of this.ents) {
       if (sought && e !== s && e.mode === MODE.SET) {
@@ -226,7 +232,7 @@ class HideGame extends ArcadeGame {
     }
     this.phase = PH.REVEAL;
     this.phaseEnd = this.time + REVEAL_S;
-    this.room.emit('reveal', { all: allFound ? 1 : 0 });
+    this.room.emit('reveal', { all: allFound ? 1 : 0, gone: aborted ? 1 : 0 });
   }
 
   // ---------------------------------------------------------------------------
@@ -313,7 +319,7 @@ class HideGame extends ArcadeGame {
   }
 
   _stepSeeker(e, dt) {
-    const move = (ax, ay, run) => stepMover(e, ax, ay, run ? HD.RUN_SPEED : HD.SEEK_SPEED, dt, this.map, HD.SEEK_R, this.t, -1);
+    const move = (ax, ay, run) => stepMover(e, ax, ay, run ? HD.RUN_SPEED : HD.SEEK_SPEED, dt, this.map, HD.SEEK_R, this.t, -1, HD.SEEK_PROP_R);
     if (e.player.isBot) {
       const o = stepSeekBot(e.bot, e, this.pub, this.walkNav, e.player.botLevel, dt, this.brng);
       move(o.ax, o.ay, o.run);
@@ -334,8 +340,10 @@ class HideGame extends ArcadeGame {
     const p = this.pos;
     p.x = t.x[k];
     p.y = t.y[k];
-    stepMover(p, ax, ay, HD.PROP_SPEED, dt, this.map, t.r[k], t, k);
+    stepMover(p, ax, ay, HD.PROP_SPEED, dt, this.map, t.r[k] + HD.WALL_GAP, t, k, t.r[k] + HD.PROP_GAP);
     if (p.x === t.x[k] && p.y === t.y[k]) return;
+    // Never into a doorway or too close to another prop: the seeker must get through.
+    if (!propFits(this.map, p.x, p.y, t.r[k]) || !keepsGap(t, k, p.x, p.y)) return;
     t.x[k] = p.x;
     t.y[k] = p.y;
     this.feed.moved(k);
@@ -429,9 +437,10 @@ class HideGame extends ArcadeGame {
 
   // The seeker points at prop k. Same answer shape for a decoy and a hider.
   _poke(e, k, yaw) {
-    if (!this.seeking || e.pokeCd > 0 || this.pub.found[k]) return;
+    if (!this.seeking || e.pokeCd > POKE_JITTER_S || this.pub.found[k]) return;
     if (!pokeReach(this.t, this.map, k, e.x, e.y, yaw)) return;
     e.pokeCd = HD.POKE_COOLDOWN;
+    const again = this.pub.checked[k] === 1; // poked before: a second miss costs nothing
     this.pub.checked[k] = 1;
     const slot = this.owner[k];
     const h = slot >= 0 ? this.ents.find((o) => o.player.slot === slot && o.mode === MODE.SET) : null;
@@ -440,18 +449,25 @@ class HideGame extends ArcadeGame {
       this.pub.found[k] = 1;
       e.roundPts += SC.FIND;
       e.finds++;
-      this.room.emit('poke', { k, r: 1 });
+      this.room.emit('poke', { k, r: 1, s: 0 });
       if (this._hidersLeft() === 0) this._reveal(true);
     } else {
-      this.phaseEnd -= HD.MISS_PENALTY;
-      this.room.emit('poke', { k, r: 0 });
+      const cost = again ? 0 : HD.MISS_PENALTY;
+      this.phaseEnd -= cost;
+      this.room.emit('poke', { k, r: 0, s: cost }); // s: seconds it cost (the client may have missed earlier pokes)
       if (this.time >= this.phaseEnd) this._reveal(false);
     }
   }
 
+  _wantedSpot(e, k) {
+    const t = this.t;
+    if (Number.isInteger(k) && k >= 0 && k < t.count && !this.taken[k] && Math.hypot(t.x[k] - e.x, t.y[k] - e.y) <= HD.SNAP_DIST + TAKE_SLACK) return k;
+    return nearestSpot(t, e.x, e.y, HD.SNAP_DIST, this.taken, e.type, true);
+  }
+
   // JSON actions: seeker { k, a } = poke prop k looking at angle a;
-  // hider { d: type } = disguise (roaming), { s: 1 } = take / leave a prop
-  // (hide phase), { w: 1 } = wobble on purpose (taunt, seek phase).
+  // hider { d: type } = disguise (roaming), { s: 1, k } = take prop k (the one
+  // their screen lit up; else the nearest) or leave it (hide phase), { w: 1 } = wobble on purpose (taunt, seek phase).
   onAction(player, data) {
     const e = this.ent(player.id);
     if (!e || !data || typeof data !== 'object') return;
@@ -463,7 +479,7 @@ class HideGame extends ArcadeGame {
     if (Number.isInteger(data.d) && data.d >= 0 && data.d < PROP_TYPES.length && e.mode === MODE.ROAM) e.type = data.d;
     if (data.s === 1 && this.phase === PH.HIDE) {
       if (e.mode === MODE.SET) this._unsettle(e);
-      else if (e.mode === MODE.ROAM) this._settle(e, nearestSpot(this.t, e.x, e.y, HD.SNAP_DIST, this.taken, e.type, true));
+      else if (e.mode === MODE.ROAM) this._settle(e, this._wantedSpot(e, data.k));
     }
     if (data.w === 1) e.tauntReq = true; // handled in the next tick, with the haunting
   }
@@ -485,11 +501,12 @@ class HideGame extends ArcadeGame {
 
   results() {
     const sorted = [...this.ents].sort((a, b) => b.score - a.score || b.finds - a.finds);
-    return {
-      title: 'Verstoppertje',
-      columns: ['Punten', 'Gevonden', 'Overleefd'],
-      rows: this.rows(sorted, (e) => [e.score, e.finds, e.survived]),
-    };
+    const rows = this.rows(sorted, (e) => [e.score, e.finds, e.survived]);
+    // Same points and finds = same place.
+    sorted.forEach((e, i) => {
+      if (i > 0 && e.score === sorted[i - 1].score && e.finds === sorted[i - 1].finds) rows[i].rank = rows[i - 1].rank;
+    });
+    return { title: 'Verstoppertje', columns: ['Punten', 'Gevonden', 'Overleefd'], rows };
   }
 }
 

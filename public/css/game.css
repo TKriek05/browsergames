@@ -70,6 +70,9 @@ body[data-view="game"] main { padding: 0; }
   position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom));
   display: flex; gap: 16px; pointer-events: auto; touch-action: none;
 }
+/* Four buttons: two rows of two, clear of the joystick. */
+.touch__buttons:has(> :nth-child(4)) { flex-wrap: wrap; width: 160px; }
+.touch__buttons:has(> :nth-child(4)) .touch__btn { font-size: 0.85rem; }
 .touch__btn {
   width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center;
   font-weight: 800; font-size: 1.1rem; user-select: none; -webkit-user-select: none;

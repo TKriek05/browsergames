@@ -29,6 +29,7 @@ const KEY_TILT = 1.3;
 const PAD_TURN = 3.2;
 const LOOK_EVERY_MS = 150;
 const BANNER_S = 2.2;
+const MOUSE_HINT_S = 6; // how long the mouse hint may cover the other hints
 const SECRET_TYPE_HOLD_MS = 600; // show our own disguise choice until the server has it
 
 export function createGame() {
@@ -61,6 +62,8 @@ export function createGame() {
   let table = null;
   let hideTotal = 20;
   let taken = new Uint8Array(0);
+  let checked = new Uint8Array(0); // props the seeker poked before (public)
+  let hintFrom = 0;
 
   const predictor = new Predictor({
     create: () => ({ x: 0, y: 0 }),
@@ -71,7 +74,7 @@ export function createGame() {
   function stepFor(st, i) {
     const t = table?.t;
     if (!t) return;
-    if (ctl === 'seek') stepMover(st, i.ax, i.ay, i.buttons & BTN.Y ? HD.RUN_SPEED : HD.SEEK_SPEED, HD.DT, map, HD.SEEK_R, t, -1);
+    if (ctl === 'seek') stepMover(st, i.ax, i.ay, i.buttons & BTN.Y ? HD.RUN_SPEED : HD.SEEK_SPEED, HD.DT, map, HD.SEEK_R, t, -1, HD.SEEK_PROP_R);
     else if (ctl === 'ghost') stepMover(st, i.ax, i.ay, HD.GHOST_SPEED, HD.DT, map, HD.GHOST_R);
     // 'shove': the server moves our prop like a haunting push; nothing to predict.
   }
@@ -133,10 +136,18 @@ export function createGame() {
   function setType(type) {
     const h = myHider();
     if (!h || h.mode !== MODE.ROAM) return;
-    myType = (type + PROP_TYPES.length) % PROP_TYPES.length;
+    myType = type;
     myTypeAt = performance.now();
     net.send(C2S.INPUT, { data: { d: myType } });
     sfx.play('click');
+  }
+
+  // The next / previous kind that exists in this round.
+  function cycleType(dir) {
+    const n = PROP_TYPES.length;
+    let i = myType;
+    do i = (i + dir + n) % n; while (!table.kinds[i] && i !== myType);
+    setType(i);
   }
 
   // Space / click / TIK.
@@ -150,7 +161,10 @@ export function createGame() {
         say('', 'Niets binnen bereik: loop dichterbij', '#ffffff', 1.2);
         return;
       }
-      if (table.t.found[aimTarget]) return;
+      if (table.t.found[aimTarget]) {
+        sfx.play('click');
+        return;
+      }
       net.send(C2S.INPUT, { data: { k: aimTarget, a: Math.round(wrapAngle(yaw) * 1000) / 1000 } });
       sfx.play('thud');
       return;
@@ -158,10 +172,10 @@ export function createGame() {
     if (h && latest.phase === PH.HIDE && h.mode !== MODE.FOUND) {
       if (h.mode === MODE.ROAM && takeTarget < 0) {
         sfx.play('error');
-        say('', `Geen ${PROP_TYPES[myType].name} in de buurt`, '#ffffff', 1.4);
+        say('', 'Geen voorwerp in de buurt', '#ffffff', 1.4);
         return;
       }
-      net.send(C2S.INPUT, { data: { s: 1 } });
+      net.send(C2S.INPUT, { data: h.mode === MODE.ROAM ? { s: 1, k: takeTarget } : { s: 1 } });
       sfx.play(h.mode === MODE.ROAM ? 'plop' : 'click');
     }
   }
@@ -201,6 +215,7 @@ export function createGame() {
       if (table.sync(s)) {
         scene?.clearRound();
         taken = new Uint8Array(table.t.count);
+        checked = new Uint8Array(table.t.count);
       }
       taken.fill(0);
       if (s.hiders) for (const h of s.hiders) if (h.spot !== NO_SPOT && h.spot < taken.length) taken[h.spot] = 1;
@@ -225,6 +240,7 @@ export function createGame() {
           sfx.play('go');
         }
         lastPhase = s.phase;
+        hintFrom = nowS();
       }
       updateControl();
       if (ctl !== 'none') {
@@ -256,13 +272,14 @@ export function createGame() {
             else say('', 'Er is iemand gevonden!', '#ffffff', 1.6);
           } else {
             sfx.play('error');
-            if (latest?.seeker === me) say('MIS!', `Gewoon een ${PROP_TYPES[t.type[msg.k]].name} · -${HD.MISS_PENALTY} s`, '#ff8a6a', 1.4);
+            checked[msg.k] = 1;
+            if (latest?.seeker === me) say('MIS!', `Gewoon een ${PROP_TYPES[t.type[msg.k]].name} · ${msg.s ? `-${msg.s} s` : 'al geprobeerd'}`, '#ff8a6a', 1.4);
           }
           break;
         }
         case 'reveal':
           sfx.play(msg.all ? 'win' : 'star');
-          say(msg.all ? 'IEDEREEN GEVONDEN!' : 'TIJD OM!', 'Kijk waar iedereen zat', '#f4d06a', 4);
+          say(msg.all ? 'IEDEREEN GEVONDEN!' : msg.gone ? 'RONDE VOORBIJ' : 'TIJD OM!', 'Kijk waar iedereen zat', '#f4d06a', 4);
           break;
         case 'end':
           sfx.play('win');
@@ -283,28 +300,29 @@ export function createGame() {
       table?.glide(dt);
       pokeCd = Math.max(0, pokeCd - dt);
       if (!latest) return;
+      // Game-specific keys first: sample() forgets taps shorter than a tick.
+      const turn = (input.pressed('turnRight') ? 1 : 0) - (input.pressed('turnLeft') ? 1 : 0);
+      const tilt = (input.pressed('lookUp') ? 1 : 0) - (input.pressed('lookDown') ? 1 : 0);
+      if (edge('next')) cycleType(1);
+      if (edge('prev')) cycleType(-1);
+      for (let i = 0; i < 9; i++) if (edge(`type${i}`)) setType(i);
       // Looking around: mouse / touch (controls), arrows, R/F, right stick.
       const s = input.sample();
       yaw = wrapAngle(yaw + controls.take());
       pitch = Math.max(-HD.MAX_PITCH, Math.min(HD.MAX_PITCH, pitch + controls.takePitch()));
-      const turn = (input.pressed('turnRight') ? 1 : 0) - (input.pressed('turnLeft') ? 1 : 0);
-      const tilt = (input.pressed('lookUp') ? 1 : 0) - (input.pressed('lookDown') ? 1 : 0);
       yaw = wrapAngle(yaw + turn * KEY_TURN * dt + s.rx * PAD_TURN * dt);
       pitch = Math.max(-HD.MAX_PITCH, Math.min(HD.MAX_PITCH, pitch + tilt * KEY_TILT * dt - s.ry * KEY_TILT * dt));
 
-      const a = (s.buttons & BTN.A) !== 0 || controls.mouseFire;
-      if (a && !prevA) primary();
+      const a = (s.buttons & BTN.A) !== 0;
+      if (controls.takeClick() || (a && !prevA)) primary();
       prevA = a;
       const h = myHider();
       const y = (s.buttons & BTN.Y) !== 0;
       if (y && !prevY && h && h.mode === MODE.SET && latest.phase === PH.SEEK) net.send(C2S.INPUT, { data: { w: 1 } });
       prevY = y;
       const x = (s.buttons & BTN.X) !== 0;
-      if (x && !prevX) setType(myType + 1);
+      if (x && !prevX) cycleType(1);
       prevX = x;
-      if (edge('next')) setType(myType + 1);
-      if (edge('prev')) setType(myType - 1);
-      for (let i = 0; i < 9; i++) if (edge(`type${i}`)) setType(i);
 
       // The seeker tells the others where they look (up/down).
       if (amSeeker() && Math.abs(pitch - sentPitch) > 0.05 && performance.now() - lookAt > LOOK_EVERY_MS) {
@@ -361,7 +379,7 @@ export function createGame() {
       const st = sample?.t ?? 0;
       const sx = lerp(sa.sx, sb.sx, st);
       const sy = lerp(sa.sy, sb.sy, st);
-      const syaw = sb.syaw;
+      const syaw = sa.syaw + wrapAngle(sb.syaw - sa.syaw) * Math.min(1, st);
       const ready = ctl !== 'none' && predictor.ready;
       const px = ready ? predictor.get('x', 1) : ctl === 'seek' ? L.sx : mine?.x ?? sx;
       const py = ready ? predictor.get('y', 1) : ctl === 'seek' ? L.sy : mine?.y ?? sy;
@@ -381,6 +399,7 @@ export function createGame() {
       aimTarget = seeker && L.phase === PH.SEEK ? rayProp(t, map, px, py, HD.EYE, yaw, pitch, HD.POKE_RANGE) : -1;
       takeTarget = mine && mine.mode === MODE.ROAM && L.phase === PH.HIDE ? nearestSpot(t, px, py, HD.SNAP_DIST, taken, myType, true) : -1;
 
+      const own = mine && mine.mode === MODE.SET ? mine.spot : -1;
       if (scene) {
         if (!scene.begin(cam)) return;
       } else flat.begin();
@@ -390,7 +409,7 @@ export function createGame() {
         const x = t.sx[k];
         const y = t.sy[k];
         const flash = k === aimTarget ? 0.32 : k === takeTarget ? 0.28 : 0;
-        if (scene) scene.prop(k, t.type[k], x, y, t.yaw[k], reduced ? 0 : t.hop[k], 1, flash);
+        if (scene) scene.prop(k, t.type[k], x, y, t.yaw[k], reduced ? 0 : t.hop[k], k !== own && scene.inTheWay(x, y, t.r[k], PROP_TYPES[t.type[k]].h) ? 0.25 : 1, flash);
         else flat.prop(t.type[k], x, y, flash > 0);
       }
       // Found props: public, a ring in the colour of who was found.
@@ -434,8 +453,9 @@ export function createGame() {
 
       // --- HUD ---
       drawOverlay(hud, {
-        L, t, me, seeker, mine, left, labels, scene, aimTarget, takeTarget, myType, banner,
+        L, t, me, seeker, mine, left, labels, scene, aimTarget, takeTarget, myType, kinds: table.kinds, checked, banner,
         hex, nameOf, mouseHint: !controls.locked && !controls.lockFailed && !isTouchDevice(),
+        hintFirst: nowS() - hintFrom < MOUSE_HINT_S,
       });
     },
 

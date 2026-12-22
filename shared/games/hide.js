@@ -20,7 +20,10 @@ export const HD = Object.freeze({
   RUN_SPEED: 78, // seeker with Shift
   GHOST_SPEED: 66, // hiders roaming in the hide phase
   PROP_SPEED: 20, // a prop sliding over the floor (hider or haunting)
-  SEEK_R: 3.2,
+  SEEK_R: 3.2, // the seeker against walls and furniture
+  SEEK_PROP_R: 1.6, // … and against props: slim, so two props never close off a passage
+  PROP_GAP: 3.6, // free floor between two props (> 2 × SEEK_PROP_R), at the start and after sliding
+  WALL_GAP: 1.1, // a sliding prop stays this far from walls (corners stick out of the round footprint)
   GHOST_R: 2.6,
   EYE: 16,
   POKE_RANGE: 30, // from the eye to the prop's edge
@@ -129,11 +132,37 @@ function freeAt(map, list, x, y, r) {
   for (const s of map.solids) {
     if (circleBox(x, y, r + 1.5, s)) return false;
   }
-  for (const k of map.keepClear ?? []) if (circleBox(x, y, r, k)) return false;
+  if (inKeepClear(map, x, y, r)) return false;
   for (const o of list) {
     const dx = o.x - x;
     const dy = o.y - y;
-    const min = o.r + r + 3;
+    const min = o.r + r + HD.PROP_GAP + 0.1;
+    if (dx * dx + dy * dy < min * min) return false;
+  }
+  return true;
+}
+
+// Doorways and the seeker's start: no prop may ever stand (or slide) there.
+export function inKeepClear(map, x, y, r) {
+  for (const k of map.keepClear ?? []) if (circleBox(x, y, r, k)) return true;
+  return false;
+}
+
+// May a sliding prop with radius r stand at (x, y)? Not in a doorway and not
+// squeezed between two walls.
+export function propFits(map, x, y, r) {
+  for (const s of map.solids) if (circleBox(x, y, r + HD.WALL_GAP - 0.05, s)) return false;
+  return !inKeepClear(map, x, y, r);
+}
+
+// Would prop k at (x, y) leave PROP_GAP to every other prop? (The seeker must
+// fit through; a push away from one prop or a wall can end too close to another.)
+export function keepsGap(t, k, x, y) {
+  for (let i = 0; i < t.count; i++) {
+    if (i === k) continue;
+    const dx = t.x[i] - x;
+    const dy = t.y[i] - y;
+    const min = t.r[i] + t.r[k] + HD.PROP_GAP - 0.05;
     if (dx * dx + dy * dy < min * min) return false;
   }
   return true;
@@ -150,9 +179,10 @@ const circleBox = (x, y, r, b) => {
 // ---------------------------------------------------------------------------
 // Movement: s = { x, y } moves by the world vector (ax, ay) (length ≤ 1) at
 // `speed`, collides with the solids, optionally with the props of table `t`
-// (skipping prop `skip`), stays inside the map, and ends on the 1/Q grid.
+// (skipping prop `skip`, with radius `pr`), stays inside the map, and ends on
+// the 1/Q grid. Walls go last: a prop can never push someone into a wall.
 // ---------------------------------------------------------------------------
-export function stepMover(s, ax, ay, speed, dt, map, r, t = null, skip = -1) {
+export function stepMover(s, ax, ay, speed, dt, map, r, t = null, skip = -1, pr = r) {
   let len = ax * ax + ay * ay;
   if (len > 1) {
     len = Math.sqrt(len);
@@ -162,8 +192,8 @@ export function stepMover(s, ax, ay, speed, dt, map, r, t = null, skip = -1) {
   s.x += ax * speed * dt;
   s.y += ay * speed * dt;
   for (let pass = 0; pass < 2; pass++) {
+    if (t) pushOutProps(s, pr, t, skip);
     for (let i = 0; i < map.solids.length; i++) pushOutBox(s, r, map.solids[i]);
-    if (t) pushOutProps(s, r, t, skip);
   }
   if (s.x < r) s.x = r;
   if (s.y < r) s.y = r;
@@ -230,6 +260,18 @@ export function blocked(map, x0, y0, x1, y1) {
   return false;
 }
 
+// Does furniture hide the point at distance `d` along a ray from the eye? Tall
+// solids always do, low ones where the ray passes below their top.
+function covered(map, ex, ey, ez, dx, dy, dz, d) {
+  for (const b of map.solids) {
+    SLAB[0] = 0;
+    SLAB[1] = d;
+    if (!slab(ex, dx, b.x0, b.x1) || !slab(ey, dy, b.y0, b.y1)) continue;
+    if (b.h >= HD.LOS_HEIGHT || ez + dz * (dz < 0 ? SLAB[1] : SLAB[0]) < b.h) return true;
+  }
+  return false;
+}
+
 const SLAB = [0, 1]; // [t0, t1] of the segment inside the current box
 function slab(p, d, lo, hi) {
   if (Math.abs(d) < 1e-9) return p > lo && p < hi;
@@ -246,7 +288,7 @@ function slab(p, d, lo, hi) {
 }
 
 // The first prop the ray from the eye (ex, ey, ez) along (yaw, pitch) hits
-// within `range` (props are upright cylinders), or -1. Ignores props in `skipMask`.
+// within `range` (props are upright cylinders), or -1.
 export function rayProp(t, map, ex, ey, ez, yaw, pitch, range) {
   const c = Math.cos(pitch);
   const dx = Math.cos(yaw) * c;
@@ -282,7 +324,7 @@ export function rayProp(t, map, ex, ey, ez, yaw, pitch, range) {
       if (tt < 0 || tt >= bestT || px * px + py * py > r * r) continue;
       hit = tt;
     } else if (z < 0) continue;
-    if (blocked(map, ex, ey, ex + dx * hit, ey + dy * hit)) continue;
+    if (covered(map, ex, ey, ez, dx, dy, dz, hit)) continue;
     best = i;
     bestT = hit;
   }
@@ -302,7 +344,11 @@ export function pokeReach(t, map, k, x, y, yaw) {
     const off = Math.abs(wrapAngle(Math.atan2(dy, dx) - yaw));
     if (off > Math.atan2(r, d) + 0.25) return false;
   }
-  return !blocked(map, x, y, t.x[k], t.y[k]);
+  if (!blocked(map, x, y, t.x[k], t.y[k])) return true;
+  // The middle is behind a corner, but a side that sticks out may be pointed at.
+  const sx = d > 0 ? (-dy / d) * t.r[k] * 0.95 : 0;
+  const sy = d > 0 ? (dx / d) * t.r[k] * 0.95 : 0;
+  return !blocked(map, x, y, t.x[k] + sx, t.y[k] + sy) || !blocked(map, x, y, t.x[k] - sx, t.y[k] - sy);
 }
 
 // Nearest free spot (not in `taken`) within `reach` of (x, y); prefers `type`
