@@ -1,16 +1,15 @@
 // Rammelrand HUD: cards with damage and lives, the choice of fighter, banners,
 // and the plain 2D view for browsers without WebGL 2.
-import { drawText, roundRect } from '../../js/core/hudtext.js';
+import { drawText, measureText, roundRect } from '../../js/core/hudtext.js';
 import { ARCADE_PHASE } from '../common/arcade.js';
 import { FIGHTERS, isAttack } from '../../../shared/games/brawl-fighters.js';
 import { BRAWL, ITEM_NAMES } from '../../../shared/games/brawl.js';
+import { CARDS_UNTIL, PICK, DONE, TEAMS, pickX } from './view.js';
 import { HAZ, platX, platY, lampAt, stampAt, gushAt } from '../../../shared/maps/brawl-stages.js';
 
 const PAPER = '#f6ecd6';
 const INK = '#2b2028';
-const TEAM = ['', '#d8473f', '#3a78c9'];
 const CARD = { W: 70, H: 31, GAP: 5 };
-export const PICK = { W: 96, H: 104, GAP: 8, Y: 62 };
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -80,8 +79,6 @@ export function icon(ctx, i, x, y, s, color) {
   ctx.restore();
 }
 
-export const pickX = (W, i) => (W - (PICK.W * FIGHTERS.length + PICK.GAP * (FIGHTERS.length - 1))) / 2 + i * (PICK.W + PICK.GAP);
-
 function stat(ctx, x, y, w, label, v, color) {
   drawText(ctx, label, x, y, { color: INK, scale: 0.72 });
   ctx.fillStyle = 'rgba(43, 32, 40, 0.18)';
@@ -113,9 +110,33 @@ function drawPick(ctx, W, H, h) {
     stat(ctx, x + 8, y + 82, PICK.W - 16, 'Kracht', (f.power - 0.7) / 0.5, h.color);
     stat(ctx, x + 8, y + 91, PICK.W - 16, 'Bereik', (f.reach - 0.75) / 0.53, h.color);
   });
-  const y = PICK.Y + PICK.H + 7;
-  drawText(ctx, h.touch ? 'Tik op een kaart, nog een keer = klaar' : 'A/D of klik = kiezen, spatie of nog een klik = klaar', W / 2, y, { color: PAPER, scale: 0.95, align: 'center', shadow: INK });
+  if (!h.ready) {
+    ctx.fillStyle = h.color;
+    roundRect(ctx, (W - DONE.W) / 2, DONE.Y, DONE.W, DONE.H, 5);
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = PAPER;
+    ctx.stroke();
+    drawText(ctx, 'Klaar', W / 2, DONE.Y + 6, { color: PAPER, scale: 1.5, align: 'center', shadow: INK });
+  }
+  const y = DONE.Y + DONE.H + 6;
+  if (h.team) teamPlate(ctx, `Team ${TEAMS[h.team].name}`, W / 2, 50, h.team, 0.9);
+  drawText(ctx, h.touch ? 'Tik op een kaart om te kiezen, daarna op Klaar' : 'A/D of klik = kiezen, spatie of de knop = klaar', W / 2, y, { color: PAPER, scale: 0.95, align: 'center', shadow: INK });
   if (!h.touch) drawText(ctx, 'Spatie springen (2×)  ·  J slaan  ·  K vasthouden = zwaar  ·  Shift schild, met richting rollen  ·  muis: klik en houd vast', W / 2, y + 13, { color: PAPER, scale: 0.76, align: 'center', shadow: INK });
+}
+
+// A name (or team) on a plate in the team's colour, top at y. The letter tells
+// the teams apart without the colour.
+export function teamPlate(ctx, text, x, y, team, scale = 0.8) {
+  const w = measureText(text, scale, ctx) + 6;
+  const hh = 8.5 * scale + 3;
+  ctx.fillStyle = TEAMS[team].hex;
+  roundRect(ctx, x - w / 2, y - 1.5, w, hh, 2);
+  ctx.fill();
+  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = PAPER;
+  ctx.stroke();
+  drawText(ctx, text, x, y, { color: '#ffffff', align: 'center', scale });
 }
 
 function wrap(ctx, text, x, y, w) {
@@ -148,7 +169,7 @@ function lives(ctx, x, y, n, color) {
   }
 }
 
-// h: { phase, first, left, mode, me, mine, color, pick, ready, touch, cards, banner, feed, now, stage }
+// h: { phase, calm (reduced motion), team, left, mode, me, mine, color, pick, ready, touch, cards, banner, feed, now, stage }
 export function drawHud(ctx, W, H, h) {
   const n = h.cards.length;
   const cw = Math.min(CARD.W, (W - 16 - (n - 1) * CARD.GAP) / n);
@@ -157,12 +178,12 @@ export function drawHud(ctx, W, H, h) {
   h.cards.forEach((c, i) => {
     const x = x0 + i * (cw + CARD.GAP);
     const out = h.mode === BRAWL.MODE.LIVES && c.lives <= 0;
-    const jolt = c.jolt > 0 ? Math.sin(c.jolt * 60) * c.jolt * 5 : 0;
+    const jolt = c.jolt > 0 && !h.calm ? Math.sin(c.jolt * 60) * c.jolt * 5 : 0;
     ctx.globalAlpha = out ? 0.45 : 1;
     ctx.fillStyle = PAPER;
     roundRect(ctx, x, y, cw, CARD.H, 3);
     ctx.fill();
-    ctx.fillStyle = c.team ? TEAM[c.team] : c.color;
+    ctx.fillStyle = c.team ? TEAMS[c.team].hex : c.color;
     ctx.fillRect(x, y + CARD.H - 3, cw, 3);
     if (c.slot === h.me) {
       ctx.lineWidth = 1.6;
@@ -182,7 +203,7 @@ export function drawHud(ctx, W, H, h) {
 
   const cx = W / 2;
   if (h.phase === ARCADE_PHASE.COUNTDOWN) {
-    if (h.me >= 0 && h.left > 2.2) drawPick(ctx, W, H, h);
+    if (h.me >= 0 && h.left > CARDS_UNTIL) drawPick(ctx, W, H, h);
     else {
       drawText(ctx, h.stage.name, cx, 40, { color: PAPER, scale: 2, align: 'center', shadow: INK });
       drawText(ctx, String(Math.max(1, Math.ceil(h.left))), cx, 74, { color: PAPER, scale: 5.5, align: 'center', shadow: INK });
@@ -235,7 +256,8 @@ export function drawFallback(ctx, W, H, S, k, list, item) {
     ctx.fillRect(X(p.x) - 4, Y(p.y) - 10, 8, 8);
   }
   for (const f of list) {
-    icon(ctx, f.fighter, X(f.x), Y(f.y + 1), 0.95, f.color);
+    icon(ctx, f.fighter, X(f.x), Y(f.y + 1), 0.95, f.hex);
+    if (f.team) teamPlate(ctx, TEAMS[f.team].name, X(f.x), Y(f.y) + 2, f.team, 0.6);
     if (isAttack(f.act)) {
       const m = FIGHTERS[f.fighter].moves[f.act];
       if (f.t >= m.start && f.t < m.end) {

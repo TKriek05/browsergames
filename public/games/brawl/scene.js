@@ -7,7 +7,7 @@ import { createParticles3D } from '../../js/gl/particles.js';
 import { ACT, FIGHTERS } from '../../../shared/games/brawl-fighters.js';
 import { BLAST, HAZ, platX, platY, lampAt, stampAt, gushAt } from '../../../shared/maps/brawl-stages.js';
 import { THEMES, buildSet, platMesh, lampMesh, stampMesh, gushMesh } from './sets.js';
-import { fighterBody, fighterStriker, glove, shoe, bubble, crescent, arrow, itemMesh } from './models.js';
+import { fighterBody, fighterStriker, glove, shoe, bubble, crescent, arrow, teamRing, itemMesh } from './models.js';
 import { createPose, pose } from './poses.js';
 
 const LIFT = 40;
@@ -33,6 +33,7 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
   const ball = r.mesh(bubble());
   const slash = r.mesh(crescent());
   const mark = r.mesh(arrow());
+  const band = r.mesh(teamRing());
   const items = [null, r.mesh(itemMesh(1)), r.mesh(itemMesh(2)), r.mesh(itemMesh(3))];
   const anims = Array.from({ length: 8 }, () => ({
     x: 0, y: 0, yaw: null, phase: 0, run: 0, spin: 0, vy: 0, vx: 0, flash: 0, stop: 0, air: false, seen: 0, pose: createPose(),
@@ -150,10 +151,11 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
     // Platforms, hazard and power-up at (fractional) stage tick k. Returns sounds to play.
     stage(k, item) {
       let sound = null;
-      S.plats.forEach((p, i) => {
+      for (let i = 0; i < plats.length; i++) {
+        const p = S.plats[i];
         compose(M, platX(p, k), platY(p, k) + LIFT, 0);
         put(plats[i]);
-      });
+      }
       const H = S.hazard;
       if (H.type === HAZ.LAMP) {
         lampAt(H, k, hz);
@@ -201,7 +203,7 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
       return sound;
     },
 
-    // o: { slot, x, y, face, act, t, fighter, color, air, safe, strong, armour, shield (0..1), mine, idle }
+    // o: { slot, x, y, face, act, t, fighter, color, teamColor (or null), air, safe, strong, armour, shield (0..1), mine, idle }
     fighter(o) {
       const F = FIGHTERS[o.fighter];
       const a = anims[o.slot];
@@ -280,8 +282,8 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
 
       // The trail of the blow around its hit circle.
       if (m && p.trail > 0.05) {
-        for (const s of m.both ? SIDES : [1]) {
-          const dir = o.face * s;
+        for (let n = m.both ? 2 : 1; n > 0; n--) {
+          const dir = n === 2 ? -o.face : o.face;
           const up = o.act === ACT.L_UP || o.act === ACT.H_UP || o.act === ACT.A_UP;
           const roll = up ? Math.PI / 2 : o.act === ACT.A_DOWN ? -Math.PI / 2 : o.act === ACT.L_DOWN || o.act === ACT.H_DOWN ? -0.35 : 0.1;
           const size = m.r * 1.35 * (0.8 + 0.3 * (1 - p.trail));
@@ -302,7 +304,11 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
       }
       if (o.mine) {
         compose(M, o.x, o.y + LIFT + F.h + 1.35 + (calm ? 0 : Math.sin(time * 4) * 0.08), 0);
-        put(mark, o.color, 1);
+        put(mark, o.teamColor ?? o.color, 1);
+      }
+      if (o.teamColor) {
+        compose(M, o.x, o.y + LIFT + 0.04, 0);
+        put(band, o.teamColor);
       }
       if (calm) return;
       if (o.strong && Math.random() < 0.35) fire.spawn(o.x + (Math.random() - 0.5) * 1.2, o.y + LIFT + Math.random() * F.h, 0.6, 0, 2.5, 0, 0.45, '#ff7a4d', 0.22, 0, 0.96);

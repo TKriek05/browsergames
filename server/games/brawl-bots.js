@@ -1,10 +1,11 @@
 // Rammelrand bots: they press the same buttons as you. They think every few
-// ticks, see the others with a delay (like a human: through the position
-// history), and are cheap: a handful of comparisons, no simulation ahead.
+// ticks, know the others only through BotEyes (everything about them is as old
+// as the bot's reaction time, like for a human), and are cheap: a handful of
+// comparisons, no simulation ahead.
 import { BTN } from '../../shared/messages.js';
 import { ACT, FIGHTERS, isAttack, isCharge } from '../../shared/games/brawl-fighters.js';
 import { HAZ, lampAt, stampAt } from '../../shared/maps/brawl-stages.js';
-import { NONE } from '../../shared/physics/brawl.js';
+import { NONE, DT, isSafe } from '../../shared/physics/brawl.js';
 
 // think: ticks between decisions, delay: reaction (ms), attack/defend: how
 // eager, recover: chance per try to do the right thing over the edge.
@@ -14,11 +15,56 @@ const LEVELS = {
   hard: { think: 3, delay: 130, attack: 0.8, defend: 0.5, recover: 1, smash: 0.5, hazard: 0.9 },
 };
 
-export function createBrawlBot(level) {
-  return { cfg: LEVELS[level] ?? LEVELS.normal, wait: 0, press: 0, target: null, retarget: 0, ax: 0, ay: 0, buttons: 0 };
+// Reaction time in whole ticks (rounded up: never faster than `delay`).
+export const reactTicks = (level) => Math.ceil((LEVELS[level] ?? LEVELS.normal).delay / (DT * 1000));
+
+// What could be seen of every fighter during the last ticks. Preallocated;
+// record() once per tick after moving, look() gives an index into the arrays.
+const FRAMES = 12;
+const SLOTS = 8;
+const SEEN = { ALIVE: 1, PROTECTED: 2, UNTOUCHABLE: 4 };
+export class BotEyes {
+  constructor() {
+    const n = FRAMES * SLOTS;
+    this.head = 0;
+    this.x = new Float32Array(n);
+    this.y = new Float32Array(n);
+    this.pct = new Float32Array(n);
+    this.act = new Uint8Array(n);
+    this.flags = new Uint8Array(n); // 0 = not there
+  }
+
+  record(ents) {
+    this.head = (this.head + 1) % FRAMES;
+    const row = this.head * SLOTS;
+    this.flags.fill(0, row, row + SLOTS);
+    for (const e of ents) {
+      if (!e.alive) continue;
+      const i = row + e.player.slot;
+      this.x[i] = e.s.x;
+      this.y[i] = e.s.y;
+      this.pct[i] = e.pct;
+      this.act[i] = e.s.act;
+      this.flags[i] = SEEN.ALIVE | (e.safe > 0 ? SEEN.PROTECTED : 0) | (e.safe > 0 || isSafe(e.s) ? SEEN.UNTOUCHABLE : 0);
+    }
+  }
+
+  // The fighter in this slot, `ticks` ago (1 = the newest record); -1 = not there.
+  look(slot, ticks) {
+    const i = ((this.head - ticks + 1 + FRAMES) % FRAMES) * SLOTS + slot;
+    return this.flags[i] ? i : -1;
+  }
+
+  // Someone left: whoever takes the slot next has no past.
+  forget(slot) {
+    for (let f = 0; f < FRAMES; f++) this.flags[f * SLOTS + slot] = 0;
+  }
 }
 
-const seen = { x: 0, y: 0, z: 0 };
+export function createBrawlBot(level) {
+  return { cfg: LEVELS[level] ?? LEVELS.normal, react: reactTicks(level), wait: 0, press: 0, target: null, retarget: 0, ax: 0, ay: 0, buttons: 0 };
+}
+
 const hz = { x: 0, y: 0, a: 0, warn: false, hot: false };
 
 // Is there a solid floor under x?
@@ -94,38 +140,43 @@ function fight(b, e, game, air) {
   const S = game.stage;
   const c = b.cfg;
   const rng = game.rng;
-  const now = game.room.now();
+  const eyes = game.eyes;
   if (dodgeHazard(b, s, S, rng, air)) return;
 
   // Whom? The nearest, looked at again now and then.
-  if (!b.target || !b.target.alive || --b.retarget <= 0) {
+  let i = b.target ? eyes.look(b.target.player.slot, b.react) : -1;
+  if (i < 0 || --b.retarget <= 0) {
     b.target = null;
+    i = -1;
     b.retarget = 12;
     let bestD = Infinity;
     for (const o of game.ents) {
-      if (o === e || !o.alive || (e.team && o.team === e.team)) continue;
-      const d = Math.abs(o.s.x - s.x) + Math.abs(o.s.y - s.y) * 1.3 - o.pct * 0.02 + (o.safe > 0 ? 8 : 0);
+      if (o === e || (e.team && o.team === e.team)) continue;
+      const n = eyes.look(o.player.slot, b.react);
+      if (n < 0) continue;
+      const d = Math.abs(eyes.x[n] - s.x) + Math.abs(eyes.y[n] - s.y) * 1.3 - eyes.pct[n] * 0.02 + (eyes.flags[n] & SEEN.PROTECTED ? 8 : 0);
       if (d < bestD) {
         bestD = d;
+        i = n;
         b.target = o;
       }
     }
   }
-  const o = b.target;
-  if (!o || !game.history.positionAt(o.player.slot + 1, now - c.delay, seen)) {
+  if (!b.target) {
     b.ax = s.x > 3 ? -0.5 : s.x < -3 ? 0.5 : 0;
     return;
   }
   const F = FIGHTERS[e.fighter];
-  const dx = seen.x - s.x;
-  const dy = seen.y - s.y;
+  const act = eyes.act[i];
+  const dx = eyes.x[i] - s.x;
+  const dy = eyes.y[i] - s.y;
   const ad = Math.abs(dx);
   const dir = dx > 0 ? 1 : -1;
   const floor = solidUnder(S, s.x, 0);
 
   // Someone close is swinging: shield, roll or dodge.
-  const threat = isAttack(o.s.act) || isCharge(o.s.act);
-  if (threat && ad < 3.2 && Math.abs(dy) < 2.6 && o.s.t * 33 > c.delay * 0.4 && rng() < c.defend) {
+  const threat = isAttack(act) || isCharge(act);
+  if (threat && ad < 3.2 && Math.abs(dy) < 2.6 && rng() < c.defend) {
     b.ax = !air && rng() < 0.35 ? -dir : 0;
     if (floor && !solidUnder(S, s.x + b.ax * 5, 0)) b.ax = 0; // do not roll off the shelf
     push(b, BTN.Y, air ? 2 : 8);
@@ -134,8 +185,8 @@ function fight(b, e, game, air) {
 
   // Attack when in reach.
   const reach = 1.9 * F.reach + 0.5;
-  const kill = e.strong > 0 || o.pct > 70 || o.s.act === ACT.DIZZY;
-  if (rng() < c.attack && seen.z === 0) {
+  const kill = e.strong > 0 || eyes.pct[i] > 70 || act === ACT.DIZZY;
+  if (rng() < c.attack && !(eyes.flags[i] & SEEN.UNTOUCHABLE)) {
     const heavy = rng() < (kill ? c.smash * 1.5 : c.smash * 0.4);
     if (ad < reach && Math.abs(dy) < 1.7) {
       b.ax = dir;
@@ -158,9 +209,9 @@ function fight(b, e, game, air) {
   }
 
   // Get closer; fetch a power-up when it is nearer than the fight.
-  let tx = seen.x;
-  let ty = seen.y;
-  if (game.item && ad > 4) {
+  let tx = eyes.x[i];
+  let ty = eyes.y[i];
+  if (game.item && ad > 4 && (game.time - game.itemAt) * 1000 >= c.delay) {
     const p = S.pads[game.itemPad];
     if (Math.abs(p.x - s.x) < ad) {
       tx = p.x;

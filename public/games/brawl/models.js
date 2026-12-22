@@ -204,6 +204,19 @@ export function crescent() {
 // Marker over your own fighter.
 export const arrow = () => new MeshBuilder().color('#ffffff', { tint: 1, emissive: 0.8 }).cone(0, 0, 0, 0.26, -0.42, 4).build();
 
+// Team band around the feet: a standing strip, so it shows from the side too.
+export function teamRing() {
+  const m = new MeshBuilder();
+  m.color('#ffffff', { tint: 1, emissive: 0.55 });
+  const N = 20;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const b = ((i + 1) / N) * Math.PI * 2;
+    bar(m, [Math.cos(a) * 0.95, 0.1, Math.sin(a) * 0.95], [Math.cos(b) * 0.95, 0.1, Math.sin(b) * 0.95], 0.1, 5);
+  }
+  return m.build();
+}
+
 // Power-ups: tape, spring, bubble wrap.
 export function itemMesh(kind) {
   const m = new MeshBuilder();

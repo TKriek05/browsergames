@@ -9,7 +9,7 @@
 // fighter are only sent once a second or when they change. See shared/games/brawl.js.
 import { ArcadeGame } from './arcade.js';
 import { LagHistory } from '../lagcomp.js';
-import { createBrawlBot, stepBrawlBot } from './brawl-bots.js';
+import { BotEyes, createBrawlBot, stepBrawlBot } from './brawl-bots.js';
 import { ARCADE_PHASE } from '../../shared/games/arcade.js';
 import { ACT, FIGHTERS, isAttack } from '../../shared/games/brawl-fighters.js';
 import { BRAWL_STAGES, HAZ, SPAWN_X, RESPAWN_Y, hazardHit, outOfBounds } from '../../shared/maps/brawl-stages.js';
@@ -41,6 +41,7 @@ class BrawlGame extends ArcadeGame {
     this.itemPad = 0;
     this.itemAt = 0;
     this.history = new LagHistory({ frames: 16, capacity: 8 });
+    this.eyes = new BotEyes(); // what bots know of the others
     this.hits = Array.from({ length: MAX_HITS }, () => ({ a: null, v: null, m: null, ch: 0 }));
     this.hitCount = 0;
     this.snaps = 0;
@@ -104,6 +105,7 @@ class BrawlGame extends ArcadeGame {
       if (o.lastBy?.player === player) o.lastBy = null;
       o.bot.target = null;
     }
+    this.eyes.forget(player.slot);
     super.onLeave(player);
     this.slowDirty = true;
   }
@@ -126,6 +128,7 @@ class BrawlGame extends ArcadeGame {
     if (!Number.isInteger(n) || n < 0 || n >= FIGHTERS.length) return;
     if (e.fighter !== n) {
       e.fighter = n;
+      e.s.jumps = FIGHTERS[n].airJumps; // the fighter was already placed
       this.slowDirty = true;
     }
     if (data.ok !== 1) return;
@@ -185,6 +188,7 @@ class BrawlGame extends ArcadeGame {
     for (const e of this.ents) {
       if (e.alive) this.history.add(e.player.slot + 1, e.s.x, e.s.y, e.safe > 0 || isSafe(e.s) ? 1 : 0);
     }
+    this.eyes.record(this.ents);
     this._items();
     this._checkEnd();
   }

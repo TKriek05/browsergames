@@ -4,15 +4,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import brawl from '../server/games/brawl.js';
 import { ACT, FIGHTERS } from '../shared/games/brawl-fighters.js';
-import { BRAWL_STAGES, SPAWN_X, outOfBounds } from '../shared/maps/brawl-stages.js';
+import { BRAWL_STAGES, SPAWN_X, outOfBounds, platX, platY } from '../shared/maps/brawl-stages.js';
 import { NONE, createFighter, copyFighter, placeFighter, stepFighter } from '../shared/physics/brawl.js';
 import { BRAWL, ITEM, ITEMS, readSnapshot, viewToAim } from '../shared/games/brawl.js';
-import { createBrawlBot, stepBrawlBot } from '../server/games/brawl-bots.js';
+import { BotEyes, createBrawlBot, reactTicks, stepBrawlBot } from '../server/games/brawl-bots.js';
 import { ARCADE_PHASE } from '../shared/games/arcade.js';
 import { ByteWriter, ByteReader, writeSnapshotHeader, quantizeAxis } from '../shared/binary.js';
 import { BTN } from '../shared/messages.js';
 import { createRng } from '../shared/rng.js';
 import { Predictor } from '../public/js/core/predict.js';
+import { DONE, DONE_HIT, PICK, pickHit, pickX, placeOther } from '../public/games/brawl/view.js';
+import { INTERP_DELAY_MS } from '../shared/constants.js';
 import { normalizeSettings } from '../shared/settings.js';
 
 const DT = 1 / 30;
@@ -391,4 +393,165 @@ test('prediction with 230 ms of lag equals the server on every stage, platforms 
     assert.ok(checked > 700, `${S.id}: ${checked}`);
     assert.ok([...plats].some((p) => p !== NONE && p >= S.solids.length), `${S.id}: rode a platform`);
   }
+});
+
+test('another fighter brings its own number of jumps, right from the first take-off', () => {
+  for (const f of FIGHTERS) {
+    const { room, game } = start([human(0), human(1)]);
+    const [a] = game.ents;
+    const other = (f.index + 1) % FIGHTERS.length;
+    game.onAction(a.player, { pick: other });
+    game.onAction(a.player, { pick: f.index });
+    toPlay(room, game);
+    assert.equal(a.s.plat, 0, 'has not landed yet: still where it was placed');
+    let air = 0;
+    for (let n = 0; n < 6; n++) {
+      const vy = a.s.vy;
+      tick(room, game, new Map([[a, { b: BTN.X }]]));
+      if (n > 0 && a.s.vy > vy) air++;
+      tick(room, game, new Map(), 3);
+    }
+    assert.equal(air, f.airJumps, f.name);
+  }
+});
+
+test('choosing is not confirming: the same fighter twice does not lock it', () => {
+  const { room, game } = start([human(0), human(1)]);
+  const [a, b] = game.ents;
+  const end = game.phaseEnd;
+  for (const e of [a, b, a, b]) game.onAction(e.player, { pick: 2 });
+  assert.equal(a.picked || b.picked, false);
+  assert.equal(game.phaseEnd, end);
+  for (const e of [a, b]) game.onAction(e.player, { pick: 2, ok: 1 });
+  assert.ok(game.phaseEnd < end);
+  assert.ok(room);
+});
+
+test('a bot reacts to a blow, a new target and damage no sooner than its reaction time', () => {
+  const S = BRAWL_STAGES[0];
+  const mk = (slot, x, act = ACT.IDLE) => {
+    const e = { player: { slot }, s: createFighter(), fighter: 1, team: 0, alive: true, pct: 0, safe: 0, strong: 0 };
+    placeFighter(e.s, FIGHTERS[1], x, 0, 1, 100);
+    e.s.plat = 0;
+    e.s.act = act;
+    return e;
+  };
+  // Runs until the bot's input differs from a run without the change.
+  const reaction = (level, change) => {
+    const run = (changed) => {
+      const me = { ...mk(0, 0), bot: createBrawlBot(level) };
+      const near = mk(1, 2.9);
+      const far = mk(2, -5);
+      const game = { stage: S, ents: [me, near, far], eyes: new BotEyes(), rng: () => 0, item: 0, time: 0, itemAt: 0 };
+      const out = [];
+      for (let t = -20; t < 20; t++) {
+        if (t === 0 && changed) change(near, far, me);
+        me.bot.wait = me.bot.press = me.bot.retarget = 0; // decides every tick
+        // What moved this tick is seen by the decision of the next one, as in the game.
+        const b = stepBrawlBot(me, game);
+        out.push(`${b.ax} ${b.ay} ${b.buttons}`);
+        game.eyes.record(game.ents);
+      }
+      return out;
+    };
+    const a = run(false);
+    const b = run(true);
+    return a.findIndex((v, i) => v !== b[i]) - 20;
+  };
+  const changes = {
+    swing: (near) => { near.s.act = ACT.H_SIDE; },
+    walkedAway: (near) => { near.s.x = 11; },
+    fell: (near) => { near.alive = false; },
+    protectedNow: (near) => { near.safe = 60; },
+    closer: (near, far) => { far.s.x = -1; },
+  };
+  for (const [level, ms] of [['easy', 330], ['normal', 220], ['hard', 130]]) {
+    for (const [name, change] of Object.entries(changes)) {
+      const n = reaction(level, change);
+      assert.equal(n, reactTicks(level), `${level} ${name}`);
+      assert.ok(n * DT * 1000 >= ms, `${level} ${name}: ${n} ticks`);
+    }
+  }
+});
+
+test('in a real match a bot plays on unchanged until its reaction time has passed', () => {
+  const run = (react) => {
+    const { room, game } = start([human(0), bot(1, 'hard')]);
+    toPlay(room, game);
+    const [h, b] = game.ents;
+    put(game, h, -9);
+    put(game, b, 6);
+    tick(room, game, new Map(), 30);
+    const out = [];
+    for (let i = 0; i < 12; i++) {
+      if (i === 0 && react) h.s.x = 9.5; // suddenly on the other side
+      tick(room, game);
+      out.push(`${b.s.x} ${b.s.y} ${b.s.act}`);
+    }
+    return out;
+  };
+  const a = run(false);
+  const b = run(true);
+  assert.deepEqual(b.slice(0, reactTicks('hard')), a.slice(0, reactTicks('hard')));
+  assert.notDeepEqual(b, a);
+});
+
+test('whoever takes over a slot has no past in the eyes of the bots', () => {
+  const eyes = new BotEyes();
+  const e = { player: { slot: 3 }, s: createFighter(), alive: true, pct: 0, safe: 0 };
+  for (let i = 0; i < 12; i++) eyes.record([e]);
+  assert.ok(eyes.look(3, 10) >= 0);
+  eyes.forget(3);
+  for (let i = 1; i <= 12; i++) assert.equal(eyes.look(3, i), -1);
+});
+
+test('others are shown where the server judges your blow, also on a moving platform', () => {
+  for (const [id, plat] of [['werkbank', 0], ['dakgoot', 0], ['dakgoot', 1]]) {
+    const { room, game } = start([human(0), human(1)], { stage: id, mode: 'tijd', duration: 600 });
+    toPlay(room, game);
+    const [a, b] = game.ents;
+    const S = game.stage;
+    const p = S.plats[plat];
+    placeFighter(b.s, FIGHTERS[b.fighter], platX(p, game.tickNo), platY(p, game.tickNo), 1, game.tickNo);
+    b.s.plat = S.solids.length + plat;
+    b.hazCool = 1e9;
+    const snaps = [];
+    const w = new ByteWriter(256);
+    const at = { x: 0, y: 0, z: 0 };
+    const q = {};
+    let worst = 0;
+    let checked = 0;
+    for (let i = 0; i < 300; i++) {
+      tick(room, game);
+      if (i % 3 !== 2) { // 20 Hz out of 30
+        game.beginSnapshot();
+        writeSnapshotHeader(w, game.tickNo, room.now());
+        game.snapshot(w, game.viewOf(a.player));
+        const r = new ByteReader(w.toBytes());
+        r.pos = 14;
+        snaps.push(readSnapshot(r, game.tickNo, room.now()));
+      }
+      const view = room.now() - INTERP_DELAY_MS - 20;
+      const n = snaps.findIndex((s) => s.time > view);
+      if (n < 1) continue;
+      const [A, B] = [snaps[n - 1], snaps[n]];
+      placeOther(q, A.ents[1], B.ents[1], (view - A.time) / (B.time - A.time));
+      assert.ok(game.history.positionAt(b.player.slot + 1, view, at));
+      worst = Math.max(worst, Math.abs(q.x - at.x), Math.abs(q.y - at.y));
+      checked++;
+    }
+    assert.ok(checked > 200);
+    assert.ok(worst < 0.03, `${id}: ${worst}`);
+  }
+});
+
+test('choice of fighter on screen: a card chooses, only the button confirms', () => {
+  const W = 480;
+  for (let i = 0; i < FIGHTERS.length; i++) {
+    const x = pickX(W, i) + PICK.W / 2;
+    for (const y of [PICK.Y, PICK.Y + PICK.H / 2, PICK.Y + PICK.H]) assert.equal(pickHit(W, x, y), i);
+  }
+  assert.equal(pickHit(W, W / 2, DONE.Y + DONE.H / 2), DONE_HIT);
+  assert.equal(pickHit(W, 20, DONE.Y + DONE.H / 2), -1);
+  assert.equal(pickHit(W, W / 2, 20), -1);
 });

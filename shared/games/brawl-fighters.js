@@ -6,6 +6,8 @@
 // knockback speed = base + grow × damage, ang = launch angle in degrees,
 // vx/vy = your own movement when it starts.
 
+import { sinTurn, cosTurn } from '../physics/tumble.js';
+
 export const ACT = {
   IDLE: 0, HURT: 1, SHIELD: 2, BLOCK: 3, ROLL: 4, AIRDODGE: 5, DIZZY: 6,
   CHARGE_S: 7, CHARGE_U: 8, CHARGE_D: 9,
@@ -45,12 +47,11 @@ function buildMoves(f) {
     const heavy = act >= ACT.H_SIDE && act <= ACT.H_DOWN;
     const d = heavy ? f.slow : 0;
     const start = b.start + d;
-    const rad = (b.ang * Math.PI) / 180;
     moves[act] = Object.freeze({
       act, start, end: b.end + d, total: b.total + d * 2,
       x: b.x * f.reach, y: b.y * (f.h / 2.1), r: b.r * (0.5 + f.reach / 2),
       dmg: Math.round(b.dmg * f.power * 10) / 10, base: b.base, grow: b.grow * (0.5 + f.power / 2),
-      ux: Math.cos(rad), uy: Math.sin(rad), // used by the server only
+      ux: cosTurn(b.ang / 360), uy: sinTurn(b.ang / 360), // used by the server only
       vx: b.vx ?? 0, vy: b.vy ?? 0, both: !!b.both,
     });
   }

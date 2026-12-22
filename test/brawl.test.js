@@ -2,6 +2,7 @@
 // the knockback formula, stages you can get around on, hazards from the tick.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ACT, FIGHTERS } from '../shared/games/brawl-fighters.js';
 import { BRAWL_STAGES, HAZ, BLAST, SPAWN_X, outOfBounds, platX, platY, lampAt, stampAt, gushAt, hazardHit } from '../shared/maps/brawl-stages.js';
 import { BR, EV, NONE, STATE_KEYS, createFighter, copyFighter, placeFighter, stepFighter, launch, block, isSafe } from '../shared/physics/brawl.js';
@@ -319,4 +320,14 @@ test('the view time survives the aim field', () => {
     for (const back of [0, 1, 100, 349]) assert.equal(aimToView(viewToAim(now - back), now), now - back);
     assert.equal(aimToView(viewToAim(now + 40), now), now, 'the future counts as now');
   }
+});
+
+test('shared code has no engine-dependent maths, and launch directions are unit vectors', () => {
+  for (const f of ['games/brawl-fighters.js', 'games/brawl.js', 'physics/brawl.js', 'maps/brawl-stages.js']) {
+    const src = readFileSync(new URL(`../shared/${f}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /Math\.(sin|cos|tan|asin|acos|atan2?|pow|exp|log|hypot|random)\b/, f);
+  }
+  for (const F of FIGHTERS) for (const m of F.moves) if (m) assert.ok(Math.abs(Math.hypot(m.ux, m.uy) - 1) < 1e-6);
+  const side = FIGHTERS[1].moves[ACT.H_SIDE];
+  assert.ok(Math.abs(side.ux - 0.809017) < 1e-6 && Math.abs(side.uy - 0.587785) < 1e-6); // 36°
 });

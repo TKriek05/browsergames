@@ -184,8 +184,9 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   terugslag (`knockback`), hitstun, power-ups en gevaar-treffers beslist de server (`launch`/`block` schrijven de uitkomst
   in de staat). Treffers gaan via `LagHistory` met de kijktijd in `aim`; alle treffers van een tick tegelijk (ruilen kan).
   Snapshot per ontvanger (`viewOf`): anderen 7 bytes, jijzelf 21; timer, levens, punten en gekozen vechter 1×/s of bij
-  wijziging. Vechter kiezen in het aftellen met `{ pick, ok }` (`onAction`). Bots (`server/games/brawl-bots.js`) zien de
-  anderen vertraagd via dezelfde geschiedenis. Nieuwe vechter: `SPECS` + model in `public/games/brawl/models.js` + `icon`
+  wijziging. Vechter kiezen in het aftellen met `{ pick, ok }` (`onAction`). Bots (`server/games/brawl-bots.js`) kennen de
+  anderen alleen via `BotEyes` (plek, actie, schade, bescherming van reactietijd geleden), nooit via `o.s`. Anderen worden
+  getekend waar de server ze beoordeelt (`placeOther` in `view.js`), ook op een bewegend plankje. Nieuwe vechter: `SPECS` + model in `public/games/brawl/models.js` + `icon`
   in `hud.js` (max. 4 op de draad: 2 bits); nieuw podium: `BRAWL_STAGES` + set in `sets.js` (vaste vloeren + plankjes ≤ 7).
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 - **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen

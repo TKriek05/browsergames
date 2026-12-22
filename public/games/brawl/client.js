@@ -7,17 +7,18 @@
 import { BTN } from '../../../shared/messages.js';
 import { INTERP_DELAY_MS } from '../../../shared/constants.js';
 import { ACT, FIGHTERS, isAttack, isCharge } from '../../../shared/games/brawl-fighters.js';
-import { BRAWL_STAGES, platX, platY } from '../../../shared/maps/brawl-stages.js';
+import { BRAWL_STAGES, platY } from '../../../shared/maps/brawl-stages.js';
 import { DT, EV, BR, NONE, createFighter, copyFighter, stepFighter } from '../../../shared/physics/brawl.js';
 import { BRAWL, readSnapshot, viewToAim } from '../../../shared/games/brawl.js';
-import { createArcadeCore, ARCADE_PHASE, lerp } from '../common/arcade.js';
+import { createArcadeCore, ARCADE_PHASE } from '../common/arcade.js';
 import { Predictor } from '../../js/core/predict.js';
 import { isTouchDevice } from '../../js/core/input.js';
 import { local } from '../../js/core/storage.js';
 import { rgb } from '../../js/gl/mesh.js';
 import { drawText } from '../../js/core/hudtext.js';
 import { createBrawlScene } from './scene.js';
-import { drawHud, drawFallback, itemText, pickX, PICK } from './hud.js';
+import { drawHud, drawFallback, itemText, teamPlate } from './hud.js';
+import { CARDS_UNTIL, DONE_HIT, TEAMS, pickHit, placeOther } from './view.js';
 
 export const meta = {
   width: 480,
@@ -68,7 +69,7 @@ export function createGame() {
   const ctl = { ax: 0, ay: 0, buttons: 0 };
   const lab = { x: 0, y: 0, depth: 0 };
   const shownPool = Array.from({ length: 6 }, () => ({
-    slot: 0, x: 0, y: 0, face: 1, act: 0, t: 0, fighter: 0, color: null, hex: '', air: false, safe: false, strong: false, armour: false, shield: 1, mine: false,
+    slot: 0, x: 0, y: 0, face: 1, act: 0, t: 0, fighter: 0, color: null, hex: '', team: 0, teamColor: null, air: false, safe: false, strong: false, armour: false, shield: 1, mine: false,
   }));
   const shown = [];
   const hud = { cards, feed };
@@ -132,14 +133,14 @@ export function createGame() {
     steerPrev = dir;
     if (!picked && inp.buttons & (BTN.X | BTN.A)) sendPick(true);
   }
+  const cardsUp = () => core.latest?.phase === ARCADE_PHASE.COUNTDOWN && core.mySlot() >= 0 && endsAt - core.now() > CARDS_UNTIL * 1000;
   function clickPick(x, y) {
-    if (picked || y < PICK.Y - 6 || y > PICK.Y + PICK.H) return;
-    for (let i = 0; i < FIGHTERS.length; i++) {
-      const x0 = pickX(view.width, i);
-      if (x < x0 || x > x0 + PICK.W) continue;
-      const again = i === pick;
-      pick = i;
-      sendPick(again);
+    if (picked || !pickSent || !cardsUp()) return;
+    const hit = pickHit(view.width, x, y);
+    if (hit === DONE_HIT) sendPick(true);
+    else if (hit >= 0 && hit !== pick) {
+      pick = hit;
+      sendPick(false);
     }
   }
 
@@ -261,7 +262,6 @@ export function createGame() {
     const pred = predicting() && L.phase !== ARCADE_PHASE.COUNTDOWN;
     const A = sample.a.state;
     const B = sample.b.state;
-    const kThen = lerp(A.tick, B.tick, sample.t);
     for (const eb of B.ents) {
       const cur = core.find(L.ents, eb.slot);
       if (!eb.alive || !cur) continue;
@@ -275,6 +275,8 @@ export function createGame() {
       q.fighter = info[eb.slot].fighter;
       q.hex = core.hex(eb.slot);
       q.color = rgb(q.hex);
+      q.team = info[eb.slot].team;
+      q.teamColor = q.team ? rgb(TEAMS[q.team].hex) : null;
       q.mine = eb.slot === me;
       q.safe = cur.safe;
       q.strong = cur.strong;
@@ -290,19 +292,9 @@ export function createGame() {
         // Riding: exactly on the platform as it is drawn.
         if (s.plat !== NONE && s.plat >= S.solids.length) q.y = platY(S.plats[s.plat - S.solids.length], k);
       } else {
-        q.x = lerp(ea.x, eb.x, sample.t);
-        q.y = lerp(ea.y, eb.y, sample.t);
-        q.face = eb.face;
-        q.act = eb.act;
-        q.t = ea.act === eb.act && ea.t <= eb.t ? lerp(ea.t, eb.t, sample.t) : eb.t;
+        placeOther(q, ea, eb, sample.t);
         q.air = eb.plat === NONE;
         q.shield = 0.8;
-        // The platforms are drawn in your present: move their riders along.
-        const p = eb.plat !== NONE && eb.plat >= S.solids.length ? S.plats[eb.plat - S.solids.length] : null;
-        if (p?.P && ea.plat === eb.plat) {
-          q.x += platX(p, k) - platX(p, kThen);
-          q.y = platY(p, k);
-        }
       }
       shown.push(q);
     }
@@ -382,7 +374,7 @@ export function createGame() {
       switch (msg.e) {
         case 'go':
           sfx.play('go');
-          say('Vechten!', S.name, '#ffe3a1', 1.2);
+          say('Vechten!', me >= 0 && info[me].team ? `Team ${TEAMS[info[me].team].name}` : S.name, '#ffe3a1', 1.2);
           break;
         case 'ko': {
           const hex = core.hex(msg.s);
@@ -458,11 +450,13 @@ export function createGame() {
         if (sound) sfx.play(sound);
         for (const q of shown) scene.fighter(q);
         scene.end();
-        const picking = L.phase === ARCADE_PHASE.COUNTDOWN && endsAt - core.now() > 2200 && core.mySlot() >= 0; // the cards are in front
+        const picking = cardsUp(); // the cards are in front
         for (const q of shown) {
           if (picking || (q.mine && L.phase === ARCADE_PHASE.PLAY)) continue;
           const p = scene.project(q.x, q.y + FIGHTERS[q.fighter].h + 0.95, lab);
-          if (p) drawText(ctx, core.name(q.slot), p.x, p.y, { color: q.hex, align: 'center', scale: 0.8, shadow: '#2b2028' });
+          if (!p) continue;
+          if (q.team) teamPlate(ctx, `${TEAMS[q.team].name[0]} · ${core.name(q.slot)}`, p.x, p.y, q.team);
+          else drawText(ctx, core.name(q.slot), p.x, p.y, { color: q.hex, align: 'center', scale: 0.8, shadow: '#2b2028' });
         }
       } else drawFallback(ctx, W, H, S, k, shown, L.item);
 
@@ -486,6 +480,8 @@ export function createGame() {
       hud.mine = core.mine();
       hud.outOfIt = me >= 0 && mode === BRAWL.MODE.LIVES && info[me].lives <= 0;
       hud.color = me >= 0 ? core.hex(me) : '#ffffff';
+      hud.calm = reduced;
+      hud.team = me >= 0 ? info[me].team : 0;
       hud.pick = pick;
       hud.ready = picked;
       hud.touch = touch;
