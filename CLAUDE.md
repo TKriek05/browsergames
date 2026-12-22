@@ -169,7 +169,10 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   "spoken" (willekeurige voorwerpen wiebelen/schuiven, verstoppers inbegrepen; een paar rusteloze voorwerpen wiebelen in het
   ritme van een taunt). Een taunt verklapt bewust ongeveer waar je zit (afweging van de speler, levert een punt op), maar wijst
   nooit één voorwerp aan: dezelfde tick wiebelen `HAUNT.TAUNT_DECOYS` willekeurige andere voorwerpen mee. Taunts en wiebels gaan pas na de tick en gesorteerd de deur uit (timing!). De rondeseed is publiek,
-  dus spoken en bots gebruiken een geheime 128-bit rng (`server/games/hide-rng.js`); `settings.seed` maakt tests deterministisch. Tests in `test/hide.test.js` bewijzen o.a. dat de zoeker-snapshot byte-gelijk is bij andere plekken.
+  dus spoken en bots gebruiken een geheime 128-bit rng (`server/games/hide-rng.js`); `settings.seed` maakt tests deterministisch. Voorwerpen staan en
+  schuiven nooit in `keepClear` (doorgangen, startplek van de zoeker; nieuwe kaart = die vakken invullen) en houden `PROP_GAP`
+  onderling, zodat de zoeker (`SEEK_PROP_R` tegen voorwerpen) overal bij kan: een test controleert dat elk voorwerp aan te
+  tikken is. Muren gaan in `stepMover` als laatste. Hetzelfde voorwerp nog eens missen kost geen tijd. Tests in `test/hide.test.js` bewijzen o.a. dat de zoeker-snapshot byte-gelijk is bij andere plekken.
 - **Luchtgevecht** (`dogfight`): vaste hoogteband (wereld 2D, getekend op `FLY_Y`): simpele netcode en lichte bots, bergen
   zijn echte obstakels. Gedeelde fysica `shared/physics/dogfight.js`: koers als index 0..4095 in een richtingstabel (gebouwd
   met letterlijke cos/sin, geen trig), x/y op 1/32 en snelheid op 1/4 afgerond, dus exact op de draad. Eilanden uit een
