@@ -541,3 +541,29 @@ test('low furniture hides what is behind it from pointing', () => {
   assert.equal(rayProp(t, { solids: [] }, 0, 0, HD.EYE, 0, pitch, HD.POKE_RANGE), 0);
   assert.equal(rayProp(t, low, 0, 0, HD.EYE, 0, pitch, HD.POKE_RANGE), -1);
 });
+
+test('a seeker who leaves: no survival bonus, and the round counter stays right', () => {
+  const { room, game, hiders } = staged([3, 10, 20]);
+  ticksUntil(game, room, PH.SEEK);
+  room.events.length = 0;
+  game.onLeave(game.seekerEnt.player);
+  assert.equal(game.phase, PH.REVEAL);
+  assert.deepEqual(room.events, [{ e: 'reveal', all: 0, gone: 1 }]);
+  for (const h of hiders) assert.deepEqual([h.score, h.survived], [0, 0]);
+  const gone = hiders.find((h) => h.player.id === game.order[2]);
+  game.onLeave(gone.player); // would seek in round 3
+  assert.equal(game.rounds, 3);
+  ticksUntil(game, room, PH.HIDE);
+  assert.equal(game.round + 1, 2);
+  ticksUntil(game, room, PH.REVEAL);
+  tick(game, room, 30 * 7);
+  assert.equal(game.phase, PH.HIDE);
+  assert.equal(game.round + 1, 3, 'round 3 of 3, nothing skipped');
+});
+
+test('equal scores share a place', () => {
+  const { game, hiders } = staged([3, 10, 20]);
+  game.seekerEnt.score = 9;
+  for (const h of hiders) h.score = 4;
+  assert.deepEqual(game.results().rows.map((r) => r.rank), [1, 2, 2, 2]);
+});

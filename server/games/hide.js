@@ -103,11 +103,14 @@ class HideGame extends ArcadeGame {
       this.owner[e.spot] = -1; // the prop stays where it is, as a decoy
     }
     super.onLeave(player);
+    // Whoever left will not seek any more: the round counter must be right.
+    this.order = this.order.filter((id, i) => i <= this.round || id !== player.id);
+    this.rounds = Math.min(255, this.order.length);
     // Leaving (or being kicked) never earns anyone a bonus.
     if (e && e === this.seekerEnt && this.phase <= PH.SEEK) {
       this.seekerEnt = null;
-      this._reveal(false);
-    } else if (this.phase === PH.SEEK && this._hidersLeft() === 0) this._reveal(false);
+      this._reveal(false, true);
+    } else if (this.phase === PH.SEEK && this._hidersLeft() === 0) this._reveal(false, true);
   }
 
   onBotTakeover(player) {
@@ -213,10 +216,11 @@ class HideGame extends ArcadeGame {
   }
 
   // End of a seek phase: bank the hidden points and show who was where.
-  _reveal(allFound) {
+  // `aborted`: someone left, so nobody gets the bonus for the end of the round.
+  _reveal(allFound, aborted = false) {
     if (this.phase >= PH.REVEAL) return;
     const s = this.seekerEnt;
-    const sought = this.phase === PH.SEEK;
+    const sought = this.phase === PH.SEEK && !aborted;
     if (allFound && s) s.roundPts += SC.ALL_FOUND;
     for (const e of this.ents) {
       if (sought && e !== s && e.mode === MODE.SET) {
@@ -228,7 +232,7 @@ class HideGame extends ArcadeGame {
     }
     this.phase = PH.REVEAL;
     this.phaseEnd = this.time + REVEAL_S;
-    this.room.emit('reveal', { all: allFound ? 1 : 0 });
+    this.room.emit('reveal', { all: allFound ? 1 : 0, gone: aborted ? 1 : 0 });
   }
 
   // ---------------------------------------------------------------------------
@@ -489,11 +493,12 @@ class HideGame extends ArcadeGame {
 
   results() {
     const sorted = [...this.ents].sort((a, b) => b.score - a.score || b.finds - a.finds);
-    return {
-      title: 'Verstoppertje',
-      columns: ['Punten', 'Gevonden', 'Overleefd'],
-      rows: this.rows(sorted, (e) => [e.score, e.finds, e.survived]),
-    };
+    const rows = this.rows(sorted, (e) => [e.score, e.finds, e.survived]);
+    // Same points and finds = same place.
+    sorted.forEach((e, i) => {
+      if (i > 0 && e.score === sorted[i - 1].score && e.finds === sorted[i - 1].finds) rows[i].rank = rows[i - 1].rank;
+    });
+    return { title: 'Verstoppertje', columns: ['Punten', 'Gevonden', 'Overleefd'], rows };
   }
 }
 

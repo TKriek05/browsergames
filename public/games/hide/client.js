@@ -270,7 +270,7 @@ export function createGame() {
         }
         case 'reveal':
           sfx.play(msg.all ? 'win' : 'star');
-          say(msg.all ? 'IEDEREEN GEVONDEN!' : 'TIJD OM!', 'Kijk waar iedereen zat', '#f4d06a', 4);
+          say(msg.all ? 'IEDEREEN GEVONDEN!' : msg.gone ? 'RONDE VOORBIJ' : 'TIJD OM!', 'Kijk waar iedereen zat', '#f4d06a', 4);
           break;
         case 'end':
           sfx.play('win');
