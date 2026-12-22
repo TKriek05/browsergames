@@ -136,10 +136,18 @@ export function createGame() {
   function setType(type) {
     const h = myHider();
     if (!h || h.mode !== MODE.ROAM) return;
-    myType = (type + PROP_TYPES.length) % PROP_TYPES.length;
+    myType = type;
     myTypeAt = performance.now();
     net.send(C2S.INPUT, { data: { d: myType } });
     sfx.play('click');
+  }
+
+  // The next / previous kind that exists in this round.
+  function cycleType(dir) {
+    const n = PROP_TYPES.length;
+    let i = myType;
+    do i = (i + dir + n) % n; while (!table.kinds[i] && i !== myType);
+    setType(i);
   }
 
   // Space / click / TIK.
@@ -293,28 +301,29 @@ export function createGame() {
       table?.glide(dt);
       pokeCd = Math.max(0, pokeCd - dt);
       if (!latest) return;
+      // Game-specific keys first: sample() forgets taps shorter than a tick.
+      const turn = (input.pressed('turnRight') ? 1 : 0) - (input.pressed('turnLeft') ? 1 : 0);
+      const tilt = (input.pressed('lookUp') ? 1 : 0) - (input.pressed('lookDown') ? 1 : 0);
+      if (edge('next')) cycleType(1);
+      if (edge('prev')) cycleType(-1);
+      for (let i = 0; i < 9; i++) if (edge(`type${i}`)) setType(i);
       // Looking around: mouse / touch (controls), arrows, R/F, right stick.
       const s = input.sample();
       yaw = wrapAngle(yaw + controls.take());
       pitch = Math.max(-HD.MAX_PITCH, Math.min(HD.MAX_PITCH, pitch + controls.takePitch()));
-      const turn = (input.pressed('turnRight') ? 1 : 0) - (input.pressed('turnLeft') ? 1 : 0);
-      const tilt = (input.pressed('lookUp') ? 1 : 0) - (input.pressed('lookDown') ? 1 : 0);
       yaw = wrapAngle(yaw + turn * KEY_TURN * dt + s.rx * PAD_TURN * dt);
       pitch = Math.max(-HD.MAX_PITCH, Math.min(HD.MAX_PITCH, pitch + tilt * KEY_TILT * dt - s.ry * KEY_TILT * dt));
 
-      const a = (s.buttons & BTN.A) !== 0 || controls.mouseFire;
-      if (a && !prevA) primary();
+      const a = (s.buttons & BTN.A) !== 0;
+      if (controls.takeClick() || (a && !prevA)) primary();
       prevA = a;
       const h = myHider();
       const y = (s.buttons & BTN.Y) !== 0;
       if (y && !prevY && h && h.mode === MODE.SET && latest.phase === PH.SEEK) net.send(C2S.INPUT, { data: { w: 1 } });
       prevY = y;
       const x = (s.buttons & BTN.X) !== 0;
-      if (x && !prevX) setType(myType + 1);
+      if (x && !prevX) cycleType(1);
       prevX = x;
-      if (edge('next')) setType(myType + 1);
-      if (edge('prev')) setType(myType - 1);
-      for (let i = 0; i < 9; i++) if (edge(`type${i}`)) setType(i);
 
       // The seeker tells the others where they look (up/down).
       if (amSeeker() && Math.abs(pitch - sentPitch) > 0.05 && performance.now() - lookAt > LOOK_EVERY_MS) {
