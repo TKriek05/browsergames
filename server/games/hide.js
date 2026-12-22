@@ -32,6 +32,8 @@ import { secretRng } from './hide-rng.js';
 
 const REVEAL_S = 6;
 const END_HOLD_S = 5;
+const POKE_JITTER_S = 0.15; // a poke may arrive this much before the cooldown is over (network jitter)
+const TAKE_SLACK = 8; // the server may see a hider this far from where they saw themself
 
 class HideGame extends ArcadeGame {
   constructor(room, settings) {
@@ -430,9 +432,10 @@ class HideGame extends ArcadeGame {
 
   // The seeker points at prop k. Same answer shape for a decoy and a hider.
   _poke(e, k, yaw) {
-    if (!this.seeking || e.pokeCd > 0 || this.pub.found[k]) return;
+    if (!this.seeking || e.pokeCd > POKE_JITTER_S || this.pub.found[k]) return;
     if (!pokeReach(this.t, this.map, k, e.x, e.y, yaw)) return;
     e.pokeCd = HD.POKE_COOLDOWN;
+    const again = this.pub.checked[k] === 1; // poked before: a second miss costs nothing
     this.pub.checked[k] = 1;
     const slot = this.owner[k];
     const h = slot >= 0 ? this.ents.find((o) => o.player.slot === slot && o.mode === MODE.SET) : null;
@@ -444,7 +447,7 @@ class HideGame extends ArcadeGame {
       this.room.emit('poke', { k, r: 1 });
       if (this._hidersLeft() === 0) this._reveal(true);
     } else {
-      this.phaseEnd -= HD.MISS_PENALTY;
+      if (!again) this.phaseEnd -= HD.MISS_PENALTY;
       this.room.emit('poke', { k, r: 0 });
       if (this.time >= this.phaseEnd) this._reveal(false);
     }

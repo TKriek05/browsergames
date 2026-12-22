@@ -247,6 +247,18 @@ export function blocked(map, x0, y0, x1, y1) {
   return false;
 }
 
+// Does furniture hide the point at distance `d` along a ray from the eye? Tall
+// solids always do, low ones where the ray passes below their top.
+function covered(map, ex, ey, ez, dx, dy, dz, d) {
+  for (const b of map.solids) {
+    SLAB[0] = 0;
+    SLAB[1] = d;
+    if (!slab(ex, dx, b.x0, b.x1) || !slab(ey, dy, b.y0, b.y1)) continue;
+    if (b.h >= HD.LOS_HEIGHT || ez + dz * (dz < 0 ? SLAB[1] : SLAB[0]) < b.h) return true;
+  }
+  return false;
+}
+
 const SLAB = [0, 1]; // [t0, t1] of the segment inside the current box
 function slab(p, d, lo, hi) {
   if (Math.abs(d) < 1e-9) return p > lo && p < hi;
@@ -263,7 +275,7 @@ function slab(p, d, lo, hi) {
 }
 
 // The first prop the ray from the eye (ex, ey, ez) along (yaw, pitch) hits
-// within `range` (props are upright cylinders), or -1. Ignores props in `skipMask`.
+// within `range` (props are upright cylinders), or -1.
 export function rayProp(t, map, ex, ey, ez, yaw, pitch, range) {
   const c = Math.cos(pitch);
   const dx = Math.cos(yaw) * c;
@@ -299,7 +311,7 @@ export function rayProp(t, map, ex, ey, ez, yaw, pitch, range) {
       if (tt < 0 || tt >= bestT || px * px + py * py > r * r) continue;
       hit = tt;
     } else if (z < 0) continue;
-    if (blocked(map, ex, ey, ex + dx * hit, ey + dy * hit)) continue;
+    if (covered(map, ex, ey, ez, dx, dy, dz, hit)) continue;
     best = i;
     bestT = hit;
   }
@@ -319,7 +331,11 @@ export function pokeReach(t, map, k, x, y, yaw) {
     const off = Math.abs(wrapAngle(Math.atan2(dy, dx) - yaw));
     if (off > Math.atan2(r, d) + 0.25) return false;
   }
-  return !blocked(map, x, y, t.x[k], t.y[k]);
+  if (!blocked(map, x, y, t.x[k], t.y[k])) return true;
+  // The middle is behind a corner, but a side that sticks out may be pointed at.
+  const sx = d > 0 ? (-dy / d) * t.r[k] * 0.95 : 0;
+  const sy = d > 0 ? (dx / d) * t.r[k] * 0.95 : 0;
+  return !blocked(map, x, y, t.x[k] + sx, t.y[k] + sy) || !blocked(map, x, y, t.x[k] - sx, t.y[k] - sy);
 }
 
 // Nearest free spot (not in `taken`) within `reach` of (x, y); prefers `type`

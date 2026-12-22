@@ -61,6 +61,8 @@ export function createGame() {
   let table = null;
   let hideTotal = 20;
   let taken = new Uint8Array(0);
+  let checked = new Uint8Array(0); // props the seeker poked before (public)
+  let hintFrom = 0;
 
   const predictor = new Predictor({
     create: () => ({ x: 0, y: 0 }),
@@ -150,7 +152,10 @@ export function createGame() {
         say('', 'Niets binnen bereik: loop dichterbij', '#ffffff', 1.2);
         return;
       }
-      if (table.t.found[aimTarget]) return;
+      if (table.t.found[aimTarget]) {
+        sfx.play('click');
+        return;
+      }
       net.send(C2S.INPUT, { data: { k: aimTarget, a: Math.round(wrapAngle(yaw) * 1000) / 1000 } });
       sfx.play('thud');
       return;
@@ -201,6 +206,7 @@ export function createGame() {
       if (table.sync(s)) {
         scene?.clearRound();
         taken = new Uint8Array(table.t.count);
+        checked = new Uint8Array(table.t.count);
       }
       taken.fill(0);
       if (s.hiders) for (const h of s.hiders) if (h.spot !== NO_SPOT && h.spot < taken.length) taken[h.spot] = 1;
@@ -256,7 +262,9 @@ export function createGame() {
             else say('', 'Er is iemand gevonden!', '#ffffff', 1.6);
           } else {
             sfx.play('error');
-            if (latest?.seeker === me) say('MIS!', `Gewoon een ${PROP_TYPES[t.type[msg.k]].name} · -${HD.MISS_PENALTY} s`, '#ff8a6a', 1.4);
+            const again = checked[msg.k] === 1;
+            checked[msg.k] = 1;
+            if (latest?.seeker === me) say('MIS!', `Gewoon een ${PROP_TYPES[t.type[msg.k]].name} · ${again ? 'al geprobeerd' : `-${HD.MISS_PENALTY} s`}`, '#ff8a6a', 1.4);
           }
           break;
         }

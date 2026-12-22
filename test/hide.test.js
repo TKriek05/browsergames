@@ -493,3 +493,51 @@ test('the seeker bot does not poke through walls and keeps looking when it saw e
   tick(game, room, 30 * 60);
   assert.equal(refused, 0);
 });
+
+test('poking the same decoy twice costs time once; a slightly early poke still counts', () => {
+  const { room, game } = staged([3, 10, 20]);
+  ticksUntil(game, room, PH.SEEK);
+  const s = game.seekerEnt;
+  const t = game.t;
+  let k = 0;
+  while (game.taken[k] || !pokeReach(t, game.map, k, t.x[k] - 8, t.y[k], 0)) k++;
+  s.x = t.x[k] - 8;
+  s.y = t.y[k];
+  const left = game.phaseEnd;
+  game.onAction(s.player, { k, a: 0 });
+  assert.equal(game.phaseEnd, left - HD.MISS_PENALTY);
+  s.pokeCd = 0.1; // the client's cooldown is over, ours not quite (jitter)
+  room.events.length = 0;
+  game.onAction(s.player, { k, a: 0 });
+  assert.equal(room.events.filter((e) => e.e === 'poke').length, 1, 'answered');
+  assert.equal(game.phaseEnd, left - HD.MISS_PENALTY, 'no second penalty');
+});
+
+test('what the seeker can point at, the server accepts (props half behind a corner)', () => {
+  for (const map of Object.values(HIDE_MAPS)) {
+    const rng = createRng(3);
+    let n = 0;
+    let refused = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const t = generateSpots(map, seed);
+      for (let j = 0; j < 1500; j++) {
+        const s = { x: rng() * map.width, y: rng() * map.height };
+        stepMover(s, 0, 0, 0, DT, map, HD.SEEK_R, t, -1, HD.SEEK_PROP_R);
+        const yaw = (rng() * 2 - 1) * Math.PI;
+        const k = rayProp(t, map, s.x, s.y, HD.EYE, yaw, -rng() * 0.9, HD.POKE_RANGE);
+        if (k < 0) continue;
+        n++;
+        if (!pokeReach(t, map, k, s.x, s.y, yaw)) refused++;
+      }
+    }
+    assert.ok(n > 3000 && refused <= n / 5000, `${map.key}: ${refused} of ${n} refused`);
+  }
+});
+
+test('low furniture hides what is behind it from pointing', () => {
+  const t = { count: 1, x: new Float32Array([25]), y: new Float32Array([0]), r: new Float32Array([2.2]), type: new Uint8Array([8]) };
+  const low = { solids: [{ x0: 14, y0: -10, x1: 21, y1: 10, h: 10 }] };
+  const pitch = Math.atan2(3 - HD.EYE, 25);
+  assert.equal(rayProp(t, { solids: [] }, 0, 0, HD.EYE, 0, pitch, HD.POKE_RANGE), 0);
+  assert.equal(rayProp(t, low, 0, 0, HD.EYE, 0, pitch, HD.POKE_RANGE), -1);
+});

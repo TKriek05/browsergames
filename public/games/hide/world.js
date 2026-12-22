@@ -152,9 +152,9 @@ function solid(b, s, map) {
       b.color('#a8743f').box(cx, 4, cz, w, 0.8, d).box(cx, 4.8, s.y0 + 0.5, w, 4, 0.8);
       return;
     case 'tree':
-      b.color('#6b4424').cylinder(cx, 0, cz, 2.6, 16, 7);
-      b.color('#3f8a3a').sphere(cx, 22, cz, 10, 8, 5);
-      b.color('#4f9a45').sphere(cx + 4, 27, cz - 2, 6.5, 7, 4).sphere(cx - 5, 25, cz + 3, 6, 7, 4);
+      b.color('#6b4424').cylinder(cx, 0, cz, 2.8, 20, 7);
+      b.color('#3f8a3a').sphere(cx, 27, cz, 9.5, 8, 5);
+      b.color('#4f9a45').sphere(cx + 4, 32, cz - 2, 6.5, 7, 4).sphere(cx - 5, 30, cz + 3, 6, 7, 4);
       return;
     default:
       b.color('#8a5a34').box(cx, 0, cz, w, s.h, d);
