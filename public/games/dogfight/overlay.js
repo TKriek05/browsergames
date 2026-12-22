@@ -18,6 +18,25 @@ function project(g, x, y, z) {
   return g.scene ? g.scene.project(x, y, z, g.scratch) : g.flat.toScreen(x, y, g.scratch);
 }
 
+// Which way to steer for an enemy out of view, in screen axes (+y = down):
+// sideways and up/down as seen along the nose; behind you points down.
+const arrow = { x: 0, y: 0 };
+export function arrowDir(from, to, out) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dz = to.z - from.z;
+  const hx = Math.cos(from.h);
+  const hy = Math.sin(from.h);
+  const cp = Math.cos(from.pitch);
+  const sp = Math.sin(from.pitch);
+  const flat = dx * hx + dy * hy;
+  const ahead = flat * cp + dz * sp;
+  const above = dz * cp - flat * sp;
+  out.x = dy * hx - dx * hy;
+  out.y = Math.max(0, -ahead) - above;
+  return out;
+}
+
 // g: the game's view of the moment (see client.js: overlayState).
 export function drawOverlay(g, shown, fs, now) {
   const { hud, scene, view, latest, scores, feed, islands, predictor, mouse, banner, playStart, hurt } = g;
@@ -32,11 +51,8 @@ export function drawOverlay(g, shown, fs, now) {
     const locked = mine?.lockTarget === q.p.slot;
     if (onScreen) hud.label(p.x, p.y, nameOf(q.p.slot), hexOf(q.p.slot), q.p.hp, q.me, locked);
     else if (fs && scene) {
-      const dx = q.x - fs.x;
-      const dy = q.y - fs.y;
-      const fx = Math.cos(fs.h);
-      const fy = Math.sin(fs.h);
-      hud.edgeArrow(dx * -fy + dy * fx, -(dx * fx + dy * fy), hexOf(q.p.slot));
+      const d = arrowDir(fs, q, arrow);
+      hud.edgeArrow(d.x, d.y, hexOf(q.p.slot));
     }
   }
   const playing = latest.phase === ARCADE_PHASE.PLAY;

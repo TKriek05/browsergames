@@ -451,6 +451,50 @@ test('a rocket climbs after a higher target and explodes against a mountain', ()
   }
 });
 
+test('hard bots hit a player that skims the waves', () => {
+  let hits = 0;
+  let lowest = Infinity;
+  for (const seed of [3, 77, 4242]) {
+    const players = [human('h', 0), bot('b', 1, 'hard')];
+    const room = fakeRoom(players);
+    const game = dogfight.create(room, { mode: 'tijd', duration: 300, mapSeed: seed, seed });
+    game.cones = NO_CONES; // nothing to hide behind or to fly into: only the height matters
+    const [h, b] = game.ents;
+    b.rocketCd = Infinity;
+    for (let i = 0; i < 30 * SIM_TICK_RATE; i++) {
+      room.clock += DT * 1000;
+      h.queue.push({ seq: i + 1, buttons: 0, ax: 0.2, ay: 1, aim: 0 });
+      const before = h.hp;
+      game.tick(DT);
+      b.rocketCd = Infinity; // guns only
+      if (h.hp < before && h.s.z < Z_MIN + 4) hits++;
+      if (b.alive) lowest = Math.min(lowest, b.s.z);
+    }
+  }
+  assert.ok(lowest < Z_MIN + 6, `the bot follows down to ${lowest}`);
+  assert.ok(hits >= 10, `${hits} hits`);
+});
+
+test('a respawned plane forgets the input of its previous life', () => {
+  const { room, game, a } = setupDuel();
+  room.clock += DT * 1000;
+  a.queue.push({ seq: 1, buttons: BTN.A, ax: 1, ay: -1, aim: viewTimeToAim(room.clock) });
+  game.tick(DT);
+  assert.ok(a.inBtn & BTN.A);
+  a.shield = 0;
+  game._damage(a, null, DOG_RULES.HP, 'g');
+  assert.equal(a.alive, false);
+  while (!a.alive) { room.clock += DT * 1000; game.tick(DT); }
+  // No input arrives after the respawn: straight, level and without shooting.
+  const h = a.s.h;
+  for (let i = 0; i < 10; i++) {
+    room.clock += DT * 1000;
+    game.tick(DT);
+  }
+  assert.deepEqual([a.s.h, a.s.p, a.s.z], [h, 0, Z_SPAWN]);
+  assert.equal(game.shots.count, 0);
+});
+
 test('modes end the match: kill goal, lives and time', () => {
   const players = Array.from({ length: 4 }, (_, i) => bot(`b${i}`, i, 'hard'));
   const room = fakeRoom(players);

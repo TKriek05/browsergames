@@ -21,7 +21,6 @@ const LEVELS = {
 const AVOID_MARGIN = 24; // keep this far from the mountains
 const CLEAR_ABOVE = 16; // … and this far above a peak we fly over
 const LOOK_S = 1.6; // feeler length in seconds of flight
-const LOW = 30; // below this height a bot stops diving
 const SLOW = 40; // below this speed it stops climbing steeply
 const PATROL_LOW = 50; // patrol height without a target: PATROL_LOW + 0..PATROL_BAND
 const PATROL_BAND = 80;
@@ -92,9 +91,8 @@ export function stepDogBot(e, game, dt, rng) {
     climb = (b.cruiseZ - s.z) / 60;
   }
   if (!fire && b.jink !== 0) climb = b.jink;
-  // Energy and height: no steep climb when slow, no dive into the waves.
+  // Energy: no steep climb when slow. Diving is free: the flight model levels out above the waves.
   if (s.v < SLOW && climb > 0.3) climb = 0.3;
-  if (s.z < LOW && climb < 0) climb = 0;
 
   let ax = (headingDiff(s.h, want) / 60) * L.gain + b.wobble;
   climb = clamp1(climb) + b.wobbleP;

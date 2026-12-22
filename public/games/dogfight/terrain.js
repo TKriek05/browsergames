@@ -1,14 +1,17 @@
 // Luchtgevecht terrain: the islands built from their seed. Beaches, grass,
 // mountains that match the rock cones of the physics, palms, huts, a
-// lighthouse and a surf ring. Everything except the mountains stays below
-// the lowest flight height (Z_MIN).
+// lighthouse and a surf ring. Only the mountains have collision, so all the
+// rest stays below the lowest flight height (Z_MIN; tested).
 import { MeshBuilder } from '../../js/gl/mesh.js';
 import { createRng } from '../../../shared/rng.js';
 import { CONE_FIT } from '../../../shared/games/dogfight.js';
+import { Z_MIN } from '../../../shared/physics/dogfight.js';
 
-// The side peak of a double mountain is a vertex of this grid (see makeIslands).
+// The side peak of a double mountain is a vertex of this grid: ring 9, 20° (see makeIslands).
 const RINGS = 24;
 const SEGS = 72;
+const PALM_TOP = Z_MIN - 1; // no palm reaches higher
+const PALM_MIN = 3.5; // no room for at least this trunk: no palm
 
 // Height of an island at distance d from its centre in direction a.
 function islandHeight(isl, d, a, noise) {
@@ -105,8 +108,8 @@ function decorate(b, isl, rng) {
     const x = isl.x + Math.cos(a) * d;
     const z = isl.y + Math.sin(a) * d;
     const y = ground(x, z);
-    if (y < 0.5 || y > 10) continue;
-    const hgt = 5 + rng() * 3;
+    if (y < 0.5 || y > PALM_TOP - PALM_MIN) continue;
+    const hgt = Math.min(5 + rng() * 3, PALM_TOP - y);
     const lean = (rng() - 0.5) * 1.6;
     b.color('#7a5a36');
     b.cylinder(x, y, z, 0.35, hgt * 0.5, 5);

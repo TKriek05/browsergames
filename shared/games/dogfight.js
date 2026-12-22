@@ -61,7 +61,7 @@ export function spawnPoints() {
 // kind: 0 = flat with palms, 1 = mountain, 2 = mountain with a side peak, 3 = rock spire.
 // The drawn terrain is 1/CONE_FIT wider, so the rock is a bit forgiving.
 export const CONE_FIT = 0.95;
-// The side peak sits on a vertex of the client's terrain grid (ring 6 of 16, 20°), so it is drawn sharp.
+// The side peak sits on a vertex of the client's terrain grid (ring 9 of 24, 20°), so it is drawn sharp.
 const SIDE_X = 0.42991;
 const SIDE_Y = 0.15648;
 export function makeIslands(seed, count = ISLAND_COUNTS.normaal) {

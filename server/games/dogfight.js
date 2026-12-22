@@ -111,6 +111,10 @@ class DogfightGame extends ArcadeGame {
     e.lockTicks = 0;
     e.rocketCd = 2;
     e.owed = 0;
+    // Forget the old stick: without fresh input the plane flies straight on.
+    e.inAx = 0;
+    e.inAy = 0;
+    e.inBtn = 0;
   }
 
   // The spawn farthest from every living enemy (and free of them).
