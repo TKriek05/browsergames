@@ -272,9 +272,8 @@ export function createGame() {
             else say('', 'Er is iemand gevonden!', '#ffffff', 1.6);
           } else {
             sfx.play('error');
-            const again = checked[msg.k] === 1;
             checked[msg.k] = 1;
-            if (latest?.seeker === me) say('MIS!', `Gewoon een ${PROP_TYPES[t.type[msg.k]].name} · ${again ? 'al geprobeerd' : `-${HD.MISS_PENALTY} s`}`, '#ff8a6a', 1.4);
+            if (latest?.seeker === me) say('MIS!', `Gewoon een ${PROP_TYPES[t.type[msg.k]].name} · ${msg.s ? `-${msg.s} s` : 'al geprobeerd'}`, '#ff8a6a', 1.4);
           }
           break;
         }

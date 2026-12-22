@@ -9,7 +9,7 @@
 //   prop in the seek phase. "Haunting" moves and wobbles random props of ALL
 //   kinds (hiders included, uniformly) with the same movement, so a moving
 //   or never-moving prop is no proof either way.
-// - Events never name a player: { e:'poke', k, r } and { e:'wob', k } carry
+// - Events never name a player: { e:'poke', k, r, s } and { e:'wob', k } carry
 //   only a prop id. Points a hider earns in a round (surviving, taunting)
 //   stay hidden until the reveal, so a score change cannot point at a prop.
 // - The seeker bot gets only the public view (stepSeekBot(…, pub, …)).
@@ -22,7 +22,7 @@
 // - Moving: a hider moves with the same shove as haunting (same duration,
 //   speed, one step per tick), so a single move looks like a haunted one.
 import { ArcadeGame } from './arcade.js';
-import { HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, HIDE_SCORE as SC, HAUNT, PROP_TYPES, generateSpots, stepMover, pokeReach, nearestSpot, propFits } from '../../shared/games/hide.js';
+import { HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, HIDE_SCORE as SC, HAUNT, PROP_TYPES, generateSpots, stepMover, pokeReach, nearestSpot, propFits, keepsGap } from '../../shared/games/hide.js';
 import { HIDE_MAPS } from '../../shared/maps/hide-maps.js';
 import { BTN } from '../../shared/messages.js';
 import { PropFeed, writeSnapshot, viewOf } from './hide-view.js';
@@ -342,7 +342,8 @@ class HideGame extends ArcadeGame {
     p.y = t.y[k];
     stepMover(p, ax, ay, HD.PROP_SPEED, dt, this.map, t.r[k] + HD.WALL_GAP, t, k, t.r[k] + HD.PROP_GAP);
     if (p.x === t.x[k] && p.y === t.y[k]) return;
-    if (!propFits(this.map, p.x, p.y, t.r[k])) return; // never into a doorway: the seeker must get through
+    // Never into a doorway or too close to another prop: the seeker must get through.
+    if (!propFits(this.map, p.x, p.y, t.r[k]) || !keepsGap(t, k, p.x, p.y)) return;
     t.x[k] = p.x;
     t.y[k] = p.y;
     this.feed.moved(k);
@@ -448,11 +449,12 @@ class HideGame extends ArcadeGame {
       this.pub.found[k] = 1;
       e.roundPts += SC.FIND;
       e.finds++;
-      this.room.emit('poke', { k, r: 1 });
+      this.room.emit('poke', { k, r: 1, s: 0 });
       if (this._hidersLeft() === 0) this._reveal(true);
     } else {
-      if (!again) this.phaseEnd -= HD.MISS_PENALTY;
-      this.room.emit('poke', { k, r: 0 });
+      const cost = again ? 0 : HD.MISS_PENALTY;
+      this.phaseEnd -= cost;
+      this.room.emit('poke', { k, r: 0, s: cost }); // s: seconds it cost (the client may have missed earlier pokes)
       if (this.time >= this.phaseEnd) this._reveal(false);
     }
   }

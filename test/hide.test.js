@@ -453,21 +453,33 @@ test('every prop can be reached and poked: nothing blocks a doorway or the start
 });
 
 test('sliding props stay out of walls and doorways and keep a gap the seeker fits through', () => {
+  assert.ok(HD.PROP_GAP - 0.05 > HD.SEEK_PROP_R * 2);
   for (const map of ['huis', 'tuin']) {
-    const { room, game } = staged([3, 10, 20], { map });
-    ticksUntil(game, room, PH.SEEK);
-    const t = game.t;
-    const rng = createRng(4);
-    for (let i = 0; i < 6000; i++) {
-      const k = Math.floor(rng() * t.count);
-      const a = rng() * Math.PI * 2;
-      for (let j = 0; j < 8; j++) game._slide(k, Math.cos(a), Math.sin(a), DT);
-      assert.ok(!inKeepClear(game.map, t.x[k], t.y[k], t.r[k]), 'in a doorway');
-      for (const b of game.map.solids) {
-        const d = Math.hypot(t.x[k] - Math.max(b.x0, Math.min(b.x1, t.x[k])), t.y[k] - Math.max(b.y0, Math.min(b.y1, t.y[k])));
-        assert.ok(d > t.r[k] + HD.WALL_GAP - 0.1, `prop ${k} in a ${b.kind}`);
+    let moved = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const { game } = staged([3, 10, 20], { map, seed });
+      const t = game.t;
+      const rng = createRng(seed);
+      for (let i = 0; i < 600; i++) {
+        const k = Math.floor(rng() * t.count);
+        const a = rng() * Math.PI * 2;
+        const x = t.x[k];
+        const y = t.y[k];
+        for (let j = 0; j < 20; j++) game._slide(k, Math.cos(a), Math.sin(a), DT);
+        if (t.x[k] !== x || t.y[k] !== y) moved++;
+        assert.ok(!inKeepClear(game.map, t.x[k], t.y[k], t.r[k]), 'in a doorway');
+        for (const b of game.map.solids) {
+          const d = Math.hypot(t.x[k] - Math.max(b.x0, Math.min(b.x1, t.x[k])), t.y[k] - Math.max(b.y0, Math.min(b.y1, t.y[k])));
+          assert.ok(d > t.r[k] + HD.WALL_GAP - 0.1, `prop ${k} in a ${b.kind}`);
+        }
+        for (let o = 0; o < t.count; o++) {
+          if (o === k) continue;
+          const gap = Math.hypot(t.x[o] - t.x[k], t.y[o] - t.y[k]) - t.r[o] - t.r[k];
+          assert.ok(gap > HD.SEEK_PROP_R * 2, `${map} seed ${seed}: gap ${gap} between ${k} and ${o}`);
+        }
       }
     }
+    assert.ok(moved > 30 * 600 * 0.6, `${map}: props still move (${moved})`);
   }
 });
 
@@ -589,5 +601,73 @@ test('a hider gets the prop their screen lit up, if it is free and close; the fi
   for (let i = 0; i < 40; i++) {
     game._startHider(e);
     assert.ok(t.type.includes(e.type));
+  }
+});
+
+test('the poke event tells what the miss cost, in the same shape for decoys and hiders', () => {
+  const { room, game, hiders } = staged([3, 10, 20]);
+  ticksUntil(game, room, PH.SEEK);
+  const s = game.seekerEnt;
+  const t = game.t;
+  const poke = (k) => {
+    room.events.length = 0;
+    for (let a = 0; a < 6.3 && !room.events.length; a += 0.2) {
+      s.x = t.x[k] - Math.cos(a) * 9;
+      s.y = t.y[k] - Math.sin(a) * 9;
+      s.pokeCd = 0;
+      game.onAction(s.player, { k, a });
+    }
+    return room.events[0];
+  };
+  let k = 0;
+  while (game.taken[k]) k++;
+  assert.deepEqual(poke(k), { e: 'poke', k, r: 0, s: HD.MISS_PENALTY });
+  assert.deepEqual(poke(k), { e: 'poke', k, r: 0, s: 0 }, 'again: free, and it says so');
+  assert.deepEqual(poke(hiders[0].spot), { e: 'poke', k: hiders[0].spot, r: 1, s: 0 });
+});
+
+test('the last hidden player leaves: the round ends, without a bonus for finding everyone', () => {
+  const { room, game, hiders } = staged([3, 10, 20]);
+  ticksUntil(game, room, PH.SEEK);
+  const s = game.seekerEnt;
+  for (const h of hiders.slice(0, 2)) {
+    for (let a = 0; a < 6.3 && h.mode === MODE.SET; a += 0.2) {
+      s.x = h.x - Math.cos(a) * 9;
+      s.y = h.y - Math.sin(a) * 9;
+      s.pokeCd = 0;
+      game.onAction(s.player, { k: h.spot, a });
+    }
+    assert.equal(h.mode, MODE.FOUND);
+  }
+  assert.equal(game.phase, PH.SEEK);
+  room.events.length = 0;
+  game.onLeave(hiders[2].player);
+  assert.equal(game.phase, PH.REVEAL);
+  assert.deepEqual(room.events, [{ e: 'reveal', all: 0, gone: 1 }]);
+  assert.equal(s.score, 10, 'two finds, no bonus');
+  ticksUntil(game, room, PH.HIDE);
+  assert.equal(game.phase, PH.HIDE, 'the game goes on');
+});
+
+test('a late joiner never lands on a prop that was poked, and the seeker bot finds them', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const players = [bot(0, 'hard'), human(1), human(2)];
+    const room = fakeRoom(players);
+    const game = hide.create(room, { map: 'huis', time: 180, hide: 15, seed });
+    while (!game.seekerEnt.player.isBot) game._newRound();
+    ticksUntil(game, room, PH.SEEK);
+    // Everything was poked, except the hiders' props and three others.
+    const open = [];
+    for (let i = 0; i < game.t.count; i++) {
+      if (game.taken[i]) continue;
+      if (open.length < 3) open.push(i);
+      else game.pub.checked[i] = 1;
+    }
+    const late = human(4);
+    game.onJoin(late);
+    const e = game.ent(late.id);
+    assert.ok(open.includes(e.spot), `seed ${seed}: on prop ${e.spot}`);
+    for (let i = 0; i < 30 * 150 && game.phase === PH.SEEK && e.mode !== MODE.FOUND; i++) tick(game, room);
+    assert.equal(e.mode, MODE.FOUND, `seed ${seed}: found`);
   }
 });

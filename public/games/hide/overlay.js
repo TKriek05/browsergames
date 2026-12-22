@@ -36,7 +36,7 @@ export function drawOverlay(hud, o) {
     else if (known) hud.hint('Hier zat iemand: al gevonden');
     else if (aim >= 0) {
       const name = PROP_TYPES[t.type[aim]].name;
-      hud.hint(o.checked[aim] ? `Deze ${name} heb je al geprobeerd` : `${o.mouseHint ? 'Spatie' : 'Klik of spatie'}: deze ${name} aantikken (mis = -${HD.MISS_PENALTY} s)`);
+      hud.hint(o.checked[aim] ? `Deze ${name} heb je al geprobeerd` : `${o.mouseHint ? 'Spatie' : 'Klik of spatie'}: deze ${name} aantikken`);
     }
   } else if (mine && mine.mode === MODE.ROAM && L.phase === PH.HIDE) {
     hud.picker(o.myType, o.kinds);
@@ -65,7 +65,7 @@ export function phaseBanner(phase, last, seekerSlot, me, nameOf) {
     return { text: '' };
   }
   if (phase === PH.SEEK && last === PH.HIDE) {
-    if (seekerSlot === me) return { text: 'ZOEKEN!', sub: 'Tik voorwerpen aan die verdacht zijn', color: '#f4d06a' };
+    if (seekerSlot === me) return { text: 'ZOEKEN!', sub: `Tik verdachte voorwerpen aan. Een nieuwe misser kost ${HD.MISS_PENALTY} s`, color: '#f4d06a' };
     if (me >= 0) return { text: 'STIL ZIJN!', sub: `${nameOf(seekerSlot)} komt eraan`, color: '#9fe08a' };
     return { text: '' };
   }

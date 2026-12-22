@@ -192,18 +192,22 @@ function pickSpot(e, game, L, rng) {
   return n ? topK[Math.floor(rng() * n)] : -1;
 }
 
-// Out of time in the hide phase (or AFK): a free prop chosen at random with
-// the secret stream, NOT the nearest one to the public spawn.
+// Out of time in the hide phase (or AFK), or joining late: a free prop chosen
+// at random with the secret stream, NOT the nearest one to the public spawn.
+// Never one that was poked already: nobody would look there again (a round is
+// too short to poke every prop, so there always is another one).
 export function snapSpot(game) {
-  const t = game.t;
-  let free = 0;
-  for (let i = 0; i < t.count; i++) if (!game.taken[i]) free++;
-  if (!free) return -1;
-  let pick = Math.floor(game.brng() * free);
-  for (let i = 0; i < t.count; i++) {
-    if (game.taken[i]) continue;
-    if (pick-- === 0) return i;
+  const { t, taken, brng } = game;
+  const { checked } = game.pub;
+  for (const fresh of [true, false]) {
+    let free = 0;
+    for (let i = 0; i < t.count; i++) if (!taken[i] && !(fresh && checked[i])) free++;
+    if (!free) continue;
+    let pick = Math.floor(brng() * free);
+    for (let i = 0; i < t.count; i++) {
+      if (taken[i] || (fresh && checked[i])) continue;
+      if (pick-- === 0) return i;
+    }
   }
   return -1;
 }
-

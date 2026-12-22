@@ -155,6 +155,19 @@ export function propFits(map, x, y, r) {
   return !inKeepClear(map, x, y, r);
 }
 
+// Would prop k at (x, y) leave PROP_GAP to every other prop? (The seeker must
+// fit through; a push away from one prop or a wall can end too close to another.)
+export function keepsGap(t, k, x, y) {
+  for (let i = 0; i < t.count; i++) {
+    if (i === k) continue;
+    const dx = t.x[i] - x;
+    const dy = t.y[i] - y;
+    const min = t.r[i] + t.r[k] + HD.PROP_GAP - 0.05;
+    if (dx * dx + dy * dy < min * min) return false;
+  }
+  return true;
+}
+
 const circleBox = (x, y, r, b) => {
   const cx = x < b.x0 ? b.x0 : x > b.x1 ? b.x1 : x;
   const cy = y < b.y0 ? b.y0 : y > b.y1 ? b.y1 : y;
