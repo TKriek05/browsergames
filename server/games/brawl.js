@@ -1,35 +1,38 @@
 // Rammelrand (server side): a platform brawl on the edge of a shelf. The
 // fighters run the shared deterministic physics (predicted by their owner);
 // here the server decides hits (lag compensated: judged against where the
-// attacker saw the others), damage, knockback, shields, stage hazards,
-// power-ups, lives and points.
+// attacker saw the others, see brawl-hits.js), grabs and throws, damage,
+// knockback with DI, stale moves, shields, stage hazards, power-ups
+// (brawl-items.js), lives and points.
 //
-// Bandwidth: platforms and hazards follow from the tick, damage and actions
-// are a few bits per fighter, and lives, points, the timer and the choice of
-// fighter are only sent once a second or when they change. See shared/games/brawl.js.
+// Bandwidth: platforms and hazards follow from the tick, an attack follows
+// from (action, tick) and the frame data, damage and the action are a few
+// bytes per fighter, and lives, points, the timer and the choice of fighter
+// are only sent once a second or when they change. See shared/games/brawl.js.
 import { ArcadeGame } from './arcade.js';
 import { LagHistory } from '../lagcomp.js';
 import { BotEyes, createBrawlBot, stepBrawlBot } from './brawl-bots.js';
+import { hitMethods, MAX_HITS } from './brawl-hits.js';
+import { itemMethods } from './brawl-items.js';
 import { ARCADE_PHASE } from '../../shared/games/arcade.js';
 import { ACT, FIGHTERS, isAttack } from '../../shared/games/brawl-fighters.js';
 import { BRAWL_STAGES, HAZ, SPAWN_X, RESPAWN_Y, hazardHit, outOfBounds } from '../../shared/maps/brawl-stages.js';
-import { EV, createFighter, placeFighter, stepFighter, launch, block, isSafe } from '../../shared/physics/brawl.js';
-import {
-  BRAWL, ITEM, ITEMS, knockback, chargeDamage, stunTicks, moveHits, aimToView, writeFighter,
-} from '../../shared/games/brawl.js';
+import { NEW_ATTACK, createFighter, placeFighter, stepFighter, block, isSafe } from '../../shared/physics/brawl.js';
+import { BRAWL, BUFF, ITEM, STALE_N, knockback, aimToView, writeFighter } from '../../shared/games/brawl.js';
 
 const SLOW_EVERY = 20; // snapshots between two slow sections (1 s)
-const MAX_HITS = 48; // hits waiting to be applied in one tick
-const NEW_ATTACK = EV.SWING | EV.SMASH | EV.POUND;
 const NOOP = () => {};
+const MODES = { levens: BRAWL.MODE.LIVES, tijd: BRAWL.MODE.TIME, training: BRAWL.MODE.TRAINING };
 
 class BrawlGame extends ArcadeGame {
   constructor(room, settings) {
     super(room, settings, { countdown: BRAWL.PICK_S, endHold: BRAWL.END_S });
-    this.mode = settings.mode === 'tijd' ? BRAWL.MODE.TIME : BRAWL.MODE.LIVES;
+    this.mode = MODES[settings.mode] ?? BRAWL.MODE.LIVES;
+    this.training = this.mode === BRAWL.MODE.TRAINING;
     this.lives = Number.isInteger(settings.lives) ? Math.min(9, Math.max(1, settings.lives)) : 3;
-    this.limit = this.mode === BRAWL.MODE.TIME ? Math.min(600, Math.max(30, Number(settings.duration) || 180)) : BRAWL.LIVES_LIMIT_S;
-    this.teams = settings.teams === true;
+    this.limit = this.mode === BRAWL.MODE.TIME ? Math.min(600, Math.max(30, Number(settings.duration) || 180))
+      : this.training ? BRAWL.TRAINING_S : BRAWL.LIVES_LIMIT_S;
+    this.teams = settings.teams === true && !this.training;
     this.items = settings.items !== false;
     const pick = BRAWL_STAGES.findIndex((s) => s.id === settings.stage);
     this.stageNo = pick >= 0 ? pick : Math.floor(this.rng() * BRAWL_STAGES.length);
@@ -38,11 +41,14 @@ class BrawlGame extends ArcadeGame {
     this.endsAt = Infinity;
     this.outs = 0;
     this.item = ITEM.NONE;
+    this.lastItem = ITEM.NONE;
     this.itemPad = 0;
     this.itemAt = 0;
+    this.itemEnd = 0;
+    this.itemLit = false;
     this.history = new LagHistory({ frames: 16, capacity: 8 });
     this.eyes = new BotEyes(); // what bots know of the others
-    this.hits = Array.from({ length: MAX_HITS }, () => ({ a: null, v: null, m: null, ch: 0 }));
+    this.hits = Array.from({ length: MAX_HITS }, () => ({ a: null, v: null, h: null, m: null, ch: 0, dir: 1 }));
     this.hitCount = 0;
     this.snaps = 0;
     this.slowDirty = true;
@@ -54,10 +60,12 @@ class BrawlGame extends ArcadeGame {
   createEntity(player) {
     const e = {
       player, s: createFighter(), fighter: this._freeFighter(), picked: false, team: this.teams ? this._smallTeam() : 0,
-      alive: true, respawn: 0, pct: 0, safe: 0, strong: 0, armour: 0,
+      alive: true, respawn: 0, pct: 0, safe: 0, buff: BUFF.NONE, buffT: 0,
       lives: this.lives, kos: 0, falls: 0, out: 0,
-      mask: 0, hazCool: 0, lastBy: null, lastAt: -Infinity, lag: 0,
-      bot: createBrawlBot(player.botLevel),
+      mask: 0, swT: -1, hazCool: 0, lastBy: null, lastAt: -Infinity,
+      combo: 0, recent: new Uint8Array(STALE_N), recentAt: 0,
+      holding: null, heldBy: null, inAx: 0, inAy: 0, mashSide: 0,
+      bot: createBrawlBot(player.botLevel, this.training),
     };
     if (this.phase === ARCADE_PHASE.PLAY && this.mode === BRAWL.MODE.LIVES) {
       // A late joiner gets no more lives than whoever has the fewest left.
@@ -96,11 +104,15 @@ class BrawlGame extends ArcadeGame {
     e.alive = true;
     e.pct = 0;
     e.safe = start ? 0 : BRAWL.SAFE_T;
-    e.strong = e.armour = e.mask = e.hazCool = 0;
+    e.buff = BUFF.NONE;
+    e.buffT = e.mask = e.hazCool = e.combo = 0;
+    e.recent.fill(0);
     e.lastBy = null;
   }
 
   onLeave(player) {
+    const gone = this.ent(player.id);
+    if (gone) this._letGo(gone);
     for (const o of this.ents) {
       if (o.lastBy?.player === player) o.lastBy = null;
       o.bot.target = null;
@@ -117,7 +129,7 @@ class BrawlGame extends ArcadeGame {
 
   onBotTakeover(player) {
     const e = this.ent(player.id);
-    if (e) e.bot = createBrawlBot(player.botLevel);
+    if (e) e.bot = createBrawlBot(player.botLevel, this.training);
   }
 
   // { pick: fighter, ok?: 1 }: choose your fighter during the countdown.
@@ -142,7 +154,7 @@ class BrawlGame extends ArcadeGame {
 
   onStart() {
     this.endsAt = this.time + this.limit;
-    this.itemAt = this.time + ITEMS.FIRST_S;
+    this.itemAt = this.time + 6;
     for (const e of this.ents) e.s.k = this.tickNo;
   }
 
@@ -167,8 +179,6 @@ class BrawlGame extends ArcadeGame {
         continue;
       }
       if (e.safe > 0) e.safe--;
-      if (e.strong > 0) e.strong--;
-      if (e.armour > 0) e.armour--;
       if (e.hazCool > 0) e.hazCool--;
       if (e.player.isBot) {
         const b = stepBrawlBot(e, this);
@@ -183,10 +193,12 @@ class BrawlGame extends ArcadeGame {
     // All hits of this tick at once, so two fighters can trade blows.
     for (let i = 0; i < this.hitCount; i++) this._hit(this.hits[i]);
     this.hitCount = 0;
+    for (const e of this.ents) if (e.holding) this._holdStep(e);
+    this._placeHeld();
 
     this.history.begin(now);
     for (const e of this.ents) {
-      if (e.alive) this.history.add(e.player.slot + 1, e.s.x, e.s.y, e.safe > 0 || isSafe(e.s) ? 1 : 0);
+      if (e.alive) this.history.add(e.player.slot + 1, e.s.x, e.s.y, e.safe > 0 || isSafe(e.s) || e.buff === BUFF.STAR ? 1 : 0);
     }
     this.eyes.record(this.ents);
     this._items();
@@ -205,63 +217,28 @@ class BrawlGame extends ArcadeGame {
     if (!e.alive) return;
     const s = e.s;
     const F = FIGHTERS[e.fighter];
+    e.inAx = ax;
+    e.inAy = ay;
+    if (s.act === ACT.HELD) this._mash(e, buttons, ax);
     const ev = stepFighter(s, this.stage, F, ax, ay, buttons);
     if (ev & NEW_ATTACK) {
       e.mask = 0;
+      e.swT = -1;
       e.safe = 0; // attacking ends the protection after a fall
     }
     if (isAttack(s.act)) this._swing(e, F.moves[s.act], view);
+    if (e.holding) this._holdStep(e);
     if (outOfBounds(s.x, s.y)) {
       this._fall(e);
       return;
     }
-    if (e.hazCool === 0 && e.safe === 0 && this.stage.hazard.type !== HAZ.GUSH) this._hazard(e, F);
-  }
-
-  // Is this attack touching someone, where the attacker saw them?
-  _swing(e, m, view) {
-    const s = e.s;
-    if (s.t < m.start || s.t >= m.end) return;
-    for (const o of this.ents) {
-      if (o === e || !o.alive || (e.team && o.team === e.team)) continue;
-      const bit = 1 << o.player.slot;
-      if (e.mask & bit || !this.history.positionAt(o.player.slot + 1, view, this.seen)) continue;
-      if (this.seen.z > 0 || !moveHits(m, s.x, s.y, s.face, this.seen.x, this.seen.y, FIGHTERS[o.fighter])) continue;
-      if (this.hitCount >= MAX_HITS) return;
-      e.mask |= bit;
-      const h = this.hits[this.hitCount++];
-      h.a = e;
-      h.v = o;
-      h.m = m;
-      h.ch = s.ch;
-    }
-  }
-
-  _hit(h) {
-    const { a, v, m } = h;
-    h.a = h.v = null;
-    if (!v.alive || v.safe > 0 || isSafe(v.s)) return;
-    const side = v.s.x - a.s.x;
-    const dir = m.both && side !== 0 ? (side > 0 ? 1 : -1) : a.s.face;
-    const dmg = chargeDamage(m.dmg, h.ch);
-    if (v.s.act === ACT.SHIELD || v.s.act === ACT.BLOCK) {
-      block(v.s, dir, dmg * 4);
-      return;
-    }
-    v.pct = Math.min(BRAWL.MAX_PCT, v.pct + dmg);
-    v.lastBy = a;
-    v.lastAt = this.time;
-    this._launch(v, m.ux * dir, m.uy, knockback(m, v.pct, h.ch, FIGHTERS[v.fighter].weight) * (a.strong > 0 ? ITEMS.SPRING_KB : 1));
-  }
-
-  _launch(v, ux, uy, speed) {
-    const sp = Math.min(110, v.armour > 0 ? speed * ITEMS.WRAP_KB : speed);
-    launch(v.s, ux * sp, uy * sp, stunTicks(sp));
+    const H = this.stage.hazard.type;
+    if (e.hazCool === 0 && e.safe === 0 && H !== HAZ.GUSH && H !== HAZ.WIND) this._hazard(e, F);
   }
 
   _hazard(e, F) {
     const s = e.s;
-    if (isSafe(s)) return;
+    if (isSafe(s) || e.buff === BUFF.STAR || s.act === ACT.HELD) return;
     const dir = hazardHit(this.stage, s.k, s.x, s.y, F.w, F.h);
     if (!dir) return;
     const H = this.stage.hazard;
@@ -271,12 +248,15 @@ class BrawlGame extends ArcadeGame {
       return;
     }
     e.pct = Math.min(BRAWL.MAX_PCT, e.pct + H.dmg);
-    this._launch(e, 0.77 * dir, 0.64, knockback(H, e.pct, 0, F.weight));
+    e.combo = 1;
+    this._letGo(e);
+    this._launch(e, 0.77 * dir, 0.64, knockback({ kb: H.base, kg: H.grow }, e.pct, 0, F.weight));
   }
 
   // Out of bounds: a life (or a point) lost.
   _fall(e) {
     const by = e.lastBy && e.lastBy !== e && this.time - e.lastAt < BRAWL.CREDIT_S ? e.lastBy : null;
+    this._letGo(e);
     e.alive = false;
     e.falls++;
     if (this.mode === BRAWL.MODE.LIVES) e.lives--;
@@ -285,7 +265,8 @@ class BrawlGame extends ArcadeGame {
     e.lastBy = null;
     if (by) by.kos++;
     this.slowDirty = true;
-    this.room.emit('ko', { s: e.player.slot, by: by ? by.player.slot : -1, x: Math.round(e.s.x), y: Math.round(e.s.y), out: e.lives <= 0 ? 1 : 0 });
+    const fin = this.mode === BRAWL.MODE.LIVES && e.lives <= 0 && this._decided() ? 1 : 0;
+    this.room.emit('ko', { s: e.player.slot, by: by ? by.player.slot : -1, x: Math.round(e.s.x), y: Math.round(e.s.y), out: e.lives <= 0 ? 1 : 0, fin });
   }
 
   // Back above the spawn that is farthest from the others.
@@ -303,50 +284,24 @@ class BrawlGame extends ArcadeGame {
     this._place(e, best, false);
   }
 
-  // --- Power-ups: one at a time, on a fixed spot of the stage.
-  _items() {
-    if (!this.items || this.time < this.itemAt) return;
-    if (this.item === ITEM.NONE) {
-      this.item = 1 + Math.floor(this.rng() * 3);
-      this.itemPad = Math.floor(this.rng() * this.stage.pads.length);
-      this.itemAt = this.time;
-      this.itemEnd = this.time + ITEMS.STAY_S;
-      return;
-    }
-    const p = this.stage.pads[this.itemPad];
+  // Lives: at most one fighter (or one team) left.
+  _decided() {
+    let left = 0;
+    let teams = 0;
     for (const e of this.ents) {
-      if (!e.alive || e.s.act === ACT.HURT) continue;
-      const dx = e.s.x - p.x;
-      const dy = e.s.y - p.y;
-      if (dx * dx > ITEMS.R * ITEMS.R || dy < -1.5 || dy > 1.2) continue;
-      if (this.item === ITEM.TAPE) e.pct = Math.max(0, e.pct - ITEMS.TAPE_HEAL);
-      else if (this.item === ITEM.SPRING) e.strong = ITEMS.BUFF_T;
-      else e.armour = ITEMS.BUFF_T;
-      this.room.emit('item', { s: e.player.slot, i: this.item });
-      this._clearItem();
-      return;
+      if (e.lives <= 0) continue;
+      left++;
+      teams |= e.team;
     }
-    if (this.time >= this.itemEnd) this._clearItem();
-  }
-
-  _clearItem() {
-    this.item = ITEM.NONE;
-    this.itemAt = this.time + ITEMS.EVERY_S;
+    return left <= 1 || (this.teams && teams !== 3);
   }
 
   _checkEnd() {
     if (this.time >= this.endsAt) return this.finish();
     if (this.mode !== BRAWL.MODE.LIVES) return undefined;
-    let left = 0;
-    let teams = 0;
+    if (this._decided()) return this.finish();
     let human = false;
-    for (const e of this.ents) {
-      if (e.lives <= 0) continue;
-      left++;
-      teams |= e.team;
-      if (!e.player.isBot) human = true;
-    }
-    if (left <= 1 || (this.teams && teams !== 3)) return this.finish();
+    for (const e of this.ents) if (e.lives > 0 && !e.player.isBot) human = true;
     if (!human && this.outs && this.endsAt > this.time + BRAWL.BOTS_ONLY_S) {
       this.endsAt = this.time + BRAWL.BOTS_ONLY_S;
       this.slowDirty = true;
@@ -373,29 +328,29 @@ class BrawlGame extends ArcadeGame {
     const slow = this.slowNow;
     const n = this.ents.length;
     w.u8(this.phase | (slow ? 4 : 0) | (this.item ? 8 : 0) | (n << 4));
-    if (this.item) w.u8(this.item | (this.itemPad << 4));
+    if (this.item) w.u8(this.item | (this.itemPad << 3) | (this.itemLit ? 64 : 0));
     for (const e of this.ents) writeFighter(w, e, this.tickNo, e.player === viewer ? e.queue.ackSeq : -1);
     if (!slow) return;
     const left = this.phase === ARCADE_PHASE.PLAY ? this.endsAt - this.time : this.phaseEnd - this.time;
-    w.u16(Math.min(65535, Math.max(0, Math.round(left * 10)))).u8(this.stageNo | (this.mode << 2));
+    w.u16(Math.min(65535, Math.max(0, Math.round(left * 10)))).u8(this.stageNo | (this.mode << 3));
     for (const e of this.ents) {
-      w.u8(e.player.slot | (e.fighter << 3) | (e.team << 5)).u8(Math.max(0, e.lives));
+      w.u8(e.player.slot | (e.fighter << 3) | (e.team << 6)).u8(Math.max(0, e.lives));
       w.i8(Math.max(-127, Math.min(127, this._score(e))));
     }
   }
 
-  // Lives: points = others knocked off. Time: minus your own falls.
+  // Lives: points = others knocked off. Time and training: minus your own falls.
   _score(e) {
-    return this.mode === BRAWL.MODE.TIME ? e.kos - e.falls : e.kos;
+    return this.mode === BRAWL.MODE.LIVES ? e.kos : e.kos - e.falls;
   }
 
   _order = (a, b) => {
-    if (this.mode === BRAWL.MODE.TIME) return b.kos - b.falls - (a.kos - a.falls) || b.kos - a.kos || a.pct - b.pct;
+    if (this.mode !== BRAWL.MODE.LIVES) return b.kos - b.falls - (a.kos - a.falls) || b.kos - a.kos || a.pct - b.pct;
     return b.lives - a.lives || b.out - a.out || a.pct - b.pct || b.kos - a.kos;
   };
 
   results() {
-    const time = this.mode === BRAWL.MODE.TIME;
+    const time = this.mode !== BRAWL.MODE.LIVES;
     const sorted = [...this.ents].sort(this._order);
     let ranks = null;
     if (this.teams) {
@@ -412,12 +367,13 @@ class BrawlGame extends ArcadeGame {
     ]);
     if (ranks) rows.forEach((r, i) => { r.rank = ranks[i]; });
     return {
-      title: 'Uitslag Rammelrand',
+      title: this.training ? 'Training Rammelrand' : 'Uitslag Rammelrand',
       columns: [...(this.teams ? ['Team'] : []), 'Vechter', time ? 'Punten' : 'Levens', 'Eraf geslagen', 'Gevallen'],
       rows,
     };
   }
 }
+Object.assign(BrawlGame.prototype, hitMethods, itemMethods);
 
 export default {
   id: 'brawl',

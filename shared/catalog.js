@@ -559,9 +559,9 @@ const entries = [
     ],
   },
   {
-    id: 'brawl', title: 'Rammelrand', tagline: 'Een wekker, een kabouter, een fluitketel en een bezem slaan elkaar van de plank. Hoe meer schade, hoe verder je vliegt.',
+    id: 'brawl', title: 'Rammelrand', tagline: 'Zes vechters van de rommelplank slaan elkaar eraf. Combo\'s, smashes, grijpen en gooien: hoe meer schade, hoe verder je vliegt.',
     kind: 'realtime', phase: 9, available: true, bots: true,
-    controls: 'A/D of pijltjes lopen, spatie/W springen (nog een keer in de lucht), S door een plankje zakken, J slaan, K zware klap (houd vast), Shift schild, met een richting erbij rollen. Muis/trackpad: klik = slaan naar de cursor, vasthouden = zware klap',
+    controls: 'A/D of pijltjes lopen (2× tikken = sprinten), spatie springen (W/↑ ook), S door een plankje of snel vallen. J aanval (met richting: tilt, in de lucht: luchtaanval, 3× = combo), I smash (vasthouden = opladen), K speciale aanval (↑K = terug omhoog), L of Shift+J grijpen, daarna richting = gooien. Shift schild, met richting rollen, ↓ ontwijken, in de lucht uitwijken; vlak voor de grond = opvangen. Muis/trackpad: klik = aanval naar de cursor, vasthouden = smash, ⌥/Alt+klik = speciaal, Shift+klik = grijpen. H = lijst met alle aanvallen',
     settings: [
       {
         key: 'stage', label: 'Podium', type: 'select',
@@ -570,12 +570,18 @@ const entries = [
           { value: 'zolder', label: 'Zolderplank (hanglamp)' },
           { value: 'werkbank', label: 'Werkbank (stempels)' },
           { value: 'dakgoot', label: 'Dakgoot (regenwater)' },
+          { value: 'vensterbank', label: 'Vensterbank (windvlagen)' },
+          { value: 'speelkist', label: 'Speelgoedkist (opwindtrein)' },
         ],
         default: 'wissel',
       },
       {
         key: 'mode', label: 'Spelvorm', type: 'select',
-        options: [{ value: 'levens', label: 'Levens (laatste blijft over)' }, { value: 'tijd', label: 'Op tijd (meeste punten)' }],
+        options: [
+          { value: 'levens', label: 'Levens (laatste blijft over)' },
+          { value: 'tijd', label: 'Op tijd (meeste punten)' },
+          { value: 'training', label: 'Training (bots slaan niet terug)' },
+        ],
         default: 'levens',
       },
       {

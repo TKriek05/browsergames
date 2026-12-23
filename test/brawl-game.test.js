@@ -6,7 +6,8 @@ import brawl from '../server/games/brawl.js';
 import { ACT, FIGHTERS } from '../shared/games/brawl-fighters.js';
 import { BRAWL_STAGES, SPAWN_X, outOfBounds, platX, platY } from '../shared/maps/brawl-stages.js';
 import { NONE, createFighter, copyFighter, placeFighter, stepFighter } from '../shared/physics/brawl.js';
-import { BRAWL, ITEM, ITEMS, readSnapshot, viewToAim } from '../shared/games/brawl.js';
+import { BRAWL, BUFF, ITEM, ITEMS, readSnapshot, viewToAim } from '../shared/games/brawl.js';
+import { INPUT } from '../server/games/brawl-bot-moves.js';
 import { BotEyes, createBrawlBot, reactTicks, stepBrawlBot } from '../server/games/brawl-bots.js';
 import { ARCADE_PHASE } from '../shared/games/arcade.js';
 import { ByteWriter, ByteReader, writeSnapshotHeader, quantizeAxis } from '../shared/binary.js';
@@ -65,7 +66,9 @@ const swing = (room, game, a, inp, n = 8, other = new Map()) => {
 test('a light hit: damage once, knockback, hitstun, credit', () => {
   const { room, game, a, b } = duel();
   swing(room, game, a, { b: BTN.A });
-  assert.equal(b.pct, 5);
+  assert.equal(b.pct, 2.5);
+  assert.equal(b.combo, 1);
+  assert.equal(a.s.hit, 1, 'the attacker knows it hit');
   assert.ok(b.s.x > -4.2);
   assert.equal(b.lastBy, a);
   assert.equal(a.pct, 0);
@@ -199,15 +202,17 @@ test('power-ups: tape heals, spring and bubble wrap last a while', () => {
   };
   take(ITEM.TAPE);
   assert.equal(a.pct, 50 - ITEMS.TAPE_HEAL);
-  take(ITEM.SPRING);
-  assert.ok(a.strong > 200);
+  take(ITEM.HAMMER);
+  assert.ok(a.buff === BUFF.HAMMER && a.buffT > 200);
   take(ITEM.WRAP);
-  assert.ok(a.armour > 200);
+  assert.ok(a.buff === BUFF.WRAP && a.buffT > 200);
+  take(ITEM.STAR);
+  assert.ok(a.buff === BUFF.STAR && a.buffT > 100);
   put(game, b, 9);
   game.itemAt = 0;
   put(game, a, 9);
   tick(room, game);
-  assert.ok(game.item >= 1 && game.item <= 3, 'a new one appears');
+  assert.ok(game.item >= 1 && game.item <= 5, 'a new one appears');
 });
 
 test('choosing a fighter: only during the countdown, only valid ones', () => {
@@ -259,8 +264,8 @@ test('snapshots: small, your own state in full, others only what you can see', (
     if (mine.full) assert.deepEqual(mine.full, e.s);
     for (const o of L.ents.slice(1)) assert.equal(o.full, null);
   }
-  assert.ok(total / count < 85, `average ${total / count}`);
-  assert.ok(max <= 110, `max ${max}`);
+  assert.ok(total / count < 100, `average ${total / count}`);
+  assert.ok(max <= 130, `max ${max}`);
   assert.equal(game.viewOf(players[2]), null);
 });
 
@@ -331,7 +336,8 @@ test('leaving, joining late and a bot taking over', () => {
 test('settings: only catalog values, sensible defaults', () => {
   const s = normalizeSettings('brawl', { stage: 'maan', mode: 'tijd', lives: 99, teams: 'ja' });
   assert.deepEqual([s.stage, s.mode, s.lives, s.teams, s.items], ['wissel', 'tijd', 3, false, true]);
-  assert.equal(ACT.POUND < 32, true);
+  assert.equal(normalizeSettings('brawl', { mode: 'training', stage: 'speelkist' }).mode, 'training');
+  assert.equal(normalizeSettings('brawl', { stage: 'vensterbank' }).stage, 'vensterbank');
 });
 
 test('prediction with 230 ms of lag equals the server on every stage, platforms and water included', () => {
@@ -341,6 +347,7 @@ test('prediction with 230 ms of lag equals the server on every stage, platforms 
     const { room, game } = start([human(0), human(1)], { stage: S.id, mode: 'tijd', duration: 600 });
     const [a, b] = game.ents;
     toPlay(room, game);
+    game.onReconnect(a.player); // a fresh input queue: the countdown helper used up sequence numbers
     b.safe = 1e9;
     // Hits by the stage are the server's business (and rightly correct you): leave them out here.
     a.hazCool = 1e9;
@@ -359,6 +366,7 @@ test('prediction with 230 ms of lag equals the server on every stage, platforms 
       room.clock += DT * 1000;
       while (wire.length && wire[0].at <= i) a.queue.push(wire.shift().inp);
       b.queue.push({ seq: i & 0xffff, buttons: 0, ax: 0, ay: 0, aim: 0 });
+      a.hazCool = b.safe = 1e9; // also after a respawn
       game.tick(DT);
       game.beginSnapshot();
       writeSnapshotHeader(w, game.tickNo, room.now());
@@ -386,7 +394,7 @@ test('prediction with 230 ms of lag equals the server on every stage, platforms 
       // Stay near the middle: this is about moving, not about falling off.
       if (rng() < 0.1) inp.ax = quantizeAxis(rng() * 2 - 1 - predictor.state.x / 9);
       inp.ay = rng() < 0.1 ? -1 : 0;
-      inp.buttons = rng() < 0.12 ? BTN.X : rng() < 0.08 ? BTN.A : rng() < 0.05 ? BTN.Y : 0;
+      inp.buttons = rng() < 0.12 ? BTN.X : rng() < 0.08 ? BTN.A : rng() < 0.05 ? BTN.Y : rng() < 0.04 ? BTN.B : rng() < 0.03 ? BTN.R : rng() < 0.03 ? BTN.L : 0;
       const seq = predictor.apply(inp);
       wire.push({ at: i + UP, inp: { ...inp, seq } });
     }
@@ -404,8 +412,9 @@ test('another fighter brings its own number of jumps, right from the first take-
     game.onAction(a.player, { pick: f.index });
     toPlay(room, game);
     assert.equal(a.s.plat, 0, 'has not landed yet: still where it was placed');
+    a.hazCool = 1e9; // the lamp is not a jump
     let air = 0;
-    for (let n = 0; n < 6; n++) {
+    for (let n = 0; n < 4; n++) {
       const vy = a.s.vy;
       tick(room, game, new Map([[a, { b: BTN.X }]]));
       if (n > 0 && a.s.vy > vy) air++;
@@ -430,7 +439,7 @@ test('choosing is not confirming: the same fighter twice does not lock it', () =
 test('a bot reacts to a blow, a new target and damage no sooner than its reaction time', () => {
   const S = BRAWL_STAGES[0];
   const mk = (slot, x, act = ACT.IDLE) => {
-    const e = { player: { slot }, s: createFighter(), fighter: 1, team: 0, alive: true, pct: 0, safe: 0, strong: 0 };
+    const e = { player: { slot }, s: createFighter(), fighter: 1, team: 0, alive: true, pct: 0, safe: 0, buff: 0 };
     placeFighter(e.s, FIGHTERS[1], x, 0, 1, 100);
     e.s.plat = 0;
     e.s.act = act;
@@ -459,7 +468,7 @@ test('a bot reacts to a blow, a new target and damage no sooner than its reactio
     return a.findIndex((v, i) => v !== b[i]) - 20;
   };
   const changes = {
-    swing: (near) => { near.s.act = ACT.H_SIDE; },
+    swing: (near) => { near.s.act = ACT.FSMASH; near.s.face = -1; },
     walkedAway: (near) => { near.s.x = 11; },
     fell: (near) => { near.alive = false; },
     protectedNow: (near) => { near.safe = 60; },
@@ -483,7 +492,7 @@ test('in a real match a bot plays on unchanged until its reaction time has passe
     put(game, b, 6);
     tick(room, game, new Map(), 30);
     const out = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 40; i++) {
       if (i === 0 && react) h.s.x = 9.5; // suddenly on the other side
       tick(room, game);
       out.push(`${b.s.x} ${b.s.y} ${b.s.act}`);

@@ -1,9 +1,10 @@
 // Rammelrand stages: side view, x to the right, y up, 1 unit ≈ half a fighter.
 // Everything that moves (platforms, the swinging lamp, the stampers, the gush
-// of water) is a pure function of (stage, stage tick k): nothing of it is sent.
+// of water, the wind, the toy train) is a pure function of (stage, stage tick
+// k): nothing of it is sent.
 import { sinTurn, cosTurn, phase } from '../physics/tumble.js';
 
-export const HAZ = { NONE: 0, LAMP: 1, STAMP: 2, GUSH: 3 };
+export const HAZ = { NONE: 0, LAMP: 1, STAMP: 2, GUSH: 3, WIND: 4, TRAIN: 5 };
 
 // solids: { x0, x1, y (top), b (bottom) }. plats: one-way platforms
 // { x, y, hw (half width), mx, my (amplitude), P (period in ticks, 0 = still), off }.
@@ -42,6 +43,32 @@ export const BRAWL_STAGES = [
     // A gush of rain water through the gutter: pushes whoever stands low.
     hazard: { type: HAZ.GUSH, P: 330, WARN: 40, RUN: 62, from: 14, hw: 2.1, h: 1.1, push: 2.6, max: 15 },
     pads: [{ x: 0, y: 5.9 }, { x: -4, y: 0 }, { x: 4, y: 0 }],
+  },
+  {
+    id: 'vensterbank', name: 'Vensterbank',
+    solids: [{ x0: -12, x1: 12, y: 0, b: -2.2 }],
+    plats: [
+      { x: -7.2, y: 3.3, hw: 1.9, mx: 0, my: 0, P: 0, off: 0 }, // flower pots
+      { x: 7.2, y: 3.3, hw: 1.9, mx: 0, my: 0, P: 0, off: 0 },
+      { x: 0, y: 4.2, hw: 2.4, mx: 3.4, my: 1.4, P: 240, off: 60 }, // a paper bird on a thread, drifting in circles
+    ],
+    // Wind through the open window: first a warning flutter, then a gust that
+    // pushes everyone above the sill sideways; it comes from the other side every time.
+    hazard: { type: HAZ.WIND, P: 300, WARN: 45, RUN: 75, y0: -1, push: 0.85, max: 9 },
+    pads: [{ x: -7.2, y: 3.3 }, { x: 7.2, y: 3.3 }, { x: 0, y: 0 }],
+  },
+  {
+    id: 'speelkist', name: 'Speelgoedkist',
+    solids: [{ x0: -12.5, x1: -3.2, y: 0, b: -2.4 }, { x0: 3.2, x1: 12.5, y: 0, b: -2.4 }],
+    plats: [
+      { x: 0, y: 1.4, hw: 2.2, mx: 0, my: 2.2, P: 180, off: 0 }, // a block lift over the gap
+      { x: -7.8, y: 4.6, hw: 2.0, mx: 0, my: 0, P: 0, off: 0 },
+      { x: 7.8, y: 4.6, hw: 2.0, mx: 0, my: 0, P: 0, off: 0 },
+    ],
+    // A wind-up train races over the floors: whistle (warning), then it rolls
+    // from one end to the other and knocks over whoever is on the floor.
+    hazard: { type: HAZ.TRAIN, P: 360, WARN: 40, RUN: 50, from: 15, hw: 1.6, h: 1.5, dmg: 11, base: 18, grow: 0.13 },
+    pads: [{ x: -7.8, y: 4.6 }, { x: 7.8, y: 4.6 }, { x: 0, y: 1.4 }],
   },
 ];
 export const stageIndex = (id) => BRAWL_STAGES.findIndex((s) => s.id === id);
@@ -111,7 +138,22 @@ export function gushAt(h, k, out) {
   return out;
 }
 
-const hz = { x: 0, y: 0, a: 0, warn: false, hot: false };
+// The wind at tick k: out = { on, warn, dir }. Same rhythm as the gush.
+export function windAt(h, k, out) {
+  const full = phase(k, h.P * 2, 0) * 2;
+  const dir = full < 1 ? 1 : -1;
+  const t = Math.floor((full < 1 ? full : full - 1) * h.P * 16 + 0.5) / 16 - (h.P - h.WARN - h.RUN);
+  out.dir = dir;
+  out.warn = t >= 0 && t < h.WARN;
+  out.on = t >= h.WARN;
+  out.x = 0;
+  return out;
+}
+
+// The train at tick k: out = { on, warn, x (front middle), dir }.
+export const trainAt = gushAt;
+
+const hz = { x: 0, y: 0, a: 0, warn: false, hot: false, on: false, dir: 1 };
 
 // Does the stage hit a body (feet at x, y, half width w, height h) at tick k?
 // Returns 0, or the direction (-1 / 1) it knocks the body away.
@@ -135,6 +177,11 @@ export function hazardHit(S, k, x, y, w, h) {
       stampAt(H, i, k, hz);
       if (hz.hot && hz.y < y + h && hz.y + H.h + (H.top / H.SLAM) > y) return H.xs[i] > 0 ? -1 : 1; // back to the middle
     }
+  }
+  if (H.type === HAZ.TRAIN) {
+    trainAt(H, k, hz);
+    const d = x - hz.x;
+    if (hz.on && y < H.h && y > -0.6 && d < H.hw + w && d > -H.hw - w) return hz.dir;
   }
   return 0;
 }

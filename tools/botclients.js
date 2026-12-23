@@ -10,6 +10,7 @@
 //   node tools/botclients.js --vote --clients 3 --duration 90    # vote party: everyone votes, the votes switch games
 //   node tools/botclients.js --game hide --clients 2 --bots 4   # host adds 4 server bots (--level easy|normal|hard); prints snapshot sizes
 //   node tools/botclients.js --game dogfight --clients 2 --bots hard --fire   # fill every empty seat with hard bots, press fire/action buttons
+//   node tools/botclients.js --game brawl --clients 6 --set mode=tijd,duration=120 --duration 70   # with game settings
 //   node tools/botclients.js --url wss://games.tkriek.dev/ws --origin https://games.tkriek.dev
 import WebSocket from 'ws';
 import { PROTOCOL_VERSION } from '../shared/constants.js';
@@ -42,6 +43,10 @@ const BOT_COUNT = typeof args.bots === 'string' && /^\d+$/.test(args.bots) ? Num
 const BOT_FILL = args.bots === true ? BOT_LEVEL : typeof args.bots === 'string' && !BOT_COUNT && args.bots !== '0' ? args.bots : null;
 const FIRE = !!args.fire; // random action buttons (fire, roll, …)
 const JOIN_CODE = typeof args.room === 'string' ? args.room.toUpperCase() : null;
+// --set key=value[,key=value]: game settings the host sends before the start (numbers and true/false are parsed).
+const SETTINGS = typeof args.set === 'string'
+  ? Object.fromEntries(args.set.split(',').map((kv) => kv.split('=')).map(([k, v]) => [k, v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v]))
+  : null;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -211,6 +216,7 @@ async function runRoom(index) {
   const code = clients[0].code ?? JOIN_CODE;
   log(`room ${code}: ${clients.filter((c) => c.me).length} clients joined`);
 
+  if (SETTINGS && !JOIN_CODE) host.send(C2S.SETTINGS, { settings: SETTINGS });
   for (let i = 0; i < BOT_COUNT && !JOIN_CODE; i++) host.send(C2S.ADD_BOT, { level: BOT_LEVEL });
   for (const c of clients) c.send(C2S.READY, { ready: true });
   if (BOT_FILL && !JOIN_CODE) host.send(C2S.FILL_BOTS, { level: BOT_FILL });
