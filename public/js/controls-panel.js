@@ -2,7 +2,7 @@
 // list with keycaps. One component for two places: a block in the lobby
 // (controlsBlock) and a non-modal overlay during the game (createControlsOverlay,
 // mounted by gamehost.js: games do nothing themselves). The overlay opens with
-// its HUD button or H / ?, closes with Esc, never pauses the game, and flashes
+// its HUD button or H, closes with Esc, never pauses the game, and flashes
 // open once the first time you play a game (remembered in localStorage).
 import { h } from './core/ui.js';
 import { local } from './core/storage.js';
@@ -12,6 +12,7 @@ import { getControls, keycaps } from '../../shared/controls.js';
 const SEEN_KEY = 'controlsSeen'; // { [gameId]: 1 }
 const FLASH_MS = 6000; // first time: how long the overlay stays open by itself
 const OVERLAY_ID = 'controls-overlay';
+const UNLOCK_GRACE_MS = 250; // an Esc this soon after the mouse lock ended was the one that ended it
 
 // Spoken names for keycaps that are only a symbol.
 const SPOKEN = { '←': 'pijl links', '→': 'pijl rechts', '↑': 'pijl omhoog', '↓': 'pijl omlaag' };
@@ -70,24 +71,46 @@ export function controlsBlock(gameId) {
 }
 
 function isTyping(el) {
-  return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 }
 
-// In-game overlay. Returns { button, panel, open, close, destroy } or null.
-// The caller puts `button` in the HUD and `panel` in the game view.
-export function createControlsOverlay(gameId) {
+// Is this key press the overlay shortcut? Only a plain H: '?' needs Shift, and
+// Shift is an action in many games (in Verstoppertje a hider would wobble).
+// H itself is in no game's key map (test/controls-list.test.js checks that).
+export function isToggleKey(e) {
+  return e.code === 'KeyH' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+}
+
+// Give the keyboard back to the game: focus the canvas when it can take focus
+// (board games), otherwise just leave the button, so Space and Enter reach
+// the game again instead of clicking the button (Input ignores those on a button).
+function defaultFocusGame() {
+  const el = document.activeElement;
+  if (el && el !== document.body) el.blur?.();
+}
+
+// In-game overlay. Returns { button, panel, open, close, isOpen, destroy } or
+// null. The caller puts `button` in the HUD and `panel` in the game view.
+// focusGame: called after closing, when the focus was on the button or in the
+// overlay (gamehost passes one that focuses the game canvas).
+export function createControlsOverlay(gameId, { focusGame = defaultFocusGame } = {}) {
   const list = controlsList(gameId, { level: 3, idPrefix: 'game-ctl' });
   if (!list) return null;
   let flashTimer = 0;
+  let unlockedAt = -Infinity; // when the mouse left pointer lock
 
+  // A mouse click on these buttons must not take the focus away from the game.
+  const keepFocus = (e) => e.preventDefault();
   const button = h('button', {
     class: 'hud__btn hud__btn--text ctl-toggle', type: 'button', 'data-key': 'controls',
     'aria-expanded': 'false', 'aria-controls': OVERLAY_ID, 'aria-keyshortcuts': 'H', title: 'Besturing (H)',
+    onmousedown: keepFocus,
     onclick: () => (isOpen() ? close() : open()),
   }, 'Besturing', h('kbd', { class: 'ctl-toggle__key', 'aria-hidden': 'true' }, 'H'));
   const closeBtn = h('button', {
     class: 'ctl-overlay__close', type: 'button', 'aria-label': 'Besturing sluiten', title: 'Sluiten (Esc)',
-    onclick: () => close(true),
+    onmousedown: keepFocus,
+    onclick: () => close(),
   }, '×');
   const panel = h('section', { class: 'ctl-overlay', id: OVERLAY_ID, 'aria-labelledby': `${OVERLAY_ID}-title`, hidden: true },
     h('div', { class: 'ctl-overlay__head' },
@@ -104,6 +127,8 @@ export function createControlsOverlay(gameId) {
     flashTimer = 0;
     panel.classList.remove('is-flash');
   }
+  // flash: the first-time preview. It lets every click and tap through to the
+  // game below (CSS: pointer-events none) and closes by itself.
   function open({ flash = false } = {}) {
     stopFlash();
     panel.hidden = false;
@@ -113,49 +138,58 @@ export function createControlsOverlay(gameId) {
       flashTimer = setTimeout(() => close(), FLASH_MS);
     }
   }
-  function close(restoreFocus = false) {
+  function close() {
     stopFlash();
-    const hadFocus = panel.contains(document.activeElement);
+    const active = document.activeElement;
+    const hadFocus = !!active && (active === button || panel.contains(active));
     panel.hidden = true;
     button.setAttribute('aria-expanded', 'false');
-    if (restoreFocus || hadFocus) button.focus();
+    if (hadFocus) focusGame();
   }
 
   const onKey = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
-    if (e.target?.closest?.('dialog')) return;
-    if (e.key === 'Escape' && isOpen()) {
+    if (isTyping(e.target) || e.target?.closest?.('dialog')) return;
+    if (e.key === 'Escape' && isOpen() && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // With the mouse captured (Spetterveld, Verstoppertje) the first Esc only
+      // releases it; the next one closes the overlay.
+      if (document.pointerLockElement || performance.now() - unlockedAt < UNLOCK_GRACE_MS) return;
       close();
       return;
     }
+    if (!isToggleKey(e)) return;
+    e.preventDefault();
     if (e.repeat) return;
-    if (e.key === 'h' || e.key === 'H' || e.key === '?') {
-      e.preventDefault();
-      if (isOpen()) close();
-      else open();
-    }
+    if (isOpen()) close();
+    else open();
   };
-  // Touching the flashing panel keeps it open.
-  const keep = () => { if (flashTimer) stopFlash(); };
+  const onLock = () => {
+    if (!document.pointerLockElement) unlockedAt = performance.now();
+  };
   window.addEventListener('keydown', onKey);
-  panel.addEventListener('pointerdown', keep);
+  document.addEventListener('pointerlockchange', onLock);
 
   // First time this game: show it for a moment.
-  const seen = local.get(SEEN_KEY, {});
-  if (!seen || typeof seen !== 'object' || !seen[gameId]) {
-    local.set(SEEN_KEY, { ...(seen && typeof seen === 'object' ? seen : {}), [gameId]: 1 });
-    open({ flash: true });
-  }
+  if (markSeen(gameId)) open({ flash: true });
 
   return {
     button,
     panel,
     open,
     close,
+    isOpen,
     destroy() {
       clearTimeout(flashTimer);
       window.removeEventListener('keydown', onKey);
-      panel.removeEventListener('pointerdown', keep);
+      document.removeEventListener('pointerlockchange', onLock);
     },
   };
+}
+
+// Remember that the controls of this game were shown. True the first time.
+export function markSeen(gameId) {
+  const seen = local.get(SEEN_KEY, {});
+  const map = seen && typeof seen === 'object' && !Array.isArray(seen) ? seen : {};
+  if (map[gameId]) return false;
+  local.set(SEEN_KEY, { ...map, [gameId]: 1 });
+  return true;
 }

@@ -77,3 +77,100 @@ test('on-screen buttons named in a touch group exist in the client', () => {
     }
   }
 });
+
+// --- Keyboard rows against the clients' key maps ----------------------------------------------
+// Which actions of its key map (meta.keys or DEFAULT_KEYS) each game really uses.
+const DIRS = ['up', 'down', 'left', 'right'];
+const USED = {
+  tag: DIRS, snake: DIRS, paddle: DIRS,
+  duckshoot: [...DIRS, 'A', 'B'], tanks: [...DIRS, 'A'], kartrace: [...DIRS, 'A', 'B', 'X'],
+  breakout: ['left', 'right', 'A'], bomber: [...DIRS, 'A'], blocks: [...DIRS, 'A', 'B', 'X', 'Y'],
+  minigolf: [...DIRS, 'A', 'B'], invaders: ['left', 'right', 'A'], rocks: ['left', 'right', 'up', 'A', 'B'],
+  penguins: [...DIRS, 'A'], fish: [...DIRS, 'A'], kladder: [...DIRS, 'A'], tumble: [...DIRS, 'A', 'B'],
+  paintball: 'all', hide: 'all', dogfight: 'all', brawl: 'all',
+};
+// Keys a game handles itself, outside the key map (labels as in shared/controls.js).
+// Games with meta.input === false have only these.
+const OWN_KEYS = {
+  duckshoot: ['R'],
+  archery: ['W', 'A', 'S', 'D', '↑', '←', '↓', '→', 'Spatie', 'Enter'],
+  artillery: ['A', 'D', '↑', '←', '↓', '→', '1', '2', '3', 'Spatie', 'Enter'],
+  mines: ['↑', '←', '↓', '→', 'Enter', 'Spatie', 'F'],
+};
+// Mouse words that may sit in a keyboard row as one more alternative.
+const POINTER_WORDS = new Set(['Klik']);
+
+function labelOf(code) {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^(Digit|Numpad)[0-9]$/.test(code)) return code.slice(-1);
+  return {
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Spatie', Enter: 'Enter',
+    ShiftLeft: 'Shift', ShiftRight: 'Shift', PageUp: 'PgUp', PageDown: 'PgDn',
+  }[code] ?? code;
+}
+
+// Every keycap in the keyboard groups of an entry ('1–9' stands for 1 … 9).
+function keyboardLabels(entry) {
+  const out = new Set();
+  for (const g of entry.groups) {
+    if ((g.device ?? 'keys') !== 'keys') continue;
+    for (const r of g.rows) {
+      for (const alt of r.keys) {
+        for (const cap of keycaps(alt)) {
+          const range = /^(\d)–(\d)$/.exec(cap);
+          if (range) for (let n = Number(range[1]); n <= Number(range[2]); n++) out.add(String(n));
+          else out.add(cap);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+const { DEFAULT_KEYS } = await import('../public/js/core/input.js');
+const metas = {};
+for (const id of Object.keys(CONTROLS)) metas[id] = (await import(`../public/games/${id}/client.js`)).meta;
+
+test('the keyboard rows match the key map of each client', () => {
+  for (const [id, entry] of Object.entries(CONTROLS)) {
+    const meta = metas[id];
+    const own = OWN_KEYS[id] ?? [];
+    const shown = keyboardLabels(entry);
+    const allowed = new Set(own);
+    if (meta.input !== false) {
+      assert.ok(USED[id], `${id}: add the actions it uses to USED`);
+      const map = meta.keys ?? DEFAULT_KEYS;
+      for (const codes of Object.values(map)) for (const c of codes) allowed.add(labelOf(c));
+      const used = USED[id] === 'all' ? Object.keys(map) : USED[id];
+      for (const action of used) {
+        assert.ok(map[action], `${id}: USED names unknown action ${action}`);
+        for (const code of map[action]) assert.ok(shown.has(labelOf(code)), `${id}: ${code} (${action}) is not in the list`);
+      }
+    } else {
+      assert.ok(OWN_KEYS[id], `${id}: without Input, list its keys in OWN_KEYS`);
+      for (const k of own) assert.ok(shown.has(k), `${id}: ${k} is not in the list`);
+    }
+    for (const label of shown) {
+      if (POINTER_WORDS.has(label)) continue;
+      assert.ok(allowed.has(label), `${id}: ${label} in the list is not a key of this game`);
+    }
+  }
+});
+
+test('H is no game key anywhere (it opens the controls overlay)', async () => {
+  assert.ok(!Object.values(DEFAULT_KEYS).flat().includes('KeyH'));
+  const root = new URL('../public/games/', import.meta.url);
+  for (const id of GAME_IDS) {
+    const { meta } = await import(`../public/games/${id}/client.js`);
+    if (meta.keys) assert.ok(!Object.values(meta.keys).flat().includes('KeyH'), `${id}: KeyH in meta.keys`);
+  }
+  // Own key handlers (by code or by key).
+  for (const dir of readdirSync(root)) {
+    let files = [];
+    try { files = readdirSync(new URL(`${dir}/`, root)).filter((f) => f.endsWith('.js')); } catch { continue; }
+    for (const f of files) {
+      const src = readFileSync(new URL(`${dir}/${f}`, root), 'utf8');
+      assert.ok(!/KeyH|key === '[hH]'|'[hH]': /.test(src), `${dir}/${f} uses H as a key`);
+    }
+  }
+});

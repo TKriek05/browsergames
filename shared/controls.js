@@ -28,7 +28,10 @@
 //   does something else in another situation, give it its own group
 //   (e.g. 'In de lucht', 'Zoeker' / 'Verstopper').
 // - Keep the text exact: read the client (meta.keys, touchButtons, the game's
-//   own key and pointer handlers) when controls change.
+//   own key and pointer handlers) when controls change. The test compares the
+//   keyboard groups with the client's key map (USED / OWN_KEYS in
+//   test/controls-list.test.js: update those too when a game gets new keys).
+// - H opens and closes the overlay in every game: never give H a game action.
 
 const MOVE = [['W', 'A', 'S', 'D'], ['↑', '←', '↓', '→']];
 const ACTION = ['Spatie', 'J', 'Enter']; // BTN.A in the default key map
@@ -95,7 +98,7 @@ export const CONTROLS = {
     groups: [
       {
         title: 'Rijden', rows: [
-          { keys: ['↑', 'W', 'Spatie', 'J'], text: 'Gas geven' },
+          { keys: ['↑', 'W', 'Spatie', 'J', 'Enter'], text: 'Gas geven' },
           { keys: ['↓', 'S'], text: 'Remmen' },
           { keys: [['←', '→'], ['A', 'D']], text: 'Sturen' },
         ],
@@ -291,7 +294,7 @@ export const CONTROLS = {
         title: 'Muis', device: 'mouse', rows: [
           { keys: ['Muis'], text: 'Rondkijken (klik eerst op het veld)' },
           { keys: ['Klik'], text: 'Schieten' },
-          { keys: ['Esc'], text: 'Muis weer loslaten' },
+          { keys: ['Esc'], text: 'Eerste Esc laat de muis los, een tweede sluit deze lijst' },
         ],
       },
       {
@@ -448,7 +451,7 @@ export const CONTROLS = {
       {
         title: 'Muis', device: 'mouse', rows: [
           { keys: ['Muis'], text: 'Rondkijken (klik op het veld, of sleep)' },
-          { keys: ['Esc'], text: 'Muis weer loslaten' },
+          { keys: ['Esc'], text: 'Eerste Esc laat de muis los, een tweede sluit deze lijst' },
         ],
       },
       {
@@ -535,7 +538,7 @@ export const CONTROLS = {
       {
         title: 'Vechter kiezen', rows: [
           { keys: [['A', 'D'], ['←', '→']], text: 'Andere vechter' },
-          { keys: ['Spatie', 'J', 'Klik'], text: 'Klaar' },
+          { keys: ['Spatie', 'J', 'Z', 'Enter', 'Klik'], text: 'Klaar' },
         ],
       },
       {

@@ -158,6 +158,8 @@ export function createGame() {
     };
     const up = () => release();
     const keyDown = (e) => {
+      // Like core/input.js: Space/Enter on a focused button (HUD, dialogs) belongs to that button.
+      if ((e.code === 'Space' || e.code === 'Enter') && e.target?.closest?.('button, a, dialog')) return;
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       keys.add(e.code);

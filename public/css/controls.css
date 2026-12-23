@@ -48,7 +48,8 @@
   border-radius: var(--radius-sm); box-shadow: var(--shadow);
   animation: ctl-in 0.18s ease-out;
 }
-.ctl-overlay.is-flash { border-color: var(--cyan); }
+/* The first-time flash never catches a click or tap: the game (joystick, touch buttons) stays usable. */
+.ctl-overlay.is-flash { border-color: var(--cyan); pointer-events: none; }
 .ctl-overlay.is-flash::after {
   content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--cyan);
   animation: ctl-countdown 6s linear forwards;
@@ -62,5 +63,19 @@
 }
 .ctl-overlay__close:hover { border-color: var(--cyan); }
 @media (hover: none) { .ctl-overlay__hint { visibility: hidden; } }
+/* Touch screens: compact, in the right half (the joystick has the left half)
+   and above the touch buttons at the bottom right. */
+@media (pointer: coarse) {
+  .ctl-overlay {
+    width: min(320px, 48%); max-height: min(40%, calc(100% - 250px)); padding: 10px 12px 12px;
+    top: calc(52px + env(safe-area-inset-top));
+  }
+  .ctl-overlay__head { margin-bottom: 8px; }
+  .ctl-overlay .ctl { gap: 8px; }
+  .ctl-overlay .ctl__groups { gap: 10px; }
+  .ctl-overlay .ctl__row { font-size: 0.8rem; }
+  .ctl-overlay .ctl__rows { row-gap: 4px; }
+  .ctl-overlay .ctl__key { font-size: 0.7rem; }
+}
 @keyframes ctl-in { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes ctl-countdown { to { width: 0; } }

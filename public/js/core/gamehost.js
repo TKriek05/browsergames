@@ -136,6 +136,14 @@ export class GameHost {
     this.view.canvas.focus?.();
   }
 
+  // Keyboard back to the game after the controls overlay closes: the canvas
+  // when it takes focus (board games), otherwise away from the HUD button.
+  _focusGame() {
+    const canvas = this.view?.canvas;
+    if (canvas && canvas.tabIndex >= 0) canvas.focus({ preventScroll: true });
+    else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  }
+
   _buildDom(start) {
     const game = getGame(start.game);
     clear(this.root);
@@ -163,7 +171,7 @@ export class GameHost {
       muteBtn,
     );
     // Controls overlay (only for games with a list in shared/controls.js).
-    const controls = createControlsOverlay(start.game);
+    const controls = createControlsOverlay(start.game, { focusGame: () => this._focusGame() });
     if (controls) {
       hud.append(controls.button);
       this.cleanups.push(() => controls.destroy());
