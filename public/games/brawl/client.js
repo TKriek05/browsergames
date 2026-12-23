@@ -434,7 +434,7 @@ export function createGame() {
       scene?.update(dt);
       core.beep();
       for (const f of info) f.jolt = Math.max(0, f.jolt - dt);
-      const upKey = input.pressed('up'); // before sample(): that clears quick taps
+      const upKey = input.pressed('up'); // held, or tapped since the last sample (steer.js finds the press)
       const inp = input.sample();
       const L = core.latest;
       if (!L) return;

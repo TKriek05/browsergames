@@ -117,6 +117,62 @@ test('a shield blocks blows but not grabs; mashing gets you out sooner', () => {
   assert.ok(heldFor(true) < still * 0.6);
 });
 
+test('mashing is capped: even pressing everything every tick takes a while at 0%', () => {
+  const t = duel();
+  press(t.room, t.game, t.a, { b: BTN.L }, 8);
+  assert.equal(t.b.s.act, ACT.HELD);
+  let n = 0;
+  while (t.b.s.act === ACT.HELD && n < 200) {
+    // A new button and the stick to the other side, every single tick.
+    tick(t.room, t.game, new Map([[t.b, { ax: n % 2 ? 1 : -1, b: n % 2 ? BTN.A : BTN.B }]]));
+    n++;
+  }
+  assert.ok(n > 8, `out after ${n} ticks`);
+  assert.ok(n < 30, `mashing helps: ${n}`);
+});
+
+test('bots mash out at their own pace; a training dummy just hangs', () => {
+  const heldFor = (level, mode) => {
+    const players = [human(0), bot(1, level)];
+    const { room, game } = start(players, mode ? { mode } : {});
+    const [a, b] = game.ents;
+    toPlay(room, game);
+    let total = 0;
+    for (let r = 0; r < 6; r++) {
+      put(game, a, -6);
+      put(game, b, -6 + FIGHTERS[a.fighter].w + FIGHTERS[b.fighter].w + 0.6, -1);
+      b.pct = 60;
+      tick(room, game, new Map(), 14);
+      press(room, game, a, { b: BTN.L }, 8);
+      if (b.s.act !== ACT.HELD) continue;
+      let n = 0;
+      while (b.s.act === ACT.HELD && n < 200) {
+        tick(room, game, new Map());
+        n++;
+      }
+      total += n;
+      tick(room, game, new Map(), 40);
+    }
+    return total;
+  };
+  const easy = heldFor('easy');
+  const hard = heldFor('hard');
+  assert.ok(hard < easy * 0.8, `easy ${easy}, hard ${hard}`);
+  // The dummy: the hold only runs down by itself.
+  const { room, game } = start([human(0), bot(1, 'hard')], { mode: 'training' });
+  const [a, b] = game.ents;
+  toPlay(room, game);
+  put(game, a, -6);
+  put(game, b, -6 + FIGHTERS[a.fighter].w + FIGHTERS[b.fighter].w + 0.6, -1);
+  b.pct = 0;
+  tick(room, game, new Map(), 14);
+  press(room, game, a, { b: BTN.L }, 8);
+  assert.equal(b.s.act, ACT.HELD);
+  const hold = a.s.hold;
+  tick(room, game, new Map(), 5);
+  assert.equal(a.s.hold, hold - 5, 'no mashing from the dummy');
+});
+
 test('the combo counter: hits in hitstun add up, a fresh hit starts at one', () => {
   const { room, game, a, b } = duel(0, 1);
   // Wekker's jab 1-2-3 keeps the other in hitstun all the way.
@@ -162,9 +218,38 @@ test('the alarm clock\'s snooze catches a blow and strikes back', () => {
   const { room, game, a, b } = duel(1, 0); // a Kabouter, b Wekker
   press(room, game, b, { ay: 1, b: BTN.B, hold: true }, 3);
   assert.equal(b.s.act, ACT.DSPEC);
-  press(room, game, a, { ax: 1, b: BTN.A }, 14);
+  const x0 = a.s.x;
+  let hits = 0;
+  let pct = a.pct;
+  for (let i = 0; i < 24; i++) {
+    tick(room, game, new Map([[a, i === 0 ? { ax: 1, b: BTN.A } : {}]]));
+    if (a.pct > pct) hits++;
+    pct = a.pct;
+    if (b.s.hit) {
+      // Keep the one who was caught right in front of the strike: it still lands only once.
+      a.s.x = x0;
+      a.s.y = 0;
+      a.s.vx = a.s.vy = 0;
+    }
+  }
   assert.equal(b.pct, 0, 'countered');
   assert.ok(a.pct > 0 && a.lastBy === b);
+  assert.equal(hits, 1, 'the counter strikes once');
+});
+
+test('a hit confirms only the move that hit, not one started since', () => {
+  const { room, game, a, b } = duel();
+  press(room, game, a, { b: BTN.A }, 1);
+  // Queue a hit for the jab, then switch a to another attack before the hits are applied.
+  const h = FIGHTERS[a.fighter].moves[ACT.JAB1].hits[0];
+  a.s.act = ACT.FTILT;
+  a.s.hit = 0;
+  game._damage(a, b, h, ACT.JAB1, 0, 3, 1);
+  assert.equal(a.s.hit, 0);
+  a.s.act = ACT.JAB1;
+  game._damage(a, b, h, ACT.JAB1, 0, 3, 1);
+  assert.equal(a.s.hit, 1);
+  assert.ok(room);
 });
 
 test('the kettle\'s armour takes the damage of a light blow but keeps going', () => {

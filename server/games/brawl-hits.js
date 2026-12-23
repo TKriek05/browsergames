@@ -57,6 +57,8 @@ export const hitMethods = {
     if (vm && vm.counter && !v.s.hit && v.s.t >= vm.counter[0] && v.s.t < vm.counter[1]) {
       // Caught: the counter strikes back at once, a bit harder than the blow.
       countered(v.s, vm.counter[1] + 1);
+      v.mask |= 1 << a.player.slot; // struck once: the strike's own circle may not hit the same one again
+      v.swT = v.s.t;
       const c = vm.hits[0];
       this._damage(v, a, c, vm.act, 0, Math.max(c.dmg, h.dmg * 1.3), a.s.x > v.s.x ? 1 : -1);
       return;
@@ -79,7 +81,8 @@ export const hitMethods = {
     const stale = staleFactor(a.recent, act);
     a.recent[a.recentAt] = act;
     a.recentAt = (a.recentAt + 1) % STALE_N;
-    confirm(a.s);
+    // Opens the cancels of the move that hit, not of one started since (more inputs per tick).
+    if (a.s.act === act) confirm(a.s);
     const mult = rage(a.pct) * (0.7 + 0.3 * stale) * (a.buff === BUFF.HAMMER ? ITEMS.HAMMER_KB : 1);
     let speed = knockback(h, v.pct, ch, FIGHTERS[v.fighter].weight, mult);
     if (v.buff === BUFF.WRAP) speed *= ITEMS.WRAP_KB;
@@ -165,11 +168,17 @@ export const hitMethods = {
     }
   },
 
-  // Mashing out of a grab: every press takes time off the hold.
+  // Mashing out of a grab: a press counts when it is new (a button that was up, or the
+  // stick thrown to the other side), and at most one every MASH_GAP ticks: nobody, bot or
+  // human, gets out in a handful of ticks.
   _mash(e, buttons, ax) {
     const side = ax > 0.5 ? 1 : ax < -0.5 ? -1 : 0;
-    const press = (buttons & ~e.s.prev & 63) !== 0 || side !== e.mashSide;
-    e.mashSide = side;
-    if (press && e.heldBy && e.heldBy.s.act === ACT.HOLD) e.heldBy.s.hold = Math.max(1, e.heldBy.s.hold - BRAWL.MASH);
+    const fresh = (buttons & ~e.mashBtn & 63) !== 0 || (side !== 0 && side === -e.mashSide);
+    e.mashBtn = buttons;
+    if (side) e.mashSide = side;
+    if (e.mashCool > 0) e.mashCool--;
+    if (!fresh || e.mashCool > 0) return;
+    e.mashCool = BRAWL.MASH_GAP;
+    if (e.heldBy && e.heldBy.s.act === ACT.HOLD) e.heldBy.s.hold = Math.max(1, e.heldBy.s.hold - BRAWL.MASH);
   },
 };

@@ -594,3 +594,30 @@ test('shared code has no engine-dependent maths', () => {
   const h = KAB.moves[ACT.FTILT].hits[0];
   assert.ok(Math.abs(h.ux - 0.819152) < 1e-6 && Math.abs(h.uy - 0.573576) < 1e-6); // 35°
 });
+
+test('no fighter leaves through the top with its own jumps and recovery, from the highest place it can stand', () => {
+  const MARGIN = 1.5; // a rising platform adds a little
+  for (const S of BRAWL_STAGES) {
+    let top = Math.max(...S.solids.map((f) => f.y));
+    for (const p of S.plats) for (let k = 0; k < 2000; k++) top = Math.max(top, platY(p, k));
+    const flat = { ...S, solids: [{ x0: -50, x1: 50, y: 0, b: -2 }], plats: [] };
+    for (const F of FIGHTERS) {
+      let rise = 0;
+      // Every timing of the air jumps and of the up special (stick held up all the way).
+      for (let g = 2; g < 20; g++) {
+        for (let u = 0; u < 70; u++) {
+          const s = createFighter();
+          placeFighter(s, F, 0, 0, 1, 0);
+          for (let i = 0; i < 100; i++) {
+            let b = 0;
+            for (let j = 0; j <= F.airJumps; j++) if (i === j * g) b |= BTN.X;
+            if (i === u) b |= BTN.B;
+            stepFighter(s, flat, F, 0, -1, b);
+            if (s.y > rise) rise = s.y;
+          }
+        }
+      }
+      assert.ok(top + rise + MARGIN < BLAST.T, `${S.id} ${F.id}: ${top} + ${rise.toFixed(2)} reaches the top`);
+    }
+  }
+});

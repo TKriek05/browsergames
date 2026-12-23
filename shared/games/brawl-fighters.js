@@ -10,7 +10,7 @@ import { OWN } from './brawl-specials.js';
 export { ACT, isAttack, isSmash, isAerial, isSpecial, isThrow } from './brawl-moves.js';
 
 const SPECS = [
-  { id: 'wekker', name: 'Wekker', line: 'Licht en snel, drie sprongen', weight: 84, run: 11.5, air: 10, jump: 18.5, jump2: 17, airJumps: 2, grav: 1.5, w: 0.6, h: 1.9, reach: 0.95, power: 0.88, slow: -1, heavy: 0, land: -1 },
+  { id: 'wekker', name: 'Wekker', line: 'Licht en snel, drie sprongen', weight: 84, run: 11.5, air: 10, jump: 18.5, jump2: 16.5, airJumps: 2, grav: 1.5, w: 0.6, h: 1.9, reach: 0.95, power: 0.88, slow: -1, heavy: 0, land: -1 },
   { id: 'kabouter', name: 'Kabouter', line: 'Allrounder met een schep', weight: 100, run: 9.8, air: 9, jump: 18, jump2: 17, airJumps: 1, grav: 1.5, w: 0.6, h: 2.1, reach: 1.08, power: 1, slow: 0, heavy: 0, land: 0 },
   { id: 'ketel', name: 'Fluitketel', line: 'Zwaar, slaat hard, pantser', weight: 128, run: 8, air: 7.8, jump: 19, jump2: 18, airJumps: 1, grav: 1.6, w: 0.8, h: 1.9, reach: 1.05, power: 1.2, slow: 1, heavy: 1, land: 2 },
   { id: 'bezem', name: 'Bezem', line: 'Ver bereik, zweeft, licht', weight: 80, run: 9.2, air: 9.8, jump: 17, jump2: 16, airJumps: 1, grav: 1.25, w: 0.5, h: 2.4, reach: 1.28, power: 0.96, slow: 0, heavy: 0, land: 0 },

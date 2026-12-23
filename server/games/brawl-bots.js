@@ -106,7 +106,7 @@ export function stepBrawlBot(e, game) {
   const s = e.s;
   if (b.home === null) b.home = s.x;
   // Things that cannot wait for the next think.
-  if (s.act === ACT.HELD) return mash(b, game.rng);
+  if (s.act === ACT.HELD) return b.dummy ? still(b) : mash(b, game.rng);
   if (s.act === ACT.HURT) return hurt(b, e, game);
   b.teched = false;
   if (s.act === ACT.HOLD) return throwIt(b, e, game);
@@ -192,11 +192,20 @@ function idle(b, s) {
   b.ax = d > 0.8 ? 0.6 : d < -0.8 ? -0.6 : 0;
 }
 
-// Held: mash out (stick from side to side and buttons).
+// Held: mash out. cfg.mash = the chance per tick of a new press (stick to the other side,
+// now and then a button), so the level sets the pace.
 function mash(b, rng) {
-  b.ax = b.ax > 0 ? -1 : 1;
-  b.buttons = rng() < b.cfg.mash ? (b.buttons ? 0 : BTN.A) : 0;
   b.press = 0;
+  b.buttons = 0;
+  if (rng() >= b.cfg.mash) return b;
+  b.ax = b.ax > 0 ? -1 : 1;
+  if (rng() < 0.5) b.buttons = BTN.A;
+  return b;
+}
+
+// A training dummy just hangs there.
+function still(b) {
+  b.ax = b.ay = b.buttons = b.press = 0;
   return b;
 }
 

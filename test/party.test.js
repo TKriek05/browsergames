@@ -369,3 +369,11 @@ test('party messages are validated', async () => {
   assert.equal(room.party.length, 5);
   host.close();
 });
+
+test('practice (training) does not count in a tournament', () => {
+  const t = newTournament(2);
+  assert.deepEqual(scoreGame(t, 'brawl', { ...results('a', 'b'), practice: true }), []);
+  assert.equal(t.played, 0);
+  assert.deepEqual(t.standings, {});
+  assert.equal(t.done, false);
+});

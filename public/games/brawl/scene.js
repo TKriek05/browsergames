@@ -253,7 +253,7 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
         const y = p.y + LIFT + (bomb ? 0.5 : 0.95 + (calm ? 0 : Math.sin(time * 3) * 0.12));
         const j = item.lit && !calm ? Math.sin(time * 60) * 0.05 : 0;
         compose(M, p.x + j, y, 0, bomb || calm ? 0.5 : time * 1.6);
-        put(items[item.kind], undefined, 1, item.lit ? 0.25 + 0.25 * Math.sin(time * 20) : 0);
+        put(items[item.kind], undefined, 1, item.lit ? (calm ? 0.35 : 0.25 + 0.25 * Math.sin(time * 20)) : 0); // calm: lit, but no blinking
         if (bomb) fx.fuse(p.x + 0.15, y - LIFT + 0.85);
         else if (!calm && Math.random() < 0.2) fire.spawn(p.x + (Math.random() - 0.5), p.y + LIFT + 0.4, 0.3, 0, 1.2, 0, 0.7, '#ffe9a8', 0.16, 0, 1);
       }

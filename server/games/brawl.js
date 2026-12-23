@@ -64,7 +64,7 @@ class BrawlGame extends ArcadeGame {
       lives: this.lives, kos: 0, falls: 0, out: 0,
       mask: 0, swT: -1, hazCool: 0, lastBy: null, lastAt: -Infinity,
       combo: 0, recent: new Uint8Array(STALE_N), recentAt: 0,
-      holding: null, heldBy: null, inAx: 0, inAy: 0, mashSide: 0,
+      holding: null, heldBy: null, inAx: 0, inAy: 0, mashSide: 0, mashBtn: 0, mashCool: 0,
       bot: createBrawlBot(player.botLevel, this.training),
     };
     if (this.phase === ARCADE_PHASE.PLAY && this.mode === BRAWL.MODE.LIVES) {
@@ -370,6 +370,7 @@ class BrawlGame extends ArcadeGame {
       title: this.training ? 'Training Rammelrand' : 'Uitslag Rammelrand',
       columns: [...(this.teams ? ['Team'] : []), 'Vechter', time ? 'Punten' : 'Levens', 'Eraf geslagen', 'Gevallen'],
       rows,
+      ...(this.training ? { practice: true } : {}), // no tournament win or points for practice
     };
   }
 }

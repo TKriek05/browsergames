@@ -74,7 +74,7 @@ export const BRAWL_STAGES = [
 export const stageIndex = (id) => BRAWL_STAGES.findIndex((s) => s.id === id);
 
 // Out of these bounds = out of the round (a life lost).
-export const BLAST = { L: -25, R: 25, T: 20, B: -12 };
+export const BLAST = { L: -25, R: 25, T: 21, B: -12 }; // T: above every fighter's own best recovery (test)
 export const SPAWN_X = [-7.5, 7.5, -4.2, 4.2, -9.4, 9.4]; // by order of play
 export const RESPAWN_Y = 9;
 

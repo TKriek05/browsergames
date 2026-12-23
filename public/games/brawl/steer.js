@@ -20,6 +20,7 @@ export function createSteer() {
   const mouse = { x: 0, y: 0, down: false, held: 0, left: 0, dx: 0, dy: 0, prev: 0, special: false, lastAct: 0 };
   const ctl = { ax: 0, ay: 0, buttons: 0 };
   let upWait = 0; // ticks the W/↑ jump is still waiting
+  let upWas = false; // W/↑ held last tick: only a new press starts the wait
 
   return {
     mouse,
@@ -27,6 +28,7 @@ export function createSteer() {
       mouse.held = mouse.left = 0;
       mouse.down = false;
       upWait = 0;
+      upWas = false;
     },
     // A left-button press on the game (not during the choice of fighter).
     press(alt) {
@@ -38,7 +40,7 @@ export function createSteer() {
       mouse.down = false;
     },
 
-    // inp: Input.sample(); upKey: W/↑ newly pressed; keyboard: last source was the keyboard;
+    // inp: Input.sample(); upKey: W/↑ is down (held); keyboard: last source was the keyboard;
     // s: your predicted fighter state.
     steer(inp, upKey, keyboard, s) {
       let { ax, ay } = inp;
@@ -47,10 +49,11 @@ export function createSteer() {
         // Diagonals at full speed; W/↑ jumps unless an attack key comes with it.
         ax = Math.abs(ax) > 0.5 ? Math.sign(ax) : 0;
         ay = Math.abs(ay) > 0.5 ? Math.sign(ay) : 0;
-        if (upKey) upWait = JUMP_GRACE;
+        if (upKey && !upWas) upWait = JUMP_GRACE; // only on the press, not while held
+        upWas = !!upKey;
         if (upWait > 0) {
-          if (b & ATTACKS) upWait = 0;
-          else if (--upWait === 0 && ay < 0) b |= BTN.X;
+          if (b & ATTACKS) upWait = 0; // an up attack instead (the stick stays up for its direction)
+          else if (--upWait === 0) b |= BTN.X; // a tap shorter than the wait still jumps
         }
       }
       // Mouse: decide on release (attack) or after holding (smash); aim at the cursor.

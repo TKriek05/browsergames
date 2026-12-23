@@ -33,7 +33,7 @@ export const BRAWL = {
   DI: 0.27, // tan(15°): how far holding a direction bends a launch
   RAGE: 1 / 1500, RAGE_CAP: 150, // your own damage adds up to +10% knockback
   ARMOR_KB: 32, // armour shrugs off launches slower than this
-  HOLD_T: 34, HOLD_PCT: 0.35, HOLD_MAX: 100, MASH: 4, // grabs: how long, and what mashing takes off
+  HOLD_T: 34, HOLD_PCT: 0.35, HOLD_MAX: 100, MASH: 4, MASH_GAP: 3, // grabs: how long, what a press takes off, ticks between presses
 };
 // Stale moves: the more often a move hit in your last 9 hits, the less it does.
 export const STALE = [1, 0.92, 0.85, 0.79, 0.74, 0.7, 0.67, 0.65, 0.63, 0.62];
