@@ -24,6 +24,7 @@ import { createGameCanvas } from './canvas.js';
 import { createLoop } from './loop.js';
 import { Input, isTouchDevice } from './input.js';
 import { createTouchControls } from './touch.js';
+import { createControlsOverlay } from '../controls-panel.js';
 import * as sfx from './audio.js';
 import * as music from './music.js';
 import { h, clear, prefersReducedMotion, confirmDialog } from './ui.js';
@@ -161,6 +162,12 @@ export class GameHost {
       musicBtn,
       muteBtn,
     );
+    // Controls overlay (only for games with a list in shared/controls.js).
+    const controls = createControlsOverlay(start.game);
+    if (controls) {
+      hud.append(controls.button);
+      this.cleanups.push(() => controls.destroy());
+    }
     if (document.fullscreenEnabled) {
       hud.append(h('button', {
         class: 'hud__btn', type: 'button', 'aria-label': 'Volledig scherm',
@@ -184,6 +191,7 @@ export class GameHost {
 
     this.stage = h('div', { class: 'game__stage' });
     this.root.append(hud, this.stage);
+    if (controls) this.root.append(controls.panel);
     if (game?.kind === 'realtime') {
       this.root.append(h('p', { class: 'game__rotate-hint', 'aria-hidden': 'true' }, 'Tip: draai je telefoon voor een groter beeld'));
     }

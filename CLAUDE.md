@@ -247,7 +247,17 @@ en `createGame()` → `mount(view, net, ctx)`, `onSnapshot(snap)`, `onEvent?`, `
 
 Nieuwe game: limiet in `GAME_LIMITS`, catalogus-entry (`available: true`) in `shared/catalog.js`,
 thumbnail in `public/js/thumbs.js`, muziektrack in `GAME_MUSIC` (`public/js/core/music-tracks.js`), server- en
-clientmodule, tests.
+clientmodule, tests. Ingewikkelder besturing: een entry in `shared/controls.js`.
+
+## Besturing (lijst per game)
+
+- `shared/controls.js`: per game-id `{ groups: [{ title, device?, rows: [{ keys, text }] }], tips? }` (formaat bovenin
+  het bestand). Alleen games met ingewikkelder besturing; zonder entry toont de lobby de korte catalogustekst `controls`.
+- `public/js/controls-panel.js` toont dezelfde lijst als blok in de lobby (`controlsBlock`) en als overlay tijdens het
+  spel (`createControlsOverlay`, gemount door `gamehost.js`): HUD-knop "Besturing", H of ? opent/sluit, Esc sluit, het spel
+  loopt door. De eerste keer per game flitst hij 6 s open (`local 'controlsSeen'`). De touch-groep alleen op touch-apparaten.
+- Verander je de besturing van een game (`meta.keys`, `touchButtons`, eigen toets- of muishandlers)? Werk de entry bij.
+  `test/controls-list.test.js` controleert de structuur en dat genoemde touchknoppen in de client bestaan.
 
 ## Muziek
 

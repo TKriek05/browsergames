@@ -9,6 +9,7 @@ import { checkCanStart } from '../../shared/lobbyrules.js';
 import { h, clear, preserveFocus, toast, copyText, dialog } from './core/ui.js';
 import { PARTY_MODE_LABELS } from '../../shared/party.js';
 import { PartyUi } from './party.js';
+import { controlsBlock } from './controls-panel.js';
 import { createQr, drawQr } from './core/qr.js';
 import { local } from './core/storage.js';
 import * as sfx from './core/audio.js';
@@ -159,7 +160,9 @@ export class Lobby {
         }, 'Vul lege plekken met bots'),
       );
     }
-    if (game.controls) settingsPanel.append(h('p', { class: 'muted small' }, `Besturing: ${game.controls}`));
+    const controls = controlsBlock(room.game);
+    if (controls) settingsPanel.append(controls);
+    else if (game.controls) settingsPanel.append(h('p', { class: 'muted small' }, `Besturing: ${game.controls}`));
 
     wrap.append(h('div', { class: 'lobby__grid' }, playersPanel, settingsPanel));
     const grid = this.party.gameGrid(room);
