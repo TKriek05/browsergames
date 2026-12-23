@@ -185,17 +185,28 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   kanten vliegen het met `bulletAt`. De kijktijd reist mee in het `aim`-veld van de input (`viewTimeToAim`); de server test
   kogels tegen de teruggespoelde doelen (`dogfight-shots.js`; `LagHistory` bewaart z en in `w` of het doel onraakbaar was).
 - **Rammelrand** (`brawl`): platform-vechtgame in zijaanzicht (x opzij, y omhoog; 3D-client met vaste, zoomende camera).
-  Podia, bewegende plankjes en gevaren (lamp, stempels, regenwater) in `shared/maps/brawl-stages.js` als pure functie van
-  de podiumtick k = de tick in de snapshotkop, dus gratis. Vechters en aanvallen (hitcirkel, startup/actief/herstel, terugslag)
-  als data in `shared/games/brawl-fighters.js`, fysica in `shared/physics/brawl.js` (stand op 1/256, exact over de lijn, eigen
-  klok `s.k` per vechter zoals Tuimelrace, `MAX_BEHIND` 10). Alleen bewegen en acties zijn voorspeld; treffers, schade,
-  terugslag (`knockback`), hitstun, power-ups en gevaar-treffers beslist de server (`launch`/`block` schrijven de uitkomst
-  in de staat). Treffers gaan via `LagHistory` met de kijktijd in `aim`; alle treffers van een tick tegelijk (ruilen kan).
-  Snapshot per ontvanger (`viewOf`): anderen 7 bytes, jijzelf 21; timer, levens, punten en gekozen vechter 1×/s of bij
-  wijziging. Vechter kiezen in het aftellen met `{ pick, ok }` (`onAction`). Bots (`server/games/brawl-bots.js`) kennen de
-  anderen alleen via `BotEyes` (plek, actie, schade, bescherming van reactietijd geleden), nooit via `o.s`. Anderen worden
-  getekend waar de server ze beoordeelt (`placeOther` in `view.js`), ook op een bewegend plankje. Nieuwe vechter: `SPECS` + model in `public/games/brawl/models.js` + `icon`
-  in `hud.js` (max. 4 op de draad: 2 bits); nieuw podium: `BRAWL_STAGES` + set in `sets.js` (vaste vloeren + plankjes ≤ 7).
+  Podia, bewegende plankjes en gevaren (lamp, stempels, regenwater, wind, trein) in `shared/maps/brawl-stages.js` als pure
+  functie van de podiumtick k = de tick in de snapshotkop, dus gratis. **Moveset als frame data:** actie-id's en de normale
+  aanvallen in `shared/games/brawl-moves.js` (formaat bovenin: `hits` met venster f0–f1, eventueel bewegende cirkel x1/y1,
+  `both`, `every` voor multi-hit; `cancel`/`jc`/`dc` = cancel-vensters die alleen na een treffer gelden, `iasa`, `land`,
+  `charge`, `helpless`, `once`, `dive`, `armor`, `counter`, `fx`), specials per vechter in `brawl-specials.js`, de zes vechters
+  met hun schaling (`reach`/`power`/`slow`/`heavy`/`land`) in `brawl-fighters.js`. Knoppen: A aanval, R smash, B speciaal,
+  L grijpen, Y schild/ontwijken/tech, X springen; aanval kiezen gebeurt in `startAction` (`shared/physics/brawl-act.js`) uit
+  richting + lucht/grond, met inputbuffer, dash (dubbeltik) en jab-ketting. Fysica in `shared/physics/brawl.js` (stand op
+  1/256, exact over de lijn, eigen klok `s.k` per vechter zoals Tuimelrace, `MAX_BEHIND` 10). Alleen bewegen en acties zijn
+  voorspeld; treffers, schade, terugslag (`knockback`: (kb + kg·%)·lading·gewicht, DI ±15°, rage, stale moves over de laatste
+  9 treffers), hitstun, combo-teller, grijpen/gooien, items en gevaar-treffers beslist de server (`server/games/brawl-hits.js`,
+  `brawl-items.js`); die schrijft de uitkomst in de staat (`launch`/`block`/`confirm` voor de cancels/`grabbed`/`release`).
+  Treffers gaan via `LagHistory` met de kijktijd in `aim`; alle treffers van een tick tegelijk (ruilen kan).
+  Snapshot per ontvanger (`viewOf`): anderen 7 bytes (+1 combo-byte in hitstun), jijzelf volledig; actie 6 bits, tick 6 bits;
+  timer, levens, punten, modus en gekozen vechter 1×/s of bij wijziging. Vechter kiezen in het aftellen met `{ pick, ok }`.
+  Bots (`server/games/brawl-bots.js` + `brawl-bot-moves.js`: welke input welke move geeft, combo-routes, plannen per vechter)
+  kennen de anderen alleen via `BotEyes`, nooit via `o.s`; in training (`mode: 'training'`) staan ze als oefenpop. Client:
+  invoer in `steer.js` (W/↑ wacht 3 ticks op een aanvalstoets, muis: klik/vasthouden/Alt/Shift), houdingen per actie in
+  `poses.js`, effecten in `scene-fx.js`, comboteller in `view.js` (`comboTrack`). Anderen worden getekend waar de server ze
+  beoordeelt (`placeOther`). Nieuwe vechter: `SPECS` + `OWN` (specials) + model in `models.js` + icoon in `icons.js` + plan in
+  `brawl-bot-moves.js` (max. 8 op de draad: 3 bits); nieuw podium: `BRAWL_STAGES` + set in `sets.js`/`sets-extra.js`
+  (vaste vloeren + plankjes ≤ 7, max. 8 podia). Een test laat elke vechter elk podium halen en vanaf de rand terugkomen.
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 - **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen
   met beweging/kanteling/lopende band en gevaren veger/molen/hamer, periodes in hele ticks), fysica in

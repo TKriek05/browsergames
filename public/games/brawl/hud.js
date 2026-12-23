@@ -1,16 +1,21 @@
 // Rammelrand HUD: cards with damage and lives, the choice of fighter, banners,
 // and the plain 2D view for browsers without WebGL 2.
 import { drawText, measureText, roundRect } from '../../js/core/hudtext.js';
+import { icon } from './icons.js';
 import { ARCADE_PHASE } from '../common/arcade.js';
 import { FIGHTERS, isAttack } from '../../../shared/games/brawl-fighters.js';
-import { BRAWL, ITEM_NAMES } from '../../../shared/games/brawl.js';
+import { BRAWL, ITEM_NAMES, hitCentre } from '../../../shared/games/brawl.js';
 import { CARDS_UNTIL, PICK, DONE, TEAMS, pickX } from './view.js';
-import { HAZ, platX, platY, lampAt, stampAt, gushAt } from '../../../shared/maps/brawl-stages.js';
+import { HAZ, platX, platY, lampAt, stampAt, gushAt, windAt, trainAt } from '../../../shared/maps/brawl-stages.js';
+
+export { icon };
 
 const PAPER = '#f6ecd6';
 const INK = '#2b2028';
 const CARD = { W: 70, H: 31, GAP: 5 };
 
+const BUFF_LABEL = ['', 'hamer', 'plastic', 'ster'];
+const BUFF_HEX = ['', '#c4351f', '#2f7f9f', '#b8860b'];
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // Damage from calm to alarming.
@@ -21,70 +26,12 @@ function heat(pct) {
   return '#8d0f2c';
 }
 
-// Small drawing of a fighter, centred at (x, y), about 20 units high at s = 1.
-export function icon(ctx, i, x, y, s, color) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s, s);
-  ctx.lineWidth = 1.2;
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = color;
-  const dot = (cx, cy, r, fill) => {
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  };
-  const shape = (pts, fill) => {
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    pts.forEach(([px, py], n) => (n ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  };
-  if (i === 0) {
-    dot(-5, -6, 3.4, '#e8c566');
-    dot(5, -6, 3.4, '#e8c566');
-    dot(0, 1, 8, color);
-    dot(0, 1, 5.8, '#fff4d8');
-    ctx.beginPath();
-    ctx.moveTo(0, -2.6);
-    ctx.lineTo(0, 1);
-    ctx.lineTo(3, 2.4);
-    ctx.stroke();
-  } else if (i === 1) {
-    shape([[-6, 10], [6, 10], [4, 1], [-4, 1]], color);
-    dot(0, -1, 4.6, '#f0b894');
-    shape([[-4, 0], [4, 0], [0, 8]], '#f6f3ea');
-    shape([[-5.6, -3], [5.6, -3], [-1, -13]], color);
-  } else if (i === 2) {
-    ctx.beginPath();
-    ctx.arc(0, -3, 7, Math.PI, 0);
-    ctx.stroke();
-    shape([[6, 1], [12, -5], [10, -7], [5, -2]], color);
-    ctx.fillStyle = color;
-    roundRect(ctx, -8, -4, 16, 13, 5);
-    ctx.fill();
-    ctx.stroke();
-    dot(0, -5, 1.6, INK);
-  } else {
-    ctx.fillStyle = '#c48a4f';
-    ctx.fillRect(-1.2, -13, 2.4, 13);
-    ctx.strokeRect(-1.2, -13, 2.4, 13);
-    shape([[-7, 10], [7, 10], [4, 2], [-4, 2]], '#e3bd62');
-    shape([[-4.5, 3], [4.5, 3], [3.5, -3], [-3.5, -3]], color);
-  }
-  ctx.restore();
-}
-
 function stat(ctx, x, y, w, label, v, color) {
-  drawText(ctx, label, x, y, { color: INK, scale: 0.72 });
+  drawText(ctx, label, x, y, { color: INK, scale: 0.62 });
   ctx.fillStyle = 'rgba(43, 32, 40, 0.18)';
-  ctx.fillRect(x + 32, y + 2, w - 32, 3.4);
+  ctx.fillRect(x + 26, y + 2, w - 26, 3.4);
   ctx.fillStyle = color;
-  ctx.fillRect(x + 32, y + 2, (w - 32) * Math.max(0.08, Math.min(1, v)), 3.4);
+  ctx.fillRect(x + 26, y + 2, (w - 26) * Math.max(0.08, Math.min(1, v)), 3.4);
 }
 
 function drawPick(ctx, W, H, h) {
@@ -103,12 +50,12 @@ function drawPick(ctx, W, H, h) {
       ctx.strokeStyle = h.color;
       ctx.stroke();
     }
-    icon(ctx, i, x + PICK.W / 2, y + 23, 1.45, on ? h.color : '#a89c8c');
-    drawText(ctx, f.name, x + PICK.W / 2, y + 42, { color: INK, scale: 1.15, align: 'center' });
-    wrap(ctx, f.line, x + PICK.W / 2, y + 54, PICK.W - 10);
-    stat(ctx, x + 8, y + 73, PICK.W - 16, 'Snel', (f.run - 6.5) / 5, h.color);
-    stat(ctx, x + 8, y + 82, PICK.W - 16, 'Kracht', (f.power - 0.7) / 0.5, h.color);
-    stat(ctx, x + 8, y + 91, PICK.W - 16, 'Bereik', (f.reach - 0.75) / 0.53, h.color);
+    icon(ctx, i, x + PICK.W / 2, y + 23, 1.3, on ? h.color : '#a89c8c');
+    drawText(ctx, f.name, x + PICK.W / 2, y + 41, { color: INK, scale: 1.0, align: 'center' });
+    wrap(ctx, f.line, x + PICK.W / 2, y + 53, PICK.W - 8);
+    stat(ctx, x + 5, y + 73, PICK.W - 10, 'Snel', (f.run - 6.5) / 6, h.color);
+    stat(ctx, x + 5, y + 82, PICK.W - 10, 'Kracht', (f.power - 0.7) / 0.5, h.color);
+    stat(ctx, x + 5, y + 91, PICK.W - 10, 'Bereik', (f.reach - 0.75) / 0.53, h.color);
   });
   if (!h.ready) {
     ctx.fillStyle = h.color;
@@ -122,7 +69,7 @@ function drawPick(ctx, W, H, h) {
   const y = DONE.Y + DONE.H + 6;
   if (h.team) teamPlate(ctx, `Team ${TEAMS[h.team].name}`, W / 2, 50, h.team, 0.9);
   drawText(ctx, h.touch ? 'Tik op een kaart om te kiezen, daarna op Klaar' : 'A/D of klik = kiezen, spatie of de knop = klaar', W / 2, y, { color: PAPER, scale: 0.95, align: 'center', shadow: INK });
-  if (!h.touch) drawText(ctx, 'Spatie springen (2×)  ·  J slaan  ·  K vasthouden = zwaar  ·  Shift schild, met richting rollen  ·  muis: klik en houd vast', W / 2, y + 13, { color: PAPER, scale: 0.76, align: 'center', shadow: INK });
+  if (!h.touch) drawText(ctx, 'J aanval  ·  I smash  ·  K speciaal  ·  L grijpen  ·  Shift schild  ·  H = alle aanvallen en combo\'s', W / 2, y + 13, { color: PAPER, scale: 0.76, align: 'center', shadow: INK });
 }
 
 // A name (or team) on a plate in the team's colour, top at y. The letter tells
@@ -142,17 +89,14 @@ export function teamPlate(ctx, text, x, y, team, scale = 0.8) {
 function wrap(ctx, text, x, y, w) {
   const words = text.split(' ');
   let line = '';
-  ctx.save();
-  ctx.font = '700 6.4px system-ui, sans-serif';
   const lines = [];
   for (const word of words) {
-    if (line && ctx.measureText(`${line} ${word}`).width > w) {
+    if (line && measureText(`${line} ${word}`, 0.74) > w) {
       lines.push(line);
       line = word;
     } else line = line ? `${line} ${word}` : word;
   }
   lines.push(line);
-  ctx.restore();
   lines.slice(0, 2).forEach((l, i) => drawText(ctx, l, x, y + i * 8, { color: '#5a4a50', scale: 0.74, align: 'center' }));
 }
 
@@ -197,7 +141,7 @@ export function drawHud(ctx, W, H, h) {
     else drawText(ctx, `${c.pct}%`, x + 20 + jolt, y + 9.5, { color: heat(c.pct), scale: 1.55 });
     if (h.mode === BRAWL.MODE.LIVES) lives(ctx, x + 22, y + 25, c.lives, c.color);
     else drawText(ctx, `${c.score > 0 ? '+' : ''}${c.score}`, x + cw - 4, y + 13, { color: INK, scale: 1.1, align: 'right' });
-    if (c.strong || c.armour) drawText(ctx, c.strong ? 'veer' : 'plastic', x + cw - 4, y + 21, { color: c.strong ? '#c4351f' : '#2f7f9f', scale: 0.62, align: 'right' });
+    if (c.buff) drawText(ctx, BUFF_LABEL[c.buff], x + cw - 4, y + 21, { color: BUFF_HEX[c.buff], scale: 0.62, align: 'right' });
     ctx.globalAlpha = 1;
   });
 
@@ -212,7 +156,8 @@ export function drawHud(ctx, W, H, h) {
   }
   drawText(ctx, clock(Math.max(0, Math.ceil(h.left))), cx, 7, { color: h.left < 11 ? '#ffb09a' : PAPER, scale: 1.6, align: 'center', shadow: INK });
   h.feed.forEach((f, i) => drawText(ctx, f.text, W - 8, 8 + i * 11, { color: f.color, align: 'right', scale: 0.88, shadow: INK }));
-  if (h.phase === ARCADE_PHASE.END) drawText(ctx, 'Afgelopen!', cx, 72, { color: PAPER, scale: 3.4, align: 'center', shadow: INK });
+  if (h.killcam) drawText(ctx, 'K.O.!', cx, 58, { color: '#ffe3a1', scale: 4.4, align: 'center', shadow: INK });
+  else if (h.phase === ARCADE_PHASE.END) drawText(ctx, 'Afgelopen!', cx, 72, { color: PAPER, scale: 3.4, align: 'center', shadow: INK });
   else if (h.banner && h.now < h.banner.until) {
     drawText(ctx, h.banner.text, cx, 44, { color: h.banner.color, scale: 2.2, align: 'center', shadow: INK });
     if (h.banner.sub) drawText(ctx, h.banner.sub, cx, 66, { color: PAPER, scale: 1, align: 'center', shadow: INK });
@@ -220,17 +165,56 @@ export function drawHud(ctx, W, H, h) {
   else if (h.mine && !h.mine.alive && h.outOfIt) drawText(ctx, 'Je ligt eraf. Kijk wie er overblijft', cx, 26, { color: PAPER, align: 'center', shadow: INK });
 }
 
-export const itemText = (i) => [ITEM_NAMES[i], ['', '35% schade weg', 'Je klappen slaan harder', 'Je vliegt minder ver'][i]];
+export const itemText = (i) => [ITEM_NAMES[i], ['', '35% schade weg', 'Je klappen slaan harder', 'Je vliegt minder ver', '', 'Even onraakbaar'][i]];
+
+// The knockback arrow: which way a hard blow sends a fighter (vx, vy in world units, y up).
+export function drawKnock(ctx, x, y, vx, vy, alpha, color) {
+  const d = Math.hypot(vx, vy) || 1;
+  const ux = vx / d;
+  const uy = -vy / d;
+  const len = Math.min(64, 22 + d * 1.2);
+  const ex = x + ux * len;
+  const ey = y + uy * len;
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(x + ux * 14, y + uy * 14);
+  ctx.lineTo(ex, ey);
+  ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(ex + ux * 9, ey + uy * 9);
+  ctx.lineTo(ex - uy * 7, ey + ux * 7);
+  ctx.lineTo(ex + uy * 7, ey - ux * 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+// The combo counter over a fighter: hits, and the damage of the whole combo.
+export function drawCombo(ctx, x, y, hits, dmg, alpha, calm) {
+  ctx.globalAlpha = alpha;
+  const pop = calm ? 1 : 1 + Math.max(0, alpha - 0.85) * 1.2;
+  drawText(ctx, `${hits} hits`, x, y - 10, { color: hits >= 5 ? '#ffb347' : '#ffe3a1', scale: 1.5 * pop, align: 'center', shadow: INK });
+  drawText(ctx, `${Math.round(dmg)}%`, x, y + 4, { color: PAPER, scale: 0.95, align: 'center', shadow: INK });
+  ctx.globalAlpha = 1;
+}
 
 // Flat side view without WebGL 2.
 const hz = {};
+const hc = { x: 0, y: 0 };
 export function drawFallback(ctx, W, H, S, k, list, item) {
   const s = W / 52;
   const X = (x) => W / 2 + x * s;
   const Y = (y) => H * 0.66 - y * s;
-  ctx.fillStyle = { zolder: '#6b4a33', werkbank: '#8fa3a8', dakgoot: '#5f6f8c' }[S.id];
+  ctx.fillStyle = { zolder: '#6b4a33', werkbank: '#8fa3a8', dakgoot: '#5f6f8c', vensterbank: '#9cc7e0', speelkist: '#7a5638' }[S.id];
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = { zolder: '#b07a48', werkbank: '#d3ab6d', dakgoot: '#7fae9c' }[S.id];
+  ctx.fillStyle = { zolder: '#b07a48', werkbank: '#d3ab6d', dakgoot: '#7fae9c', vensterbank: '#efe9dc', speelkist: '#c9925a' }[S.id];
   for (const b of S.solids) ctx.fillRect(X(b.x0), Y(b.y), (b.x1 - b.x0) * s, (b.y - b.b) * s);
   for (const p of S.plats) ctx.fillRect(X(platX(p, k) - p.hw), Y(platY(p, k)), p.hw * 2 * s, 0.5 * s);
   const Z = S.hazard;
@@ -246,9 +230,23 @@ export function drawFallback(ctx, W, H, S, k, list, item) {
       ctx.fillStyle = hz.warn ? '#ff7a4d' : '#a33c2c';
       ctx.fillRect(X(x - Z.hw), Y(hz.y + Z.h), Z.hw * 2 * s, Z.h * s);
     });
-  } else if (gushAt(Z, k, hz).on) {
+  } else if (Z.type === HAZ.GUSH && gushAt(Z, k, hz).on) {
     ctx.fillStyle = '#cfeaf5';
     ctx.fillRect(X(hz.x - Z.hw), Y(Z.h), Z.hw * 2 * s, Z.h * s);
+  } else if (Z.type === HAZ.TRAIN && trainAt(Z, k, hz).on) {
+    ctx.fillStyle = '#c4351f';
+    ctx.fillRect(X(hz.x - Z.hw), Y(Z.h), Z.hw * 2 * s, Z.h * s);
+  } else if (Z.type === HAZ.WIND && windAt(Z, k, hz).on) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 8; i++) {
+      const yy = H * 0.1 + i * H * 0.07;
+      const xx = ((k * 9 * hz.dir + i * 61) % W + W) % W;
+      ctx.beginPath();
+      ctx.moveTo(xx, yy);
+      ctx.lineTo(xx - hz.dir * 24, yy);
+      ctx.stroke();
+    }
   }
   if (item) {
     const p = S.pads[item.pad];
@@ -260,11 +258,13 @@ export function drawFallback(ctx, W, H, S, k, list, item) {
     if (f.team) teamPlate(ctx, TEAMS[f.team].name, X(f.x), Y(f.y) + 2, f.team, 0.6);
     if (isAttack(f.act)) {
       const m = FIGHTERS[f.fighter].moves[f.act];
-      if (f.t >= m.start && f.t < m.end) {
+      for (const c of m.hits) {
+        if (c.throw || f.t < c.f0 || f.t >= c.f1) continue;
+        hitCentre(c, f.t, hc);
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(X(f.x + f.face * m.x), Y(f.y + m.y), m.r * s, 0, Math.PI * 2);
+        ctx.arc(X(f.x + f.face * hc.x), Y(f.y + hc.y), c.r * s, 0, Math.PI * 2);
         ctx.stroke();
       }
     }

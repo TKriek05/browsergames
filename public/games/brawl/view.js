@@ -1,10 +1,10 @@
 // Rammelrand: the parts of the client that are plain calculations (no DOM, no
-// canvas), so they can be tested: the layout of the choice of fighter and
-// where the others are shown.
-import { FIGHTERS } from '../../../shared/games/brawl-fighters.js';
+// canvas), so they can be tested: the layout of the choice of fighter, where
+// the others are shown, and the combo counter.
+import { ACT, FIGHTERS } from '../../../shared/games/brawl-fighters.js';
 import { lerp } from '../../js/core/interp.js';
 
-export const PICK = { W: 96, H: 104, GAP: 8, Y: 62 };
+export const PICK = { W: 72, H: 104, GAP: 6, Y: 62 };
 export const DONE = { W: 116, H: 24, Y: 171 }; // the "Klaar" button under the cards
 export const DONE_HIT = -2;
 export const CARDS_UNTIL = 2.2; // seconds left in the countdown when the cards go away
@@ -35,4 +35,24 @@ export function placeOther(q, ea, eb, t) {
   q.face = eb.face;
   q.act = eb.act;
   q.t = ea.act === eb.act && ea.t <= eb.t ? lerp(ea.t, eb.t, t) : eb.t;
+}
+
+export const COMBO_SHOW_S = 1.4; // the counter stays this long after the last hit
+
+// The combo counter of one fighter, from what the snapshots say: the server
+// counts hits in hitstun (e.combo), the damage is what came on since the combo
+// began. f keeps { pct (last seen), combo, comboFrom, comboHits, comboDmg, comboShow }.
+export function comboTrack(f, e, now) {
+  const inCombo = e.alive && (e.act === ACT.HURT || e.act === ACT.HELD) && e.combo > 0;
+  if (!inCombo) {
+    f.combo = 0;
+    return;
+  }
+  if (e.combo !== f.combo) {
+    if (e.combo === 1 || f.combo === 0 || e.combo < f.combo) f.comboFrom = Math.min(f.pct, e.pct);
+    f.combo = e.combo;
+  }
+  f.comboHits = e.combo;
+  f.comboDmg = Math.max(0, e.pct - f.comboFrom);
+  if (e.combo >= 2) f.comboShow = now + COMBO_SHOW_S;
 }

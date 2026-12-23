@@ -4,10 +4,14 @@
 import { MeshBuilder } from '../../js/gl/mesh.js';
 import { createRng } from '../../../shared/rng.js';
 import { lathe, bar } from './models.js';
+import { THEMES_EXTRA, SETS_EXTRA, platMeshExtra } from './sets-extra.js';
+
+export { trainMesh, curtainMesh } from './sets-extra.js';
 
 const DEEP = 2.3; // half depth of what you stand on
 
 export const THEMES = {
+  ...THEMES_EXTRA,
   zolder: {
     sky: ['#2c1f1a', '#4a3324'], fog: ['#3a281d', 46, 120],
     light: { dir: [-0.45, -1, -0.62], color: '#ffe0b0', ambient: '#8a705e' },
@@ -50,6 +54,7 @@ function star(m, x, y, z, r) {
 }
 
 const SETS = {
+  ...SETS_EXTRA,
   zolder(m, S, rnd) {
     // Plank wall with a round window, beams under the roof.
     for (let i = 0; i < 34; i++) {
@@ -235,6 +240,7 @@ export function buildSet(S) {
 
 // A platform with its top centre at (0, 0, 0).
 export function platMesh(S, i) {
+  if (S.id === 'vensterbank' || S.id === 'speelkist') return platMeshExtra(S, i);
   const p = S.plats[i];
   const w = p.hw * 2;
   const m = new MeshBuilder();

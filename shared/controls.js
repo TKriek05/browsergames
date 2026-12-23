@@ -517,22 +517,45 @@ export const CONTROLS = {
     groups: [
       {
         title: 'Bewegen', rows: [
-          { keys: [['A', 'D'], ['←', '→']], text: 'Lopen' },
-          { keys: ['Spatie', 'W', '↑'], text: 'Springen (nog een keer in de lucht)' },
+          { keys: [['A', 'D'], ['←', '→']], text: 'Lopen; twee keer tikken = rennen (dash)' },
+          { keys: ['Spatie'], text: 'Springen (in de lucht nog eens)' },
+          { keys: ['W', '↑'], text: 'Ook springen, tenzij je meteen een aanval erbij drukt' },
           { keys: ['S', '↓'], text: 'Door een plankje zakken; in de lucht: sneller vallen' },
         ],
       },
       {
-        title: 'Vechten', rows: [
-          { keys: ['J', 'Z', 'Enter'], text: 'Slaan (met ↑ of ↓ erbij: omhoog of omlaag)' },
-          { keys: ['K', 'X', 'E'], text: 'Zware klap: vasthouden om op te laden' },
-          { keys: ['Shift', 'L', 'C'], text: 'Schild; met een richting erbij: rollen' },
+        title: 'Aanvallen', rows: [
+          { keys: ['J', 'Z', 'Enter'], text: 'Aanval: los 1-2-3, met een richting een tilt, in de lucht een luchtaanval' },
+          { keys: ['I', 'V'], text: 'Smash in de richting die je vasthoudt; vasthouden = opladen' },
+          { keys: ['K', 'X'], text: 'Speciaal: los, opzij, omhoog (je recovery) of omlaag' },
+          { keys: ['L', 'C'], text: 'Grijpen; daarna een richting = gooien' },
+          { keys: ['Shift'], text: 'Schild; met een richting rollen, omlaag ontwijken, in de lucht wegduiken' },
+        ],
+      },
+      {
+        title: "Aanvallen & combo's", rows: [
+          { keys: [['J', 'J', 'J']], text: 'Jab-ketting: drie snelle stoten' },
+          { keys: [['D', 'D', 'J']], text: 'Rennen en slaan: dash-aanval' },
+          { keys: [['Shift', 'J']], text: 'Schild + aanval = grijpen' },
+          { keys: [['↑', 'J']], text: 'Omhoog slaan: zet een luchtcombo op' },
+          { keys: [['S', 'J']], text: 'Laag slaan; raakt hij, dan kun je er meteen een aanval achteraan doen' },
+          { keys: [['J', 'Spatie']], text: 'Raak? Spring meteen verder (jump-cancel) en sla in de lucht door' },
+          { keys: [['W', 'K']], text: 'Je weg terug naar het podium (daarna kun je even niets)' },
+        ],
+      },
+      {
+        title: 'Geraakt', rows: [
+          { keys: [['←', '→', '↑', '↓']], text: 'Stuur bij terwijl je wegvliegt (DI): vlieg minder ver' },
+          { keys: [['Shift']], text: 'Vlak voor je neerkomt: opvangen (tech) en meteen weer staan' },
+          { keys: [['A', 'D']], text: 'Wild heen en weer als je vastgehouden wordt: sneller los' },
         ],
       },
       {
         title: 'Muis en trackpad', device: 'mouse', rows: [
-          { keys: ['Klik'], text: 'Slaan naar de cursor' },
-          { keys: ['Klik vasthouden'], text: 'Zware klap naar de cursor' },
+          { keys: ['Klik'], text: 'Aanval naar de cursor' },
+          { keys: ['Klik vasthouden'], text: 'Smash naar de cursor (opladen zolang je vasthoudt)' },
+          { keys: ['⌥/Alt + klik'], text: 'Speciaal naar de cursor' },
+          { keys: ['Shift + klik'], text: 'Grijpen' },
         ],
       },
       {
@@ -543,13 +566,20 @@ export const CONTROLS = {
       },
       {
         title: 'Touch', device: 'touch', rows: [
-          { keys: ['Joystick'], text: 'Lopen en richten' },
+          { keys: ['Joystick'], text: 'Lopen en richten (de richting kiest de aanval)' },
           { keys: ['SPRING'], text: 'Springen' },
-          { keys: ['SLA'], text: 'Slaan' },
-          { keys: ['ZWAAR'], text: 'Zware klap' },
-          { keys: ['SCHILD'], text: 'Schild' },
+          { keys: ['SLA'], text: 'Aanval' },
+          { keys: ['SMASH'], text: 'Smash, vasthouden = opladen' },
+          { keys: ['SPECIAAL'], text: 'Speciaal' },
+          { keys: ['GRIJP'], text: 'Grijpen' },
+          { keys: ['SCHILD'], text: 'Schild en ontwijken' },
         ],
       },
+    ],
+    tips: [
+      'Hoe hoger je schade, hoe verder je vliegt. Dezelfde aanval steeds weer doet minder.',
+      'Raak je iemand, dan kun je de meeste aanvallen meteen afbreken met een nieuwe aanval, een sprong of een dash.',
+      'Training: oefen tegen bots die niet terugslaan, zonder tijd en zonder levens.',
     ],
   },
 };

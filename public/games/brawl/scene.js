@@ -5,17 +5,23 @@ import { createRenderer3D } from '../../js/gl/renderer.js';
 import { create, compose, multiply } from '../../js/gl/mat4.js';
 import { createParticles3D } from '../../js/gl/particles.js';
 import { ACT, FIGHTERS } from '../../../shared/games/brawl-fighters.js';
-import { BLAST, HAZ, platX, platY, lampAt, stampAt, gushAt } from '../../../shared/maps/brawl-stages.js';
-import { THEMES, buildSet, platMesh, lampMesh, stampMesh, gushMesh } from './sets.js';
-import { fighterBody, fighterStriker, glove, shoe, bubble, crescent, arrow, teamRing, itemMesh } from './models.js';
+import { BLAST, HAZ, platX, platY, lampAt, stampAt, gushAt, windAt, trainAt } from '../../../shared/maps/brawl-stages.js';
+import { BUFF, ITEM, ITEMS, hitCentre } from '../../../shared/games/brawl.js';
+import { THEMES, buildSet, platMesh, lampMesh, stampMesh, gushMesh, trainMesh, curtainMesh } from './sets.js';
+import { fighterBody, fighterStriker, glove, shoe, bubble, crescent, arrow, teamRing, itemMesh, bigHammer } from './models.js';
 import { createPose, pose } from './poses.js';
+import { createFx } from './scene-fx.js';
 
 const LIFT = 40;
 const TAU = Math.PI * 2;
 const FOV = 0.6;
 const TURN = 0.5; // fighters turn this much towards the camera
 const VIEW = { MIN_W: 21, PAD_X: 5, PAD_Y: 4.2, BOTTOM: 3.4 }; // units around the fighters
-const SPARK = ['#fff6d0', '#ffd45c', '#ff8a3c'];
+const ITEM_HEX = ['', '#d8a24a', '#c4351f', '#bfe6f5', '#3a3438', '#ffd45c'];
+// Which way the trail of a blow curls: up, down or along.
+const UP_ACTS = new Set([ACT.UTILT, ACT.USMASH, ACT.UAIR, ACT.USPEC, ACT.UTHROW]);
+const DOWN_ACTS = new Set([ACT.DAIR, ACT.DSPEC, ACT.DTHROW, ACT.POUND]);
+const KILLCAM_S = 1.4;
 const SIDES = [-1, 1];
 
 export function createBrawlScene(canvas, { reducedMotion: calm }) {
@@ -34,11 +40,14 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
   const slash = r.mesh(crescent());
   const mark = r.mesh(arrow());
   const band = r.mesh(teamRing());
-  const items = [null, r.mesh(itemMesh(1)), r.mesh(itemMesh(2)), r.mesh(itemMesh(3))];
+  const items = [null, 1, 2, 3, 4, 5].map((k) => (k ? r.mesh(itemMesh(k)) : null));
+  const hammer = r.mesh(bigHammer());
   const anims = Array.from({ length: 8 }, () => ({
     x: 0, y: 0, yaw: null, phase: 0, run: 0, spin: 0, vy: 0, vx: 0, flash: 0, stop: 0, air: false, seen: 0, pose: createPose(),
+    held: 0, kick: 0, kbT: 0,
   }));
-  const po = { act: 0, t: 0, move: null, run: 0, phase: 0, air: false, vy: 0, spin: 0, time: 0, calm };
+  const po = { act: 0, t: 0, move: null, run: 0, phase: 0, air: false, vy: 0, vx: 0, spin: 0, time: 0, calm, ch: 0, ll: 6 };
+  const hc = { x: 0, y: 0 };
   const hz = {};
   const cam = { x: 0, y: 3, d: 46, ready: false };
   const box = { x0: 0, x1: 0, y0: 0, y1: 0, n: 0 };
@@ -50,8 +59,11 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
   let time = 0;
   let dt = 0;
   let last = performance.now();
-  let shake = 0;
   let lastWarn = false;
+  let curtain = null;
+  let sway = 0; // the curtain in the wind
+  const kill = { t: 0, x: 0, y: 0 }; // the deciding blow: the camera goes there for a moment
+  const fx = createFx(fire, smoke, LIFT, calm, () => (S?.id === 'dakgoot' ? '#e3f4fb' : theme.dust));
   let lastHot = false;
 
   const put = (mesh, tint, alpha, flash) => r.draw(mesh, M, tint, alpha, flash);
@@ -68,22 +80,31 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
       if (world) r.free(world);
       for (const p of plats) r.free(p);
       if (hazard) r.free(hazard);
+      if (curtain) r.free(curtain);
+      curtain = null;
       S = stage;
       theme = THEMES[S.id];
       r.setColors({ sky: theme.sky, fog: theme.fog, light: theme.light, sun: theme.sun ?? null, clouds: theme.clouds ?? null, shadow: { span: 22, ahead: 0 } });
       world = r.mesh(buildSet(S));
       plats = S.plats.map((_, i) => r.mesh(platMesh(S, i)));
       const H = S.hazard;
-      hazard = r.mesh(H.type === HAZ.LAMP ? lampMesh(H.L) : H.type === HAZ.STAMP ? stampMesh(H) : gushMesh(H));
+      hazard = H.type === HAZ.WIND ? null : r.mesh(
+        H.type === HAZ.LAMP ? lampMesh(H.L) : H.type === HAZ.STAMP ? stampMesh(H) : H.type === HAZ.TRAIN ? trainMesh(H) : gushMesh(H),
+      );
+      if (H.type === HAZ.WIND) curtain = r.mesh(curtainMesh());
+      kill.t = 0;
       fire.clear();
       smoke.clear();
       cam.ready = false;
     },
 
     update(step) {
-      fire.update(step);
-      smoke.update(step);
-      shake = Math.max(0, shake - step * 3.2);
+      // The deciding blow: the particles slow down with it.
+      const slow = kill.t > 0 && !calm ? 0.35 : 1;
+      kill.t = Math.max(0, kill.t - step);
+      fire.update(step * slow);
+      smoke.update(step * slow);
+      fx.update(step);
       if (!S || calm) return;
       // The air of the place: dust in the light, or rain.
       if (S.id === 'dakgoot') {
@@ -127,7 +148,15 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
       const d = Math.max(w / aspect, h) / 2 / Math.tan(FOV / 2);
       const x = ((box.x0 + box.x1) / 2) * 0.85;
       const y = (box.y0 - VIEW.BOTTOM + box.y1 + VIEW.PAD_Y) / 2;
-      if (!cam.ready) {
+      if (kill.t > 0 && !calm) {
+        // Kill-cam: close in on where it happened.
+        const u = Math.min(1, (KILLCAM_S - kill.t) * 3) * Math.min(1, kill.t * 2);
+        const kx = Math.max(BLAST.L + 8, Math.min(BLAST.R - 8, kill.x));
+        const ky = Math.max(-4, Math.min(BLAST.T - 6, kill.y));
+        cam.x += (kx - cam.x) * u * 0.2;
+        cam.y += (ky - cam.y) * u * 0.2;
+        cam.d += (Math.max(16, d * 0.55) - cam.d) * u * 0.2;
+      } else if (!cam.ready) {
         cam.x = x;
         cam.y = y;
         cam.d = d;
@@ -139,8 +168,8 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
         cam.y += (y - cam.y) * k;
         cam.d += (d - cam.d) * (1 - Math.exp(-dt * (d > cam.d ? 6 : 1.8)));
       }
-      const sx = calm ? 0 : (Math.random() - 0.5) * shake;
-      const sy = calm ? 0 : (Math.random() - 0.5) * shake;
+      const sx = calm ? 0 : (Math.random() - 0.5) * fx.shake;
+      const sy = calm ? 0 : (Math.random() - 0.5) * fx.shake;
       r.camera(cam.x * 0.9 + sx, cam.y + LIFT + cam.d * 0.11 + sy, cam.d, cam.x + sx, cam.y + LIFT + sy, 0, FOV, 1, 260);
       if (!r.begin()) return false;
       compose(M, 0, LIFT, 0);
@@ -182,6 +211,30 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
         if (warn && !lastWarn) sound = 'scrape';
         lastWarn = warn;
         lastHot = hot;
+      } else if (H.type === HAZ.WIND) {
+        windAt(H, k, hz);
+        sway += ((hz.on ? hz.dir * 0.16 : hz.warn ? hz.dir * 0.04 : 0) - sway) * Math.min(1, dt * 3);
+        const flap = calm ? 0 : Math.sin(time * 9) * 0.05 * Math.abs(sway) * 2;
+        compose(M, -19.6, 21 + LIFT, -4.4, 0, 0, -sway - flap);
+        put(curtain);
+        if (hz.on && !calm) fx.wind(cam.x, hz.dir);
+        if (hz.warn && !lastWarn) sound = 'scrape';
+        if (hz.on && !lastHot) sound = 'splash';
+        lastWarn = hz.warn;
+        lastHot = hz.on;
+      } else if (H.type === HAZ.TRAIN) {
+        trainAt(H, k, hz);
+        const x = hz.on ? hz.x - hz.dir * H.hw : -hz.dir * (H.from + 3);
+        if (hz.on || hz.warn) {
+          const j = hz.warn && !calm ? Math.sin(time * 50) * 0.03 : 0;
+          compose(M, x + j, LIFT + 0.02, 0, hz.dir > 0 ? 0 : Math.PI);
+          put(hazard, undefined, 1, hz.warn ? 0.15 : 0);
+          if (hz.on && !calm && Math.random() < 0.5) smoke.spawn(x + hz.dir * H.hw * 0.6, LIFT + H.h + 0.5, 0, -hz.dir * 2, 2, 0, 0.7, '#f1ece4', 0.3, 0, 0.95);
+        }
+        if (hz.warn && !lastWarn) sound = 'scrape';
+        if (hz.on && !lastHot) sound = 'thud';
+        lastWarn = hz.warn;
+        lastHot = hz.on;
       } else {
         gushAt(H, k, hz);
         if (hz.on) {
@@ -196,14 +249,18 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
       }
       if (item) {
         const p = S.pads[item.pad];
-        compose(M, p.x, p.y + LIFT + 0.95 + (calm ? 0 : Math.sin(time * 3) * 0.12), 0, calm ? 0.5 : time * 1.6);
-        put(items[item.kind]);
-        if (!calm && Math.random() < 0.2) fire.spawn(p.x + (Math.random() - 0.5), p.y + LIFT + 0.4, 0.3, 0, 1.2, 0, 0.7, '#ffe9a8', 0.16, 0, 1);
+        const bomb = item.kind === ITEM.BOMB;
+        const y = p.y + LIFT + (bomb ? 0.5 : 0.95 + (calm ? 0 : Math.sin(time * 3) * 0.12));
+        const j = item.lit && !calm ? Math.sin(time * 60) * 0.05 : 0;
+        compose(M, p.x + j, y, 0, bomb || calm ? 0.5 : time * 1.6);
+        put(items[item.kind], undefined, 1, item.lit ? 0.25 + 0.25 * Math.sin(time * 20) : 0);
+        if (bomb) fx.fuse(p.x + 0.15, y - LIFT + 0.85);
+        else if (!calm && Math.random() < 0.2) fire.spawn(p.x + (Math.random() - 0.5), p.y + LIFT + 0.4, 0.3, 0, 1.2, 0, 0.7, '#ffe9a8', 0.16, 0, 1);
       }
       return sound;
     },
 
-    // o: { slot, x, y, face, act, t, fighter, color, teamColor (or null), air, safe, strong, armour, shield (0..1), mine, idle }
+    // o: { slot, x, y, face, act, t, fighter, color, teamColor (or null), air, safe, buff, shield (0..1), mine, ch (0..1), ll, vx }
     fighter(o) {
       const F = FIGHTERS[o.fighter];
       const a = anims[o.slot];
@@ -225,10 +282,16 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
       a.phase += speed * step * 1.5;
       a.spin = o.act === ACT.HURT ? a.spin + step * Math.min(16, 3 + speed * 0.6) * (a.vx > 0 ? -1 : 1) : 0;
       a.flash = Math.max(0, a.flash - step * 5);
+      // Hit-stop: the pose stays where it was for a moment (the place does not).
+      if (a.stop <= 0) a.held = o.t;
       a.stop = Math.max(0, a.stop - step);
+      a.kbT = Math.max(0, a.kbT - step);
       const m = F.moves[o.act] ?? null;
       po.act = o.act;
-      po.t = o.t;
+      po.t = a.stop > 0 && !calm ? Math.min(a.held, o.t) : o.t;
+      po.ch = o.ch;
+      po.ll = o.ll;
+      po.vx = o.vx;
       po.move = m;
       po.run = a.run;
       po.phase = a.phase;
@@ -245,7 +308,8 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
       const mid = F.h * 0.45;
       const jx = a.stop > 0 && !calm ? Math.sin(time * 90) * 0.12 : 0; // the shudder of a hit
       const alpha = o.act === ACT.AIRDODGE ? 0.55 : o.safe ? (calm ? 0.6 : 0.55 + 0.25 * Math.sin(time * 16)) : 1;
-      const flash = Math.max(a.flash, o.act >= ACT.CHARGE_S && o.act <= ACT.CHARGE_D ? (calm ? 0.15 : 0.12 + 0.12 * Math.sin(time * 26)) + o.t / 120 : 0);
+      const charge = p.charge > 0 ? (calm ? 0.15 : 0.12 + 0.12 * Math.sin(time * 26)) + p.charge * 0.3 : 0;
+      const flash = Math.max(a.flash, charge, o.buff === BUFF.STAR ? 0.2 + (calm ? 0 : 0.15 * Math.sin(time * 18)) : 0);
       compose(P, 0, -mid, 0);
       const yaw = a.yaw + p.turn;
       compose(B, o.x + jx, o.y + LIFT + (mid + p.up) * p.squash, 0, yaw, p.tilt, p.lean);
@@ -259,9 +323,9 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
 
       // Shoes stay under the body; gloves and what it hits with hang off it.
       const sw = Math.sin(a.phase) * p.legs;
-      const rolled = o.act === ACT.HURT || o.act === ACT.ROLL || Math.abs(p.lean) > 0.8;
+      const rolled = o.act === ACT.HURT || o.act === ACT.ROLL || o.act === ACT.DOWN || Math.abs(p.lean) > 0.8 || p.kick > 0;
       for (const s of SIDES) {
-        const f = o.air ? (s > 0 ? 0.28 : -0.2) * p.legs * 2 : sw * 0.45 * s;
+        const f = (o.air ? (s > 0 ? 0.28 : -0.2) * p.legs * 2 : sw * 0.45 * s) + (s > 0 ? p.kick * 0.55 : 0);
         const up = o.air ? (s > 0 ? 0.24 : 0) : Math.max(0, Math.cos(a.phase) * s) * 0.24 * a.run;
         if (rolled) limb(foot, f, -mid + 0.02, s * 0.27, 0, 1, o.color, alpha, flash);
         else {
@@ -277,19 +341,40 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
       const zh = p.trail > 0 ? 0.3 : F.w + 0.12;
       limb(hand, hx, hy, zh, 0, 1.1, o.color, alpha, flash);
       limb(hand, -0.05 + Math.cos(p.off) * p.offLen * 0.8, Math.sin(p.off) * p.offLen * 0.8, -F.w - 0.12, 0, 1.1, o.color, alpha, flash);
-      const swing = m || (o.act >= ACT.CHARGE_S && o.act <= ACT.CHARGE_D);
-      limb(strikers[o.fighter], hx, hy, zh, swing ? p.arm - 0.1 : 1.05 + p.arm * 0.4, (swing ? 1.12 : 0.85) * (0.6 + F.reach * 0.4), o.color, alpha, flash);
+      const swing = !!m;
+      const tool = o.buff === BUFF.HAMMER ? hammer : strikers[o.fighter];
+      limb(tool, hx, hy, zh, swing ? p.arm - 0.1 : 1.05 + p.arm * 0.4, (swing ? 1.12 : 0.85) * (0.6 + F.reach * 0.4), o.color, alpha, flash);
 
-      // The trail of the blow around its hit circle.
-      if (m && p.trail > 0.05) {
-        for (let n = m.both ? 2 : 1; n > 0; n--) {
-          const dir = n === 2 ? -o.face : o.face;
-          const up = o.act === ACT.L_UP || o.act === ACT.H_UP || o.act === ACT.A_UP;
-          const roll = up ? Math.PI / 2 : o.act === ACT.A_DOWN ? -Math.PI / 2 : o.act === ACT.L_DOWN || o.act === ACT.H_DOWN ? -0.35 : 0.1;
-          const size = m.r * 1.35 * (0.8 + 0.3 * (1 - p.trail));
-          compose(M, o.x + dir * m.x * 0.62, o.y + LIFT + m.y * (up ? 0.8 : 1), 0.75, dir > 0 ? 0 : Math.PI, 0, roll, size);
-          put(slash, o.color, 0.75 * p.trail);
+      // The trail of the blow around each hit circle that is out now, and the move's own effect.
+      if (m && (p.trail > 0.05 || m.fx)) {
+        const tt = po.t;
+        const up = UP_ACTS.has(o.act);
+        const down = DOWN_ACTS.has(o.act);
+        for (const c of m.hits) {
+          if (c.throw || tt < c.f0 - 0.5 || tt >= c.f1 + 1) continue;
+          if (m.counter && c.f0 > m.counter[1] && !o.hitConfirm) continue;
+          hitCentre(c, Math.max(c.f0, tt), hc);
+          for (let n = c.both ? 2 : 1; n > 0; n--) {
+            const dir = n === 2 ? -o.face : o.face;
+            const moving = c.x1 !== undefined || c.y1 !== undefined;
+            const back = o.act === ACT.BAIR || o.act === ACT.BTHROW;
+            let roll = up ? Math.PI / 2 : down ? -Math.PI / 2 : o.act === ACT.DTILT || o.act === ACT.DSMASH ? -0.35 : 0.1;
+            if (moving) roll = Math.atan2((c.y1 ?? c.y) - c.y, Math.abs((c.x1 ?? c.x) - c.x) + 1e-3);
+            const size = c.r * 1.35 * (0.8 + 0.3 * (1 - p.trail));
+            const wx = o.x + dir * hc.x;
+            const wy = o.y + hc.y;
+            if (p.trail > 0.05) {
+              compose(M, o.x + dir * hc.x * 0.8, o.y + LIFT + hc.y, 0.75, (dir > 0) !== back ? 0 : Math.PI, 0, roll, size);
+              put(slash, o.color, 0.75 * p.trail);
+            }
+            if (m.fx && tt >= c.f0) fx.move(m.fx, wx, wy, c.r, dir);
+          }
         }
+      }
+      if (o.act === ACT.HOLD || o.act === ACT.GRAB) a.kick = 0;
+      if (o.buff === BUFF.WRAP) {
+        compose(M, o.x, o.y + LIFT + F.h * 0.48, 0, 0, 0, 0, F.h * 0.62);
+        put(ball, '#d9f4ff', 0.22);
       }
       if (o.act === ACT.SHIELD || o.act === ACT.BLOCK) {
         compose(M, o.x, o.y + LIFT + F.h * 0.48, 0, 0, 0, 0, F.h * (0.42 + 0.32 * o.shield));
@@ -310,60 +395,57 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
         compose(M, o.x, o.y + LIFT + 0.04, 0);
         put(band, o.teamColor);
       }
+      if (o.buff === BUFF.STAR) fx.star(o.x, o.y, F.h);
       if (calm) return;
-      if (o.strong && Math.random() < 0.35) fire.spawn(o.x + (Math.random() - 0.5) * 1.2, o.y + LIFT + Math.random() * F.h, 0.6, 0, 2.5, 0, 0.45, '#ff7a4d', 0.22, 0, 0.96);
-      if (o.armour && Math.random() < 0.3) smoke.spawn(o.x + (Math.random() - 0.5) * 1.4, o.y + LIFT + Math.random() * F.h, 0.6, 0, 0.6, 0, 0.6, '#d9f4ff', 0.26, 0, 0.96);
-      if (o.act === ACT.HURT && speed + Math.abs(a.vy) > 13) smoke.spawn(o.x, o.y + LIFT + 1, 0, 0, 0.4, 0, 0.55, '#f3ead8', 0.75, 0, 0.94);
-      if (o.act === ACT.A_UP && Math.random() < 0.7) smoke.spawn(o.x, o.y + LIFT + 0.3, 0, (Math.random() - 0.5) * 2, -3, 0, 0.35, '#ffffff', 0.4, 0, 0.92);
+      if (m?.armor && po.t >= m.armor[0] && po.t < m.armor[1] && Math.random() < 0.4) smoke.spawn(o.x + (Math.random() - 0.5) * 1.4, o.y + LIFT + Math.random() * F.h, 0.6, 0, 0.6, 0, 0.6, '#f4f8fb', 0.26, 0, 0.96);
+      if (o.act === ACT.HURT && speed + Math.abs(a.vy) > 13) fx.trail(o.x, o.y, o.color);
+      if (o.act === ACT.USPEC && Math.random() < 0.7) smoke.spawn(o.x, o.y + LIFT + 0.3, 0, (Math.random() - 0.5) * 2, -3, 0, 0.35, '#ffffff', 0.4, 0, 0.92);
     },
 
     // --- Effects
     shake(v) {
-      if (!calm) shake = Math.min(1.6, Math.max(shake, v));
+      if (!calm) fx.shake = Math.min(1.6, Math.max(fx.shake, v));
     },
-    hit(slot, x, y, power, color) {
+    // A blow landed on slot (by `by`, -1 = unknown): flash, sparks, and hit-stop for both.
+    hit(slot, x, y, power, color, by = -1) {
       const a = anims[slot];
       a.flash = 0.9;
       a.stop = Math.min(0.22, 0.05 + power * 0.008);
-      const n = calm ? 5 : Math.round(8 + power * 1.8);
-      for (let i = 0; i < n; i++) {
-        const q = Math.random() * TAU;
-        const v = (5 + Math.random() * 12) * (0.6 + power / 18);
-        fire.spawn(x, y + LIFT + 1.1, 0.8, Math.cos(q) * v, Math.sin(q) * v, Math.random() * 3, 0.22 + Math.random() * 0.25, SPARK[i % 3], 0.2 + power * 0.018, -12, 0.9);
-      }
-      fire.spawn(x, y + LIFT + 1.1, 0.9, 0, 0, 0, 0.13, '#fff8e0', 1.4 + power * 0.16, 0, 1);
-      for (let i = 0; i < (calm ? 2 : 6); i++) smoke.spawn(x, y + LIFT + 1, 0.4, (Math.random() - 0.5) * 12, Math.random() * 9, (Math.random() - 0.5) * 4, 0.9, color, 0.2, -26, 0.97);
+      a.kbT = power > 6 ? 0.45 : 0;
+      if (by >= 0) anims[by].stop = a.stop * 0.8;
+      fx.hit(x, y, power, color);
       scene.shake(power * 0.045);
     },
     blocked(slot, x, y) {
       anims[slot].stop = 0.06;
-      for (let i = 0; i < (calm ? 3 : 10); i++) fire.spawn(x, y + LIFT + 1, 1, (Math.random() - 0.5) * 14, (Math.random() - 0.3) * 10, 0, 0.25, '#e8fbff', 0.22, 0, 0.88);
+      fx.blocked(x, y);
     },
-    dust(x, y, n = 6) {
-      for (let i = 0; i < (calm ? 2 : n); i++) {
-        const s = i % 2 ? 1 : -1;
-        smoke.spawn(x + s * 0.3, y + LIFT + 0.12, 0.5, s * (1.5 + Math.random() * 3), Math.random() * 1.4, 0, 0.4, S?.id === 'dakgoot' ? '#e3f4fb' : theme.dust, 0.36, 0, 0.88);
-      }
-    },
-    // Over the edge: a jet of confetti back into the picture.
+    dust: (x, y, n) => fx.dust(x, y, n),
+    tech: (x, y) => fx.tech(x, y),
     ko(x, y, color) {
-      const ex = Math.max(BLAST.L + 1, Math.min(BLAST.R - 1, x));
-      const ey = Math.max(-9, Math.min(BLAST.T - 1, y));
-      const d = Math.hypot(ex, ey - 3) || 1;
-      const ux = -ex / d;
-      const uy = (3 - ey) / d;
-      for (let i = 0; i < (calm ? 24 : 130); i++) {
-        const v = 8 + Math.random() * 42;
-        const s = (Math.random() - 0.5) * 9;
-        const list = i % 3 ? fire : smoke;
-        list.spawn(ex, ey + LIFT, 0, ux * v - uy * s, uy * v + ux * s, (Math.random() - 0.5) * 7, 0.5 + Math.random() * 0.7, i % 3 === 1 ? '#fff6d8' : color, 0.5 + Math.random() * 0.5, -6, 0.93);
-      }
+      fx.ko(x, y, color);
       scene.shake(1.3);
     },
-    pick(x, y, kind) {
-      const c = ['', '#d8a24a', '#ff6a5c', '#bfe6f5'][kind];
-      fire.burst(x, y + LIFT + 1, 0.4, c, 26, { speed: 8, life: 0.6, size: 0.28, gravity: -4, up: 1 });
+    boom(x, y) {
+      fx.boom(x, y, ITEMS.BOMB_R);
+      scene.shake(1.1);
     },
+    // The deciding blow: slow motion and a close-up (only a flash with reduced motion).
+    killcam(x, y) {
+      kill.t = KILLCAM_S;
+      kill.x = x;
+      kill.y = y;
+      fx.flash = calm ? 0.3 : 0.7;
+    },
+    pick(x, y, kind) {
+      fx.pick(x, y, ITEM_HEX[kind] ?? '#ffe9a8');
+    },
+    // A fighter flying from a hard blow: which way (for the knockback arrow), or null.
+    knock(slot) {
+      const a = anims[slot];
+      return a.kbT > 0 && Math.hypot(a.vx, a.vy) > 4 ? a : null;
+    },
+    flash: () => fx.flash,
     // Dead reckoning help for effects: where a fighter was drawn last.
     where(slot) {
       return anims[slot];
