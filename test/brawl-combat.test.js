@@ -81,6 +81,19 @@ test('grab and throw: the grabbed one hangs in front, the throw launches with da
   }
 });
 
+test('a grab out of hitstun keeps the combo going, the throw adds a hit', () => {
+  const { room, game, a, b } = duel(0, 1);
+  b.combo = 2;
+  b.s.act = ACT.HURT;
+  b.s.stun = 12;
+  b.s.t = 1;
+  press(room, game, a, { b: BTN.L }, 9);
+  assert.equal(b.s.act, ACT.HELD);
+  assert.equal(b.combo, 2);
+  press(room, game, a, { ax: 1, hold: true }, 20);
+  assert.equal(b.combo, 3);
+});
+
 test('a shield blocks blows but not grabs; mashing gets you out sooner', () => {
   const hold = (d) => new Map([[d.b, { b: BTN.Y }]]);
   let d = duel();

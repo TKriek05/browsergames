@@ -98,11 +98,13 @@ export const hitMethods = {
   // A grab connects: the grabber holds, the other hangs.
   _grab(a, v) {
     if (v.s.act === ACT.HELD || a.s.act !== ACT.GRAB) return;
+    // Grabbed out of hitstun: the combo goes on (the throw adds the hit); otherwise it starts fresh.
+    const inCombo = (v.s.act === ACT.HURT && v.s.stun > 0) || v.s.act === ACT.DOWN;
     this._letGo(v);
     holdOn(a.s, Math.min(BRAWL.HOLD_MAX, BRAWL.HOLD_T + v.pct * BRAWL.HOLD_PCT));
     grabbed(v.s);
     confirm(a.s);
-    v.combo = v.s.act === ACT.HURT ? v.combo + 1 : 0;
+    if (!inCombo) v.combo = 0;
     a.holding = v;
     v.heldBy = a;
     v.lastBy = a;
