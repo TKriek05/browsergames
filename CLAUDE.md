@@ -247,7 +247,25 @@ en `createGame()` → `mount(view, net, ctx)`, `onSnapshot(snap)`, `onEvent?`, `
 
 Nieuwe game: limiet in `GAME_LIMITS`, catalogus-entry (`available: true`) in `shared/catalog.js`,
 thumbnail in `public/js/thumbs.js`, muziektrack in `GAME_MUSIC` (`public/js/core/music-tracks.js`), server- en
-clientmodule, tests.
+clientmodule, tests. Ingewikkelder besturing: een entry in `shared/controls.js`.
+
+## Besturing (lijst per game)
+
+- `shared/controls.js`: per game-id `{ groups: [{ title, device?, rows: [{ keys, text }] }], tips? }` (formaat bovenin
+  het bestand). Alleen games met ingewikkelder besturing; zonder entry toont de lobby de korte catalogustekst `controls`.
+- `public/js/controls-panel.js` toont dezelfde lijst als blok in de lobby (`controlsBlock`) en als overlay tijdens het
+  spel (`createControlsOverlay`, gemount door `gamehost.js`): HUD-knop "Besturing", H opent/sluit, Esc sluit, het spel
+  loopt door. Geen `?`: dat is Shift, en Shift is in veel games een actie. **Geef H nooit een spelactie.** Is de muis gevangen
+  (pointer lock), dan laat de eerste Esc de muis los en sluit pas de tweede de lijst. Na sluiten gaat de focus terug naar het
+  spel (anders slikt de knop Spatie/Enter). De eerste keer per game flitst hij 6 s open (`local 'controlsSeen'`) en laat
+  dan alle klikken en tikken door (`pointer-events: none`). Op touch compact in de rechterhelft, boven de touchknoppen;
+  de touch-groep alleen op touch-apparaten.
+- Eigen keydown-handlers in een game (zonder `Input`): negeer Spatie/Enter op een knop (`closest('button, a, dialog')`),
+  zoals `core/input.js`, anders start een HUD-knop met toetsenbordfocus een spelactie.
+- Verander je de besturing van een game (`meta.keys`, `touchButtons`, eigen toets- of muishandlers)? Werk de entry bij.
+  `test/controls-list.test.js` controleert de structuur, dat genoemde touchknoppen in de client bestaan en dat de
+  toetsenbordregels kloppen met `meta.keys`/`DEFAULT_KEYS` (welke acties een game gebruikt staat in `USED`, eigen
+  toetsen in `OWN_KEYS`). Het gedrag van het paneel staat in `test/controls-panel.test.js` (nep-DOM: `test/fake-dom.js`).
 
 ## Muziek
 
