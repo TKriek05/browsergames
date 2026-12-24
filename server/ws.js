@@ -89,7 +89,6 @@ export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter }) {
     });
 
     ws.on('message', (data, isBinary) => {
-      conn.alive = true;
       if (conn.closed) return;
       if (!conn.limiter.messages.take()) return conn.strike('rate');
 
@@ -153,6 +152,7 @@ export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter }) {
 
   // Heartbeat: WS ping frames keep proxies (Cloudflare ~100 s idle limit)
   // happy and let us detect dead sockets (phone in a pocket, wifi gone).
+  // Only a pong counts as alive: it proves that the client still reads.
   const heartbeat = setInterval(() => {
     for (const conn of connections) {
       if (!conn.alive) {
@@ -166,7 +166,7 @@ export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter }) {
         conn.ws.terminate();
       }
     }
-  }, HEARTBEAT_INTERVAL_MS);
+  }, config.timing.heartbeatMs ?? HEARTBEAT_INTERVAL_MS);
   heartbeat.unref();
 
   return {
