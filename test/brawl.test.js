@@ -3,7 +3,7 @@
 // tech, grabs, stages you can get around and back onto, hazards from the tick.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { ACT, ACT_COUNT, isAttack, isAerial, isThrow } from '../shared/games/brawl-moves.js';
 import { FIGHTERS } from '../shared/games/brawl-fighters.js';
 import { BRAWL_STAGES, HAZ, BLAST, SPAWN_X, outOfBounds, platX, platY, lampAt, stampAt, gushAt, windAt, trainAt, hazardHit } from '../shared/maps/brawl-stages.js';
@@ -587,7 +587,10 @@ test('the view time survives the aim field', () => {
 });
 
 test('shared code has no engine-dependent maths', () => {
-  for (const f of ['games/brawl-fighters.js', 'games/brawl-moves.js', 'games/brawl-specials.js', 'games/brawl.js', 'physics/brawl.js', 'physics/brawl-act.js', 'maps/brawl-stages.js']) {
+  const dir = (d, re) => readdirSync(new URL(`../shared/${d}`, import.meta.url)).filter((n) => re.test(n)).map((n) => `${d}${n}`);
+  const files = [...dir('games/', /^brawl.*\.js$/), ...dir('physics/', /^brawl.*\.js$/), ...dir('maps/', /^brawl.*\.js$/), ...dir('games/brawl-roster/', /\.js$/)];
+  assert.ok(files.length >= 14, 'all shared brawl files');
+  for (const f of files) {
     const src = readFileSync(new URL(`../shared/${f}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /Math\.(sin|cos|tan|asin|acos|atan2?|pow|exp|log|hypot|random)\b/, f);
   }
