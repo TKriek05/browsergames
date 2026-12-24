@@ -60,7 +60,11 @@ lege mappen en de uitvoerbaarheid van `deploy/deploy.sh` verloren. Gebruik lieve
 3. **Actions aan laten staan.** `.github/workflows/test.yml` draait bij elke push en pull request
    `npm ci` + `npm test` op Node 22 en 24. Niets geheims nodig.
 4. **Beschrijving + topics** (optioneel): "Multiplayer browser-arcade, vanilla JS + Node + ws".
-5. **Zichtbaarheid:** privé of publiek. Er staan geen geheimen in de repo (`.env` staat in `.gitignore`).
+5. **2FA op je accounts:** wie bij je GitHub-account kan, bepaalt welke code er op de server draait. Zet
+   tweestapsverificatie aan met een passkey of een authenticator-app (*GitHub → Settings → Password and
+   authentication*) en bewaar de herstelcodes in je wachtwoordmanager. Doe hetzelfde bij Cloudflare, je
+   VPS-provider en CloudPanel (*Account → Security*).
+6. **Zichtbaarheid:** privé of publiek. Er staan geen geheimen in de repo (`.env` staat in `.gitignore`).
    Publiek maken past bij een portfolio, en je README laat meteen zien hoe het werkt.
 
 ## Stap 3 – Werken met branches (per fase)
@@ -99,8 +103,8 @@ Node 22 of nieuwer is nodig (`node -v`). Met nvm: `nvm install 22 && nvm use 22`
 Zie **[CLOUDPANEL.md](CLOUDPANEL.md)**. Kort: één keer `deploy/cloudpanel-setup.sh` draaien.
 
 - **Route A (aanbevolen):** de server haalt de code met git van GitHub. Je hebt de repo niet lokaal
-  nodig: log in op de server en draai het `curl … | bash`-commando uit CLOUDPANEL.md, stap 4.
-  Updaten = het setup-script opnieuw draaien. Voor een privé-repo maakt het script een
+  nodig: log in op de server en volg CLOUDPANEL.md, stap 4.
+  Updaten = het setup-script draaien dat al op de server staat. Voor een privé-repo maakt het script een
   *deploy key* aan (alleen lezen).
 - **Route B:** `./deploy/deploy.sh` uploadt de code met rsync vanaf je eigen computer.
 

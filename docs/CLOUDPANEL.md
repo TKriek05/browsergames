@@ -103,14 +103,16 @@ repo, geen rsync.
   Die logt in als `root`. Wissel daarna naar de site-user: `su - tkriek-games`.
   Het script weigert als root te draaien, dus die stap is nodig.
 
-**2. Plak dit commando** (één regel; pas domein en poort aan):
+**2. Download het setup-script, lees het en draai het** (pas domein en poort aan):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TKriek05/browsergames/HEAD/deploy/cloudpanel-setup.sh | bash -s -- --domain games.tkriek.dev --port 3000
+curl -fsSLo ~/arcade-setup.sh https://raw.githubusercontent.com/TKriek05/browsergames/HEAD/deploy/cloudpanel-setup.sh
+less ~/arcade-setup.sh
+bash ~/arcade-setup.sh --domain games.tkriek.dev --port 3000
 ```
 
-`curl` downloadt het setup-script van GitHub en `bash` voert het meteen uit. Het script haalt
-daarna de rest van de code op met git.
+Het script haalt daarna de rest van de code op met git. Dit is alleen voor de eerste keer: updaten doe je met
+het script dat dan al op de server staat (zie *Dagelijks gebruik*).
 
 - **Branch:** laat `--branch` weg. Het script pakt dan de *default branch* van de repo (zie
   *Settings → General* op GitHub). Zet je later `main` als default, dan volgt de server vanzelf bij
@@ -154,7 +156,7 @@ ssh tkriek-games@<IP> 'bash -s -- --domain games.tkriek.dev --port 3000 --no-git
 7. Test `http://127.0.0.1:3000/healthz`.
 8. Zet de nginx-regels met jouw domein klaar in `~/arcade-vhost-snippet.conf`.
 
-Het script mag je altijd opnieuw draaien. Dat is meteen je update-commando.
+Het script mag je altijd opnieuw draaien. De kopie in de site-map is meteen je update-commando.
 
 ## Stap 5 – De Vhost aanpassen (WebSockets)
 
@@ -253,6 +255,16 @@ sed -n 's/^HEALTH_TOKEN=/Authorization: Bearer /p' .env | curl -s -H @- http://1
 Zonder token toont `/healthz` alleen `status` en `build`. Dat is genoeg voor `deploy.sh` en voor een
 statuspagina die op `"status":"ok"` controleert. Een token maak je met `openssl rand -hex 24`.
 
+## pm2 bijwerken
+
+pm2 staat vast op één versie (`PM2_VERSION` in `deploy/cloudpanel-setup.sh` en `deploy/deploy.sh`), zodat een
+nieuwe installatie nooit zomaar een andere versie krijgt. Het setup-script waarschuwt als de server een andere
+versie heeft, maar verandert die niet zelf. Bijwerken doe je bewust:
+
+1. Kijk welke versies er zijn (`npm view pm2 version`) en lees de release notes.
+2. Zet de nieuwe versie in beide scripts en commit dat.
+3. Op de server, als er niet gespeeld wordt: `npm install -g pm2@<versie> && pm2 update && pm2 save`.
+
 ## Logs en bewaartermijn
 
 - De app schrijft **geen IP-adressen** in zijn logs, alleen een korte code per adres. De sleutel daarvan staat
@@ -329,7 +341,7 @@ Meer oplossingen: [README → Troubleshooting](../README.md#troubleshooting).
 - [ ] DNS-record `games` → VPS-IP, oranje wolk
 - [ ] Node.js-site in CloudPanel, App Port 3000
 - [ ] Inloggen als site-user werkt (SSH, Termius of webconsole + `su - tkriek-games`)
-- [ ] Setup-script gedraaid (curl-commando uit stap 4): health check groen
+- [ ] Setup-script gedraaid (stap 4): health check groen
 - [ ] Vhost: `location /` vervangen, `/ws` erin, statische-bestanden-blok weg
 - [ ] Let's Encrypt-certificaat, Cloudflare op Full (strict), Always Use HTTPS
 - [ ] Allow traffic from Cloudflare only aan; CloudPanel-beheer afgeschermd

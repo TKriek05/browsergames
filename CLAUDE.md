@@ -91,6 +91,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - Regels: `shared/rules/<id>.js`, puur en onveranderlijk (`apply` geeft een nieuwe state terug).
   `info` uit `apply` is publiek; alles wat geheim is (Zeeslag-vloot) alleen via `view(state, seat)`.
 - Dobbelstenen en ander toeval alleen via de `rng` die de server meegeeft (tests gebruiken een vaste rng).
+  Spellen met geheime informatie krijgen `secretRng()` (`server/games/hide-rng.js`), nooit `createRng()`: die is te klein om
+  iets geheim te houden. Tests zetten `settings.seed`.
 - Schaken: `shared/chess/position.js` (0x88, make/unmake). Perft-tests nooit laten verslechteren.
 - Bots: `server/ai/<id>.js` → `pick(state, seat, level, rng, timeScale)`; `worker: true` = draait in `server/ai/pool.js`:
   `AI_WORKERS` threads (1 in productie), één zoekopdracht tegelijk per adres, om de beurt, en alleen bij een wachtrij een

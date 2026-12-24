@@ -206,13 +206,16 @@ Het volledige stappenplan staat in **[docs/CLOUDPANEL.md](docs/CLOUDPANEL.md)**.
    van je VPS + `su - tkriek-games`. De repo hoeft niet op je eigen computer te staan.
 4. **Setup-script** op de server. Het regelt Node, code, `.env`, `npm ci`, pm2 en herstart na een reboot:
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/TKriek05/browsergames/HEAD/deploy/cloudpanel-setup.sh | bash -s -- --domain games.tkriek.dev --port 3000
+   curl -fsSLo ~/arcade-setup.sh https://raw.githubusercontent.com/TKriek05/browsergames/HEAD/deploy/cloudpanel-setup.sh
+   less ~/arcade-setup.sh    # eerst even lezen
+   bash ~/arcade-setup.sh --domain games.tkriek.dev --port 3000
    ```
 5. **Vhost:** vervang `location /` door `~/arcade-vhost-snippet.conf` (het script zet hem klaar).
 6. **SSL:** Let's Encrypt in CloudPanel, daarna Cloudflare op *Full (strict)*.
 7. **Beveiliging:** *Allow traffic from Cloudflare only*; Rocket Loader, Email Obfuscation en Web Analytics uit.
 
-**Updaten:** hetzelfde setup-commando opnieuw draaien (git op de server), of `./deploy/deploy.sh`
+**Updaten:** het setup-script draaien dat al op de server staat
+(`bash ~/htdocs/games.tkriek.dev/deploy/cloudpanel-setup.sh --domain games.tkriek.dev`), of `./deploy/deploy.sh`
 (rsync vanaf je computer). Spelers met een oude pagina zien *"Er is een nieuwe versie – Ververs"*.
 Let op: kamers staan in het geheugen. **Een deploy of herstart beëindigt lopende potjes.**
 
