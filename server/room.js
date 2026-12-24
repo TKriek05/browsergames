@@ -359,8 +359,12 @@ export class Room {
         // Board games: a move. Realtime games: a one-off action (e.g. a shot
         // with its view time); continuous input arrives as binary instead.
         if (this.game && player.role === 'player' && !player.isBot) {
-          if (this.module.realtime) this.game.onAction?.(player, msg.data);
-          else this.game.onInput?.(player, msg.data);
+          try {
+            if (this.module.realtime) this.game.onAction?.(player, msg.data);
+            else this.game.onInput?.(player, msg.data);
+          } catch (err) {
+            this.fail('input', err);
+          }
         }
         return;
       default:

@@ -147,6 +147,10 @@ test('an error in one game only ends the game in that room', async () => {
       game.onInput = broken;
       c.ws.send(encodeInput(new ByteWriter(16), 1, { ax: 0, ay: 0, buttons: 0, aim: 0 }));
     },
+    action: (c, game) => {
+      game.onAction = broken;
+      c.send('input', { data: { go: 1 } });
+    },
     dispose: (c, game) => {
       game.tick = broken;
       game.dispose = broken;
@@ -180,7 +184,7 @@ test('an error in one game only ends the game in that room', async () => {
       assert.equal(room.state, 'lobby', `${where}: back in the lobby`);
       c.close();
     }
-    assert.ok(errors.length >= 5 && errors.every((e) => /test error/.test(e.err)), 'every error is logged');
+    assert.ok(errors.length >= 6 && errors.every((e) => /test error/.test(e.err)), 'every error is logged');
     const before = other.binary.length;
     await sleep(200);
     assert.ok(other.binary.length > before, 'the other room keeps playing');
