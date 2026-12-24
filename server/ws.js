@@ -8,7 +8,7 @@ import { C2S, S2C, ERR, CLOSE } from '../shared/messages.js';
 import { parseJson, parseBinary, LOBBY_TYPES } from './protocol.js';
 import { Connection } from './connection.js';
 import { serverNow } from './clock.js';
-import { clientIp, ipKey } from './ip.js';
+import { clientIp, ipKey, logIp } from './ip.js';
 
 export function originAllowed(req, allowedOrigins) {
   const origin = req.headers.origin;
@@ -27,7 +27,7 @@ function reject(socket, status, text) {
   socket.destroy();
 }
 
-export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter }) {
+export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter, refusals }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD_BYTES, perMessageDeflate: false });
   const connections = new Set();
 
@@ -40,16 +40,19 @@ export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter }) {
       return reject(socket, 400, 'Bad Request');
     }
     if (pathname !== WS_PATH) return reject(socket, 404, 'Not Found');
-    if (!originAllowed(req, config.allowedOrigins)) {
-      log.info('ws origin rejected', { origin: req.headers.origin ?? null });
-      return reject(socket, 403, 'Forbidden');
-    }
     const ip = ipKey(clientIp(req, config.trustProxy)); // the key for every limit, not the full address
-    if (connections.size >= config.maxConnections) return reject(socket, 503, 'Service Unavailable');
+    if (connections.size >= config.maxConnections) {
+      refusals.add('server full');
+      return reject(socket, 503, 'Service Unavailable');
+    }
     const limited = ipLimiter.checkConnect(ip);
     if (limited) {
-      log.info('ws connect refused', { ip, reason: limited });
+      refusals.add(limited);
       return reject(socket, 429, 'Too Many Requests');
+    }
+    if (!originAllowed(req, config.allowedOrigins)) {
+      refusals.add('origin', req.headers.origin ?? 'none');
+      return reject(socket, 403, 'Forbidden');
     }
     wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, ip));
   });
@@ -58,7 +61,7 @@ export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter }) {
     const conn = new Connection(ws, ip, log);
     connections.add(conn);
     ipLimiter.addConnection(ip);
-    log.debug('ws open', { conn: conn.id, ip });
+    log.debug('ws open', { conn: conn.id, ip: logIp(ip) });
 
     const helloTimer = setTimeout(() => {
       if (!conn.helloed) conn.close(CLOSE.HELLO_TIMEOUT, 'hello timeout');

@@ -3,9 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
-import { startTestServer, createRoom, joinRoom, sleep } from './helpers.js';
+import { startTestServer, TestClient, createRoom, joinRoom, sleep } from './helpers.js';
 import { Connection, MAX_QUEUED_BYTES } from '../server/connection.js';
 import { createLogger } from '../server/log.js';
+import { createRefusalLog } from '../server/refusals.js';
 
 const until = async (check, timeoutMs = 3000) => {
   const end = Date.now() + timeoutMs;
@@ -61,6 +62,53 @@ test('addresses from one IPv6 network share their limits', async () => {
     assert.equal(await open('2001:db8:1:2::2'), 101);
     assert.equal(await open('2001:db8:1:2::3'), 429);
     assert.equal(await open('2001:db8:1:3::1'), 101, 'another network has its own limit');
+  } finally {
+    await server.close();
+  }
+});
+
+test('refused connections: at most one short log line per minute', async () => {
+  const lines = [];
+  const log = { ...createLogger('silent'), info: (msg, data) => lines.push({ msg, data }) };
+  const refusals = createRefusalLog(log, 50);
+  refusals.add('origin', 'x'.repeat(5000));
+  refusals.add('origin', 'https://b.example');
+  refusals.add('too many connections');
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0].data.example.length <= 101);
+  assert.ok(await until(() => lines.length === 2));
+  assert.deepEqual(lines[1].data, { origin: 1, 'too many connections': 1, example: 'https://b.example' });
+  await sleep(120);
+  assert.equal(lines.length, 2, 'silent when nothing happens');
+  refusals.stop();
+});
+
+test('the connection limit also counts pages from another origin', async () => {
+  const lines = [];
+  const log = { ...createLogger('silent'), info: (msg, data) => lines.push(msg + JSON.stringify(data ?? '')) };
+  const server = await startTestServer({ log, connectsPerMinute: 4 }); // 2 at once
+  try {
+    const statuses = [];
+    for (let i = 0; i < 4; i++) {
+      statuses.push((await new TestClient(server, { origin: 'https://other.example' }).open().catch((e) => e)).status);
+    }
+    assert.deepEqual(statuses, [403, 403, 429, 429]);
+    assert.equal(lines.filter((l) => l.startsWith('refused')).length, 1);
+  } finally {
+    await server.close();
+  }
+});
+
+test('logs never contain an address', async () => {
+  const lines = [];
+  const add = (msg, data) => lines.push(msg + JSON.stringify(data ?? ''));
+  const server = await startTestServer({ log: { info: add, warn: add, error: add, debug: add, isDebug: true } });
+  try {
+    const c = await createRoom(server, 'Host');
+    for (let i = 0; i < 60; i++) c.ws.send('{');
+    await c.waitClose();
+    assert.ok(lines.some((l) => l.startsWith('room created')) && lines.some((l) => l.startsWith('closing abusive')));
+    for (const l of lines.filter((x) => !x.includes('luistert'))) assert.ok(!l.includes('127.0.0.1'), l);
   } finally {
     await server.close();
   }

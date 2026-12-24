@@ -170,6 +170,15 @@ Het script mag je altijd opnieuw draaien. Dat is meteen je update-commando.
    Geeft hij een fout over `gzip`? Dan staat gzip al in de globale instellingen: haal de
    `gzip…`-regels uit de snippet.
 
+5. **Controleer meteen of de site nog opent**, ook op je telefoon via 4G. De snippet laat nginx het
+   echte bezoekersadres gebruiken (`set_real_ip_from` + `real_ip_header`). Twee dingen kunnen dan botsen:
+   - *`"real_ip_header" directive is duplicate`*: er staat al zo'n regel in de Vhost. Houd één
+     `real_ip_header CF-Connecting-IP;` over.
+   - *Overal 403*: "Allow traffic from Cloudflare only" (stap 7) kijkt dan mogelijk naar het
+     bezoekersadres in plaats van naar Cloudflare. Haal de regels `set_real_ip_from` en `real_ip_header`
+     weg en vervang in beide `location`-blokken `CF-Connecting-IP $remote_addr` door
+     `CF-Connecting-IP $http_cf_connecting_ip`. De bescherming zit dan alleen in stap 7: laat die aan staan.
+
 De snippet regelt: `/ws` met `Upgrade`/`Connection`-headers en lange timeouts, gzip,
 security headers + CSP (zonder dubbele headers van Node), `X-Robots-Tag: noindex` en geen extra
 caching.
@@ -235,6 +244,24 @@ curl -sI https://games.tkriek.dev | grep -i robots   # x-robots-tag: noindex, no
 Een update of herstart beëindigt lopende potjes, want kamers staan in het geheugen. Spelers zien
 "De server wordt herstart" en daarna "Kamer niet gevonden". Deploy dus als er niet gespeeld wordt:
 `curl -s https://games.tkriek.dev/healthz` laat het aantal kamers en spelers zien.
+
+## Logs en bewaartermijn
+
+- De app schrijft **geen IP-adressen** in zijn logs, alleen een korte code per adres. De sleutel daarvan staat
+  alleen in het geheugen en wisselt elke dag (en bij elke herstart), dus een code is niet terug te rekenen.
+- Geweigerde verbindingen (verkeerde herkomst, te veel per adres) staan samen in hooguit één regel per minuut: `refused`.
+- Bewaar logs maximaal **14 dagen**. pm2 ruimt zelf niets op; installeer daarvoor één keer (als root)
+  [`deploy/logrotate.conf`](../deploy/logrotate.conf), met je eigen site-user en domein erin:
+
+  ```bash
+  cp /home/tkriek-games/htdocs/games.tkriek.dev/deploy/logrotate.conf /etc/logrotate.d/timons-arcade
+  nano /etc/logrotate.d/timons-arcade                 # pad en gebruiker controleren
+  logrotate --debug /etc/logrotate.d/timons-arcade    # laat zien wat hij zou doen
+  ```
+
+  `maxsize 50M` telt op het moment dat logrotate draait, normaal één keer per dag.
+- nginx houdt een eigen access-log bij, mét IP-adressen. Kijk in CloudPanel (*Sites → Logs*) en in
+  `/etc/logrotate.d/` hoe lang die blijft staan.
 
 **Backups:** de app heeft geen database. Het enige dat alleen op de server staat is `.env`.
 Bewaar die waarden in je wachtwoordmanager.

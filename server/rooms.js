@@ -8,16 +8,18 @@ import { C2S, S2C, ERR } from '../shared/messages.js';
 import { getGame } from '../shared/catalog.js';
 import { availableGameIds, drawGame } from '../shared/party.js';
 import { Room } from './room.js';
+import { logIp } from './ip.js';
 
 // Codes we never hand out (the alphabet has no I/L/O, so the list stays short).
 const BLOCKED_CODES = new Set(['FUCK', 'SHIT', 'CUNT', 'DICK', 'KUTT', 'HOER', 'PENS', 'NAZI', 'SEKS', 'ANUS', 'TYFS', 'TERG']);
 
 export class RoomManager {
-  constructor({ config, log, ipLimiter, registry }) {
+  constructor({ config, log, ipLimiter, registry, refusals }) {
     this.config = config;
     this.log = log;
     this.ipLimiter = ipLimiter;
     this.registry = registry;
+    this.refusals = refusals;
     this.rooms = new Map();
     this.timing = {
       reconnectGraceMs: RECONNECT_GRACE_MS,
@@ -74,7 +76,7 @@ export class RoomManager {
     if (this.rooms.size >= this.config.maxRooms) return conn.error(ERR.SERVER_FULL);
     const limited = this.ipLimiter.checkCreateRoom(conn.ip);
     if (limited) {
-      this.log.info('room create refused', { ip: conn.ip, reason: limited });
+      this.refusals.add(limited);
       return conn.error(ERR.TOO_MANY_ROOMS);
     }
     const code = this.newCode();
@@ -95,7 +97,7 @@ export class RoomManager {
     const player = room.addHuman(conn, name);
     if (solo) room.fillBots('normal');
     if (mode && mode !== 'free') room.setParty({ mode });
-    this.log.info('room created', { room: code, game: room.gameId, party: room.party.mode, ip: conn.ip });
+    this.log.info('room created', { room: code, game: room.gameId, party: room.party.mode, ip: logIp(conn.ip) });
     conn.send(S2C.JOINED, { room: room.publicState(), you: { id: player.id, token: player.token } });
   }
 

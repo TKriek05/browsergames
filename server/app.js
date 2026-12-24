@@ -6,6 +6,7 @@ import { createHttpHandler } from './http.js';
 import { attachWebSocket } from './ws.js';
 import { RoomManager } from './rooms.js';
 import { IpLimiter } from './ratelimit.js';
+import { createRefusalLog } from './refusals.js';
 import { registry } from './games/index.js';
 import { S2C } from '../shared/messages.js';
 import { shutdownAi } from './ai/index.js';
@@ -18,7 +19,8 @@ export async function startServer(config) {
     connectPerMinute: config.connectsPerMinute,
     roomsPerMinute: config.roomsPerMinute,
   });
-  const rooms = new RoomManager({ config, log, ipLimiter, registry });
+  const refusals = createRefusalLog(log);
+  const rooms = new RoomManager({ config, log, ipLimiter, registry, refusals });
 
   let ws = null;
   const handler = createHttpHandler({
@@ -28,7 +30,7 @@ export async function startServer(config) {
   });
   const server = createServer(handler);
   server.keepAliveTimeout = 65_000; // longer than nginx' default upstream keepalive
-  ws = attachWebSocket(server, { config, log, rooms, ipLimiter });
+  ws = attachWebSocket(server, { config, log, rooms, ipLimiter, refusals });
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -44,6 +46,7 @@ export async function startServer(config) {
       // Tell everyone, then hang up with 1012 so clients show "server restart".
       for (const conn of ws.connections) conn.send(S2C.NOTICE, { text: 'De server wordt herstart…', restart: true });
       ws.close();
+      refusals.stop();
       rooms.shutdown('server restart');
       shutdownAi();
       server.close(() => resolve());

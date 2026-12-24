@@ -35,11 +35,12 @@ echo "▶ Build: $BUILD_ID"
 echo "▶ Bestanden synchroniseren…"
 # Leading slash = only at the project root. Excluded paths are also
 # protected from --delete on the server (.env, logs/, .build-id).
-# deploy/ is excluded except the pm2 config, which the server needs.
+# deploy/ is excluded except the pm2 and logrotate config, which the server needs.
 rsync -avz --delete \
   -e "ssh -p $SSH_PORT" \
   --include '/deploy/' \
   --include '/deploy/ecosystem.config.cjs' \
+  --include '/deploy/logrotate.conf' \
   --exclude '/deploy/*' \
   --exclude '/.git' \
   --exclude '/.github' \

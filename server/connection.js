@@ -4,6 +4,7 @@ import { WebSocket } from 'ws';
 import { encode } from './protocol.js';
 import { createConnLimiter, CONN_LIMITS } from './ratelimit.js';
 import { S2C, CLOSE } from '../shared/messages.js';
+import { logIp } from './ip.js';
 
 const MAX_BUFFERED_BYTES = 256 * 1024; // skip snapshots for clients that cannot keep up
 export const MAX_QUEUED_BYTES = 1024 * 1024; // hang up when this much is still waiting to be read
@@ -59,9 +60,9 @@ export class Connection {
     const l = this.limiter;
     l.strikes = Math.max(0, l.strikes - ((now - (l.lastStrikeAt || now)) / 1000) * CONN_LIMITS.strikeDecayPerSec) + 1;
     l.lastStrikeAt = now;
-    if (this.log.isDebug) this.log.debug('strike', { conn: this.id, ip: this.ip, reason, strikes: this.limiter.strikes });
+    if (this.log.isDebug) this.log.debug('strike', { conn: this.id, ip: logIp(this.ip), reason, strikes: this.limiter.strikes });
     if (this.limiter.strikes > CONN_LIMITS.maxStrikes) {
-      this.log.warn('closing abusive connection', { conn: this.id, ip: this.ip, reason });
+      this.log.warn('closing abusive connection', { conn: this.id, ip: logIp(this.ip), reason });
       this.close(CLOSE.POLICY, 'policy');
     }
   }

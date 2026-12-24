@@ -216,7 +216,8 @@ Het volledige stappenplan staat in **[docs/CLOUDPANEL.md](docs/CLOUDPANEL.md)**.
 Let op: kamers staan in het geheugen. **Een deploy of herstart beëindigt lopende potjes.**
 
 **Logs:** `pm2 logs timons-arcade`. Elke minuut logt de server de tick-duur (`tick stats`) als er
-gespeeld wordt; boven 10 ms wordt het een waarschuwing.
+gespeeld wordt; boven 10 ms wordt het een waarschuwing. In de logs staan geen IP-adressen, alleen een code die
+elke dag wisselt. Logrotatie (14 dagen): [`deploy/logrotate.conf`](deploy/logrotate.conf), zie CLOUDPANEL.md.
 
 **Zoekmachines:** de site is *noindex*. Elke response heeft `X-Robots-Tag: noindex, nofollow, noarchive`
 en de pagina een robots-meta-tag. Bewust geen `robots.txt`-blokkade, anders zien crawlers de noindex niet.
@@ -272,9 +273,9 @@ Op de server staan ze in `.env` (gemaakt door het setup-script, niet in git). Zi
 **Spelers komen van hetzelfde IP en worden geweigerd**
 - Verhoog `MAX_CONN_PER_IP` / `MAX_ROOMS_PER_IP` in `ecosystem.config.cjs` en deploy opnieuw.
 
-**IP-adressen in de logs zijn van Cloudflare**
-- De app vertrouwt `CF-Connecting-IP` alleen van nginx op dezelfde machine. Wie je origin-IP kent, kan
-  nginx rechtstreeks aanspreken en die header vervalsen. Beperk poort 80/443 in de CloudPanel-firewall
+**nginx-logs tonen IP-adressen van Cloudflare**
+- De app vertrouwt `CF-Connecting-IP` alleen van nginx op dezelfde machine. De nginx-snippet neemt die header alleen
+  over van Cloudflare zelf (`set_real_ip_from`). Beperk daarnaast poort 80/443 in de CloudPanel-firewall
   (of Hetzner Cloud Firewall) tot de [Cloudflare IP-ranges](https://www.cloudflare.com/ips/).
 
 ---

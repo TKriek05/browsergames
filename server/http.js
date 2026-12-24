@@ -5,6 +5,7 @@ import { join, normalize, sep, extname } from 'node:path';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { ROOT_DIR } from './config.js';
+import { clip } from './refusals.js';
 import { APP_VERSION, PROTOCOL_VERSION, WS_PATH } from '../shared/constants.js';
 
 const PUBLIC_DIR = join(ROOT_DIR, 'public');
@@ -127,7 +128,6 @@ export function createHttpHandler({ config, log, getStats }) {
     res.setHeader('Cache-Control', !isHtml && current ? 'public, max-age=31536000, immutable' : 'no-cache');
     res.setHeader('ETag', entry.etag);
     if (isHtml) for (const [k, v] of Object.entries(securityHeaders(req, config))) res.setHeader(k, v);
-    else res.setHeader('X-Content-Type-Options', 'nosniff');
 
     const compressible = COMPRESSIBLE.has(ext) && entry.body.length >= GZIP_MIN;
     if (compressible) res.setHeader('Vary', 'Accept-Encoding');
@@ -171,12 +171,17 @@ export function createHttpHandler({ config, log, getStats }) {
   return async function handle(req, res) {
     try {
       res.setHeader('X-Robots-Tag', ROBOTS_TAG);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.statusCode = 405;
         res.setHeader('Allow', 'GET, HEAD');
         return res.end();
       }
-      const url = new URL(req.url, 'http://localhost');
+      const url = URL.parse(req.url, 'http://localhost');
+      if (!url) {
+        res.statusCode = 400;
+        return res.end();
+      }
       if (url.pathname === '/healthz') return health(res);
       if (url.pathname === WS_PATH) {
         res.statusCode = 426;
@@ -184,7 +189,7 @@ export function createHttpHandler({ config, log, getStats }) {
       }
       await serveFile(req, res, url);
     } catch (err) {
-      log.error('http error', { url: req.url, err: err.message });
+      log.error('http error', { url: clip(req.url), err: clip(err.message, 300) });
       if (!res.headersSent) res.statusCode = 500;
       res.end();
     }

@@ -1,6 +1,7 @@
 // Integration tests against a real server: static files, handshake checks,
 // rooms, reconnect, host migration, full rooms, hostile clients.
 import { readFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
@@ -59,6 +60,7 @@ test('every response tells search engines not to index', async () => {
     const res = await fetch(`${server.base}${path}`);
     assert.equal(res.status, status, path);
     assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow, noarchive', path);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff', path);
   }
   const post = await fetch(`${server.base}/`, { method: 'POST' });
   assert.equal(post.headers.get('x-robots-tag'), 'noindex, nofollow, noarchive');
@@ -81,6 +83,13 @@ test('/healthz reports status', async () => {
   assert.equal(body.status, 'ok');
   assert.equal(body.protocol, PROTOCOL_VERSION);
   assert.equal(typeof body.rooms, 'number');
+});
+
+test('an unreadable URL gives 400', async () => {
+  const status = await new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port: server.port, path: '//' }, (res) => resolve(res.resume().statusCode)).on('error', reject).end();
+  });
+  assert.equal(status, 400);
 });
 
 // --- Handshake ----------------------------------------------------------------
