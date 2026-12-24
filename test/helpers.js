@@ -31,7 +31,8 @@ export async function startTestServer(overrides = {}) {
 }
 
 export class TestClient {
-  constructor(server, { origin = server.origin } = {}) {
+  constructor(server, { origin = server.origin, ip = null } = {}) {
+    this.headers = ip ? { 'cf-connecting-ip': ip } : {}; // as nginx passes it on
     this.server = server;
     this.origin = origin;
     this.messages = [];
@@ -42,7 +43,7 @@ export class TestClient {
 
   open({ hello = true } = {}) {
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(this.server.wsUrl, { origin: this.origin });
+      const ws = new WebSocket(this.server.wsUrl, { origin: this.origin, headers: this.headers });
       this.ws = ws;
       ws.on('message', (data, isBinary) => {
         if (isBinary) {
@@ -126,8 +127,8 @@ export async function createRoom(server, name = 'Host', game = 'tag') {
   return c;
 }
 
-export async function joinRoom(server, code, name = 'Gast', token) {
-  const c = await new TestClient(server).open();
+export async function joinRoom(server, code, name = 'Gast', token, options) {
+  const c = await new TestClient(server, options).open();
   c.send('join', { code, name, token });
   const msg = await c.waitFor((m) => m.t === 'joined' || m.t === 'error');
   if (msg.t === 'joined') {

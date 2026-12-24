@@ -75,6 +75,7 @@ function errorMessage(code, { gameId = lastGameId } = {}) {
     [ERR.ROOM_CLOSED]: 'Kamer gesloten',
     [ERR.KICKED]: 'Uit de kamer verwijderd',
     [ERR.BAD_CODE]: 'Ongeldige kamercode',
+    [ERR.JOIN_LIMITED]: 'Even wachten',
   };
   sfx.play('error');
   showMessage({ title: titles[code] ?? 'Dat ging mis', text: ERROR_TEXT[code] ?? 'Er ging iets mis. Probeer het opnieuw.', actions });
@@ -146,7 +147,7 @@ async function joinRoom(code) {
 
 function handleRequestError(err, gameId) {
   if (err.code) {
-    if ([ERR.ROOM_NOT_FOUND, ERR.ROOM_FULL, ERR.ROOM_CLOSED].includes(err.code)) return errorMessage(err.code, { gameId });
+    if ([ERR.ROOM_NOT_FOUND, ERR.ROOM_FULL, ERR.ROOM_CLOSED, ERR.KICKED, ERR.JOIN_LIMITED].includes(err.code)) return errorMessage(err.code, { gameId });
     sfx.play('error');
     return toast(ERROR_TEXT[err.code] ?? 'Er ging iets mis.', { type: 'error' });
   }
@@ -196,7 +197,7 @@ session.on('end', (msg) => {
 });
 
 session.on('error', (msg) => {
-  if ([ERR.ROOM_CLOSED, ERR.KICKED, ERR.ROOM_NOT_FOUND].includes(msg.code) && current !== 'hub') {
+  if ([ERR.ROOM_CLOSED, ERR.KICKED, ERR.ROOM_NOT_FOUND, ERR.JOIN_LIMITED].includes(msg.code) && current !== 'hub') {
     gameHost.unmount();
     hideOverlay();
     setUrl(null);

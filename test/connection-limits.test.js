@@ -7,6 +7,8 @@ import { startTestServer, TestClient, createRoom, joinRoom, sleep } from './help
 import { Connection, MAX_QUEUED_BYTES } from '../server/connection.js';
 import { createLogger } from '../server/log.js';
 import { createRefusalLog } from '../server/refusals.js';
+import { IpLimiter, JOIN_LIMITS } from '../server/ratelimit.js';
+import { ERR } from '../shared/messages.js';
 
 const until = async (check, timeoutMs = 3000) => {
   const end = Date.now() + timeoutMs;
@@ -109,6 +111,79 @@ test('logs never contain an address', async () => {
     await c.waitClose();
     assert.ok(lines.some((l) => l.startsWith('room created')) && lines.some((l) => l.startsWith('closing abusive')));
     for (const l of lines.filter((x) => !x.includes('luistert'))) assert.ok(!l.includes('127.0.0.1'), l);
+  } finally {
+    await server.close();
+  }
+});
+
+test('wrong room codes: a longer wait every time, forgotten after a while', () => {
+  const l = new IpLimiter();
+  let now = 1_000_000;
+  for (let i = 0; i < JOIN_LIMITS.burst; i++) l.joinMissed('a', now);
+  assert.equal(l.joinBlocked('a', now), false, 'some typing errors are fine');
+  const waits = [];
+  for (let i = 0; i < 4; i++) {
+    while (!l.joinBlocked('a', now)) l.joinMissed('a', now);
+    const start = now;
+    while (l.joinBlocked('a', now)) now += 1000;
+    waits.push(now - start);
+  }
+  assert.deepEqual(waits, [10_000, 20_000, 40_000, 80_000]);
+  assert.equal(l.joinBlocked('b', now), false, 'other addresses are not affected');
+  l.sweep(now + 20 * 60_000);
+  assert.ok(l.ips.has('a'), 'still remembered');
+  l.sweep(now + JOIN_LIMITS.forgetMs + 1000);
+  assert.ok(!l.ips.has('a'));
+});
+
+test('after many wrong codes only a session token still gets in', async () => {
+  const server = await startTestServer();
+  try {
+    const host = await createRoom(server, 'Host');
+    const ip = '192.0.2.10';
+    const guest = await joinRoom(server, host.code, 'Gast', undefined, { ip });
+    const wrong = host.code === 'KXQF' ? 'KXQG' : 'KXQF';
+    const c = await new TestClient(server, { ip }).open();
+    const answer = async (payload) => {
+      c.send('join', { name: 'Test', ...payload });
+      const m = await c.waitFor((x) => x.t === 'error' || x.t === 'joined');
+      return m.code ?? m.t;
+    };
+    for (let i = 0; i <= JOIN_LIMITS.burst; i++) assert.equal(await answer({ code: wrong }), ERR.ROOM_NOT_FOUND);
+    assert.equal(await answer({ code: wrong }), ERR.JOIN_LIMITED);
+    assert.equal(await answer({ code: host.code }), ERR.JOIN_LIMITED, 'the same answer for a right code');
+    assert.equal(await answer({ code: host.code, token: guest.token }), 'joined');
+    const other = await joinRoom(server, host.code, 'Ander', undefined, { ip: '192.0.2.11' });
+    assert.equal(other.joinResult.t, 'joined');
+  } finally {
+    await server.close();
+  }
+});
+
+test('a kicked player cannot come back right away, housemates can', async () => {
+  const server = await startTestServer();
+  const join = (code, ip, token) => joinRoom(server, code, 'Gast', token, { ip });
+  try {
+    const host = await createRoom(server, 'Host');
+    const home = '192.0.2.20';
+    const one = await join(host.code, home);
+    const two = await join(host.code, home);
+    host.send('kick', { id: one.id });
+    await one.waitClose();
+    const again = await join(host.code, home);
+    assert.equal(again.joinResult.t, 'joined', 'someone from the same home is still in the room');
+    for (const c of [two, again]) {
+      host.send('kick', { id: c.id });
+      await c.waitClose();
+    }
+    const refused = await join(host.code, home);
+    assert.equal(refused.joinResult.code, ERR.KICKED);
+    assert.equal((await join(host.code, home, again.token)).joinResult.code, ERR.KICKED, 'the old seat is gone');
+    assert.equal((await join(host.code, '192.0.2.21')).joinResult.t, 'joined');
+    const room = server.rooms.rooms.get(host.code);
+    assert.equal(room.isBarred(home), true);
+    assert.equal(room.isBarred(home, Date.now() + 6 * 60_000), false, 'for a few minutes');
+    assert.ok(!JSON.stringify(room.publicState()).includes('192.0.2'), 'addresses stay on the server');
   } finally {
     await server.close();
   }

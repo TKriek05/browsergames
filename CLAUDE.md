@@ -40,6 +40,11 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   Wijzig je het wire-formaat → verhoog `PROTOCOL_VERSION` in `shared/constants.js`.
 - **Validatie** (`server/protocol.js`): elk C2S-type heeft een schema; alleen bekende velden worden
   gekopieerd. Nieuw berichttype = schema toevoegen (en eventueel aan `LOBBY_TYPES`).
+- **Kamercodes en limieten:** een code blijft 4 letters (besluit december 2026: bestaande links, QR-codes en het
+  invoerveld blijven werken). Raden wordt geremd in `server/ratelimit.js` (`JOIN_LIMITS`): na een reeks verkeerde codes
+  wacht een adres steeds langer, en dan is het antwoord voor goede en foute codes gelijk; terugkomen met een sessietoken kan
+  altijd. Alle limieten gebruiken `ipKey()` (`server/ip.js`, IPv6 per /64) en logs alleen `logIp()`, nooit een adres.
+  Een kick weert dat adres 5 minuten uit de kamer, behalve als er nog iemand van hetzelfde adres meedoet (zelfde huis).
 - **Realtime games:** 30 Hz simulatie, 20 Hz binaire snapshots, input via `InputQueue`
   (credits, geen speedhacks). Client: `Predictor` voor eigen entiteit, `SnapshotBuffer` (100 ms) voor de rest.
   Gedeelde fysica moet deterministisch zijn: alleen `+ - * /` en `Math.sqrt`, resultaat door `Math.fround`

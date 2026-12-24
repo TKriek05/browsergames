@@ -103,22 +103,29 @@ export class RoomManager {
 
   join(conn, { code, name, token }) {
     const room = this.rooms.get(code);
-    if (!room) return conn.error(ERR.ROOM_NOT_FOUND, { room: code });
+    const existing = token && room ? room.findByToken(token) : null;
+    const inside = !!room && conn.room === room && !!conn.player;
+    if (!existing && !inside) {
+      // The same answer for right and wrong codes while this address has to wait.
+      if (this.ipLimiter.joinBlocked(conn.ip)) return conn.error(ERR.JOIN_LIMITED, { room: code });
+      if (!room) {
+        this.ipLimiter.joinMissed(conn.ip);
+        return conn.error(ERR.ROOM_NOT_FOUND, { room: code });
+      }
+    }
     if (room.state === 'closed') return conn.error(ERR.ROOM_CLOSED, { room: code });
 
     // Reconnect: same seat, same token.
-    if (token) {
-      const existing = room.findByToken(token);
-      if (existing) {
-        if (conn.room && conn.room !== room) this.leave(conn, true);
-        room.reattach(existing, conn);
-        conn.send(S2C.JOINED, { room: room.publicState(), you: { id: existing.id, token: existing.token } });
-        return room.resync(existing);
-      }
+    if (existing) {
+      if (conn.room && conn.room !== room) this.leave(conn, true);
+      room.reattach(existing, conn);
+      conn.send(S2C.JOINED, { room: room.publicState(), you: { id: existing.id, token: existing.token } });
+      return room.resync(existing);
     }
-    if (conn.room === room && conn.player) {
+    if (inside) {
       return conn.send(S2C.JOINED, { room: room.publicState(), you: { id: conn.player.id, token: conn.player.token } });
     }
+    if (room.isBarred(conn.ip)) return conn.error(ERR.KICKED, { room: code });
     if (conn.room) this.leave(conn, true);
 
     const player = room.addHuman(conn, name);

@@ -78,7 +78,7 @@ export class Session {
         this.pending = null;
         return;
       }
-      if (msg.code === ERR.ROOM_CLOSED || msg.code === ERR.KICKED || msg.code === ERR.ROOM_NOT_FOUND) {
+      if (msg.code === ERR.ROOM_CLOSED || msg.code === ERR.KICKED || msg.code === ERR.ROOM_NOT_FOUND || msg.code === ERR.JOIN_LIMITED) {
         this._forget();
       }
       this.emit('error', msg);

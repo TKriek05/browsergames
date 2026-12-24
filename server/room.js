@@ -14,6 +14,8 @@ import { serverNow } from './clock.js';
 import { GameLoop } from './gameloop.js';
 import { partyMethods } from './room-party.js';
 
+const KICK_BAR_MS = 5 * 60_000; // a kicked player cannot rejoin this room for this long
+
 const newToken = () => randomBytes(18).toString('base64url'); // 24 chars
 
 export class Room {
@@ -36,6 +38,7 @@ export class Room {
     this.settings = {};
     this.lastResults = null;
     this.nextPlayerNum = 1;
+    this.barred = new Map(); // address key → until when it cannot join (after a kick)
     // Party lobby: the host picks games (free), everyone votes (vote), the
     // server draws them (random) or a series of games is played for the most
     // wins (tournament). Methods in room-party.js.
@@ -162,6 +165,7 @@ export class Room {
 
   _attach(player, conn) {
     player.conn = conn;
+    player.ip = conn.ip; // never part of publicState()
     player.connected = true;
     player.disconnectedAt = 0;
     conn.room = this;
@@ -447,10 +451,24 @@ export class Room {
     if (target.isBot) return this._remove(target);
     const conn = target.conn;
     this.vacate(target, 'kicked'); // during a game a bot takes over the seat
+    this._bar(target.ip);
     if (conn) {
       conn.error(ERR.KICKED);
       conn.close(CLOSE.KICKED, 'kicked');
     }
+  }
+
+  // Players on one home connection share an address: as long as someone else
+  // from there is in the room, a kick does not shut the others out.
+  _bar(ip) {
+    const now = Date.now();
+    for (const [key, until] of this.barred) if (until <= now) this.barred.delete(key);
+    if (!ip || this.connectedHumans().some((p) => p.ip === ip)) return;
+    this.barred.set(ip, now + KICK_BAR_MS);
+  }
+
+  isBarred(ip, now = Date.now()) {
+    return (this.barred.get(ip) ?? 0) > now;
   }
 
   // ---------------------------------------------------------------------------
