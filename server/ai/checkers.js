@@ -51,13 +51,13 @@ export default {
   worker: true,
   budgetMs: { easy: LEVELS.easy.timeMs, normal: LEVELS.normal.timeMs, hard: LEVELS.hard.timeMs },
 
-  pick(state, seat, level, rng) {
+  pick(state, seat, level, rng, timeScale = 1) {
     const cfg = LEVELS[level] ?? LEVELS.normal;
     let rootMoves = generateMoves(state.board, seat);
     if (rootMoves.length <= 1) return rootMoves[0] ?? null;
     if (rng() < cfg.blunder) return rootMoves[Math.floor(rng() * rootMoves.length)];
 
-    const deadline = performance.now() + cfg.timeMs;
+    const deadline = performance.now() + cfg.timeMs * timeScale;
     let nodes = 0;
 
     const negamax = (board, side, depth, ply, alpha, beta, ext) => {

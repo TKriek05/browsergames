@@ -9,7 +9,7 @@ import { IpLimiter } from './ratelimit.js';
 import { createRefusalLog } from './refusals.js';
 import { registry } from './games/index.js';
 import { S2C } from '../shared/messages.js';
-import { shutdownAi } from './ai/index.js';
+import { configureAi, shutdownAi } from './ai/index.js';
 
 export async function startServer(config) {
   const log = config.log ?? createLogger(config.logLevel);
@@ -20,6 +20,7 @@ export async function startServer(config) {
     roomsPerMinute: config.roomsPerMinute,
   });
   const refusals = createRefusalLog(log);
+  configureAi({ workers: config.aiWorkers });
   const rooms = new RoomManager({ config, log, ipLimiter, registry, refusals });
 
   let ws = null;

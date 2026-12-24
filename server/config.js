@@ -68,6 +68,9 @@ export function loadConfig(overrides = {}) {
     maxRoomsPerIp: int(env.MAX_ROOMS_PER_IP, 8),
     connectsPerMinute: int(env.CONNECTS_PER_MINUTE, 60),
     roomsPerMinute: int(env.ROOMS_PER_MINUTE, 12),
+    // Worker threads for strong board game bots. One on a (shared) server;
+    // waiting searches take turns, see ai/pool.js.
+    aiWorkers: Math.min(8, Math.max(1, int(env.AI_WORKERS, env.NODE_ENV === 'production' ? 1 : 2))),
     // 'loopback' = trust CF-Connecting-IP / X-Forwarded-For only when the
     // request comes from 127.0.0.1 (nginx on the same machine).
     trustProxy: ['always', 'never', 'loopback'].includes(env.TRUST_PROXY) ? env.TRUST_PROXY : 'loopback',

@@ -44,7 +44,7 @@ class BoardGame {
     this.over = this.rules.result(this.state);
     this.undoReq = null;
     this.rematch = new Set();
-    this.thinking = new Set(); // seats with a pending bot move
+    this.thinking = new Map(); // seat → its pending bot move
     this.botWait = new Map(); // seat → seconds waited
     this.backIn = AUTO_RETURN_S;
     this.epoch = (this.epoch ?? 0) + 1; // changes on every move/undo/round: stale bot answers are ignored
@@ -231,23 +231,25 @@ class BoardGame {
   }
 
   _botMove(seat, level) {
-    this.thinking.add(seat);
+    const job = {};
+    this.thinking.set(seat, job);
     const stamp = this.epoch;
+    const isStale = () => this.epoch !== stamp || !!this.over || this.room.game !== this;
     const fallback = () => {
       const legal = this.rules.legalMoves(this.state, seat) ?? [];
       return legal[Math.floor(this.rng() * legal.length)] ?? null;
     };
     const done = (move) => {
-      this.thinking.delete(seat);
+      if (this.thinking.get(seat) === job) this.thinking.delete(seat);
       // Ignore answers for a position that no longer exists (undo, rematch, end).
-      if (this.epoch !== stamp || this.over || this.room.game !== this) return;
+      if (isStale()) return;
       if (!(move && this._tryMove(seat, move))) {
         const alt = fallback();
         if (alt) this._tryMove(seat, alt);
       }
     };
     if (!hasEngine(this.rules.id)) return done(fallback());
-    chooseMove(this.rules.id, this.state, seat, level).then(done, () => done(null)).catch((err) => this.room.fail('bot move', err));
+    chooseMove(this.rules.id, this.state, seat, level, { owner: this.room.creatorIp, isStale }).then(done, () => done(null)).catch((err) => this.room.fail('bot move', err));
   }
 
   // --- Output ---------------------------------------------------------------------------

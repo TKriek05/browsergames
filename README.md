@@ -236,6 +236,7 @@ Liever systemd zonder pm2? Zie het voorbeeld in [`deploy/timons-arcade.service`]
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug` |
 | `MAX_CONN_PER_IP` | `24` | Gelijktijdige verbindingen per IP |
 | `MAX_ROOMS_PER_IP` | `8` | Open kamers per IP |
+| `AI_WORKERS` | `1` (productie), `2` | Rekenthreads voor sterke bots in bordspellen |
 | `TRUST_PROXY` | `loopback` | `CF-Connecting-IP`/`X-Forwarded-For` alleen vertrouwen als het verzoek van 127.0.0.1 komt |
 
 Op de server staan ze in `.env` (gemaakt door het setup-script, niet in git). Zie ook

@@ -8,18 +8,26 @@ import { AiPool } from './pool.js';
 const TIMEOUT_MARGIN_MS = 1500;
 
 let pool = null;
+let workers = 2;
+
+// Number of worker threads (config.aiWorkers), before the first search.
+export function configureAi(options) {
+  workers = options.workers;
+}
 
 export function hasEngine(gameId) {
   return Object.hasOwn(ENGINES, gameId);
 }
 
-export async function chooseMove(gameId, state, seat, level) {
+// owner: who the search counts for (one at a time); isStale: the answer is no
+// longer needed (game over, move taken back), so a waiting search is skipped.
+export async function chooseMove(gameId, state, seat, level, { owner = null, isStale = null } = {}) {
   const engine = ENGINES[gameId];
   if (!engine) return null;
   try {
     if (!engine.worker) return engine.pick(state, seat, level, Math.random);
-    pool ??= new AiPool();
-    return await pool.run({ gameId, state, seat, level }, (engine.budgetMs?.[level] ?? 1000) + TIMEOUT_MARGIN_MS);
+    pool ??= new AiPool(workers);
+    return await pool.run({ gameId, state, seat, level, owner, isStale }, (engine.budgetMs?.[level] ?? 1000) + TIMEOUT_MARGIN_MS);
   } catch {
     return null;
   }

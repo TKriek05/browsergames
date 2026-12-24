@@ -205,9 +205,9 @@ export function searchChess(fen, { depth: maxDepth, timeMs, exactRoot = false })
 export default {
   worker: true,
   budgetMs: { easy: LEVELS.easy.timeMs, normal: LEVELS.normal.timeMs, hard: LEVELS.hard.timeMs },
-  pick(state, seat, level, rng) {
+  pick(state, seat, level, rng, timeScale = 1) {
     const cfg = LEVELS[level] ?? LEVELS.normal;
-    const res = searchChess(state.fen, { ...cfg, exactRoot: cfg.noise > 0 });
+    const res = searchChess(state.fen, { ...cfg, timeMs: cfg.timeMs * timeScale, exactRoot: cfg.noise > 0 });
     if (!res.move) return null;
     let move = res.move;
     if (cfg.noise && res.scores.length > 1) {

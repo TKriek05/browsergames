@@ -92,7 +92,9 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   `info` uit `apply` is publiek; alles wat geheim is (Zeeslag-vloot) alleen via `view(state, seat)`.
 - Dobbelstenen en ander toeval alleen via de `rng` die de server meegeeft (tests gebruiken een vaste rng).
 - Schaken: `shared/chess/position.js` (0x88, make/unmake). Perft-tests nooit laten verslechteren.
-- Bots: `server/ai/<id>.js` → `pick(state, seat, level, rng)`; `worker: true` = draait in `server/ai/pool.js`.
+- Bots: `server/ai/<id>.js` → `pick(state, seat, level, rng, timeScale)`; `worker: true` = draait in `server/ai/pool.js`:
+  `AI_WORKERS` threads (1 in productie), één zoekopdracht tegelijk per adres, om de beurt, en alleen bij een wachtrij een
+  kortere denktijd (`timeScale`).
   Bots mogen alleen zien wat hun seat mag zien (gebruik `rules.view`).
 - Client: `createBoardModule(spec)` uit `public/games/board/kit.js`; houd lokale UI-state in `f.local`.
 - `simultaneous: true` in de regels = iedereen tegelijk (geen beurten, bv. Mijnenveger); `botPace` = seconden per botzet.
