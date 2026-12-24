@@ -189,8 +189,12 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   functie van de podiumtick k = de tick in de snapshotkop, dus gratis. **Moveset als frame data:** actie-id's en de normale
   aanvallen in `shared/games/brawl-moves.js` (formaat bovenin: `hits` met venster f0–f1, eventueel bewegende cirkel x1/y1,
   `both`, `every` voor multi-hit; `cancel`/`jc`/`dc` = cancel-vensters die alleen na een treffer gelden, `iasa`, `land`,
-  `charge`, `helpless`, `once`, `dive`, `armor`, `counter`, `fx`), specials per vechter in `brawl-specials.js`, de zes vechters
-  met hun schaling (`reach`/`power`/`slow`/`heavy`/`land`) in `brawl-fighters.js`. Knoppen: A aanval, R smash, B speciaal,
+  `charge`, `helpless`, `once`, `dive`, `armor`, `counter`, `fx`). **Eén bestand per vechter** in `shared/games/brawl-roster/<id>.js`
+  (stats, schaling `reach`/`power`/`slow`/`heavy`/`land`, eigen moves en specials, optioneel `bot`), opgebouwd door
+  `brawl-build.js`; eigenschappen (zweven, muursprong, luchtdash, hurken …) en effecten (schoten/mijnen/valstrikken/kapstok,
+  reflector, teleport, zelfbuff, veld, brand, geluk, commandogreep) als data in `brawl-effects.js`. Formaat en stappenplan:
+  `docs/brawl-roster.md`. Schoten: `shared/games/brawl-shots.js` (records van 12 B, één keer bij ontstaan, beide kanten
+  vliegen) en `server/games/brawl-shots.js`. Knoppen: A aanval, R smash, B speciaal,
   L grijpen, Y schild/ontwijken/tech, X springen; aanval kiezen gebeurt in `startAction` (`shared/physics/brawl-act.js`) uit
   richting + lucht/grond, met inputbuffer, dash (dubbeltik) en jab-ketting. Fysica in `shared/physics/brawl.js` (stand op
   1/256, exact over de lijn, eigen klok `s.k` per vechter zoals Tuimelrace, `MAX_BEHIND` 10). Alleen bewegen en acties zijn
@@ -204,8 +208,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   kennen de anderen alleen via `BotEyes`, nooit via `o.s`; in training (`mode: 'training'`) staan ze als oefenpop. Client:
   invoer in `steer.js` (W/↑ wacht 3 ticks op een aanvalstoets, muis: klik/vasthouden/Alt/Shift), houdingen per actie in
   `poses.js`, effecten in `scene-fx.js`, comboteller in `view.js` (`comboTrack`). Anderen worden getekend waar de server ze
-  beoordeelt (`placeOther`). Nieuwe vechter: `SPECS` + `OWN` (specials) + model in `models.js` + icoon in `icons.js` + plan in
-  `brawl-bot-moves.js` (max. 8 op de draad: 3 bits); nieuw podium: `BRAWL_STAGES` + set in `sets.js`/`sets-extra.js`
+  beoordeelt (`placeOther`). Nieuwe vechter: zie `docs/brawl-roster.md` (shared + client roster-bestand, achteraan in de index; max. 16 op de
+  draad: 4 bits; bots leiden hun plan af uit de data); nieuw podium: `BRAWL_STAGES` + set in `sets.js`/`sets-extra.js`
   (vaste vloeren + plankjes ≤ 7, max. 8 podia). Een test laat elke vechter elk podium halen en vanaf de rand terugkomen.
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 - **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen

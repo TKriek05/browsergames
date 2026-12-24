@@ -302,7 +302,7 @@ export const CONTROLS = {
           { keys: ['Joystick'], text: 'Lopen' },
           { keys: ['Sleep'], text: 'Rechts op het scherm slepen: rondkijken' },
           { keys: ['VUUR'], text: 'Schieten' },
-          { keys: ['SPRING'], text: 'Springen' },
+          { keys: ['SPRING'], text: 'Springen; vasthouden als je valt = zweven (sommige vechters)' },
           { keys: ['LAAD'], text: 'Herladen' },
           { keys: ['BUK'], text: 'Houding wisselen' },
         ],
@@ -431,7 +431,7 @@ export const CONTROLS = {
       {
         title: 'Touch', device: 'touch', rows: [
           { keys: ['Joystick'], text: 'Rennen' },
-          { keys: ['SPRING'], text: 'Springen' },
+          { keys: ['SPRING'], text: 'Springen; vasthouden als je valt = zweven (sommige vechters)' },
           { keys: ['DUW'], text: 'Duwen' },
         ],
       },
@@ -544,6 +544,14 @@ export const CONTROLS = {
         ],
       },
       {
+        title: 'Sommige vechters', rows: [
+          { keys: ['Spatie'], text: 'Vasthouden als je valt: zweven. Tegen een muur: muursprong' },
+          { keys: [['A', 'A'], ['D', 'D']], text: 'In de lucht twee keer tikken: luchtdash. Tegen een muur aan houden: klimmen' },
+          { keys: ['S', '↓'], text: 'Op de grond vasthouden: hurken (kleiner doelwit)' },
+          { keys: [['K', 'Shift']], text: 'Speciaal opladen en met het schild de lading bewaren' },
+        ],
+      },
+      {
         title: 'Geraakt', rows: [
           { keys: [['←', '→', '↑', '↓']], text: 'Stuur bij terwijl je wegvliegt (DI): vlieg minder ver' },
           { keys: [['Shift']], text: 'Vlak voor je neerkomt: opvangen (tech) en meteen weer staan' },
@@ -567,7 +575,7 @@ export const CONTROLS = {
       {
         title: 'Touch', device: 'touch', rows: [
           { keys: ['Joystick'], text: 'Lopen en richten (de richting kiest de aanval)' },
-          { keys: ['SPRING'], text: 'Springen' },
+          { keys: ['SPRING'], text: 'Springen; vasthouden als je valt = zweven (sommige vechters)' },
           { keys: ['SLA'], text: 'Aanval' },
           { keys: ['SMASH'], text: 'Smash, vasthouden = opladen' },
           { keys: ['SPECIAAL'], text: 'Speciaal' },
