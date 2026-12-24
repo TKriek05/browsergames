@@ -2,11 +2,13 @@
 // rooms, reconnect, host migration, full rooms, hostile clients.
 import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
+import { execFileSync } from 'node:child_process';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { startTestServer, TestClient, createRoom, joinRoom, sleep } from './helpers.js';
 import { PROTOCOL_VERSION, MAX_PAYLOAD_BYTES } from '../shared/constants.js';
+import { ROOT_DIR } from '../server/config.js';
 import { CLOSE, ERR } from '../shared/messages.js';
 
 let server;
@@ -77,12 +79,30 @@ test('blocks path traversal, dotfiles and unknown extensions', async () => {
   assert.equal(post.status, 405);
 });
 
-test('/healthz reports status', async () => {
-  const res = await fetch(`${server.base}/healthz`);
-  const body = await res.json();
-  assert.equal(body.status, 'ok');
-  assert.equal(body.protocol, PROTOCOL_VERSION);
-  assert.equal(typeof body.rooms, 'number');
+test('/healthz: status and build for everyone, the numbers only with the token', async () => {
+  const get = async (base, authorization) => (await fetch(`${base}/healthz`, { headers: authorization ? { authorization } : {} })).json();
+  const small = { status: 'ok', build: 'testbuild' };
+  assert.deepEqual(await get(server.base), small);
+  assert.deepEqual(await get(server.base, 'Bearer '), small, 'no token configured');
+  const own = await startTestServer({ buildId: 'testbuild', healthToken: 'test-token' });
+  try {
+    assert.deepEqual(await get(own.base), small);
+    assert.deepEqual(await get(own.base, 'Bearer other'), small);
+    const full = await get(own.base, 'Bearer test-token');
+    assert.equal(full.protocol, PROTOCOL_VERSION);
+    assert.equal(full.rooms, 0);
+  } finally {
+    await own.close();
+  }
+});
+
+test('in production the server only listens on this machine by default', () => {
+  const host = (env) => execFileSync(process.execPath, ['--input-type=module', '-e', "import { loadConfig } from './server/config.js'; process.stdout.write(loadConfig().host)"], {
+    cwd: ROOT_DIR, env: { PATH: process.env.PATH, HOST: '', ...env }, encoding: 'utf8',
+  });
+  assert.equal(host({ NODE_ENV: 'production' }), '127.0.0.1');
+  assert.equal(host({}), '0.0.0.0');
+  assert.equal(host({ NODE_ENV: 'production', HOST: '0.0.0.0' }), '0.0.0.0', 'HOST decides');
 });
 
 test('an unreadable URL gives 400', async () => {

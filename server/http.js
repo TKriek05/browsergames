@@ -3,6 +3,7 @@
 import { stat, readFile } from 'node:fs/promises';
 import { join, normalize, sep, extname } from 'node:path';
 import { gzip } from 'node:zlib';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { ROOT_DIR } from './config.js';
 import { clip } from './refusals.js';
@@ -94,6 +95,12 @@ export function securityHeaders(req, config) {
   };
 }
 
+function isHealthToken(header, token) {
+  if (!token || typeof header !== 'string') return false;
+  const digest = (text) => createHash('sha256').update(text).digest();
+  return timingSafeEqual(digest(header), digest(`Bearer ${token}`));
+}
+
 export function createHttpHandler({ config, log, getStats }) {
   const startedAt = Date.now();
 
@@ -153,19 +160,21 @@ export function createHttpHandler({ config, log, getStats }) {
     res.end('Niet gevonden');
   }
 
-  function health(res) {
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-store');
-    res.end(
-      JSON.stringify({
-        status: 'ok',
+  // Everyone: is it up, and which build. The numbers (rooms, players, tick
+  // time) only with `Authorization: Bearer <HEALTH_TOKEN>`.
+  function health(req, res) {
+    const body = { status: 'ok', build: config.buildId };
+    if (isHealthToken(req.headers.authorization, config.healthToken)) {
+      Object.assign(body, {
         version: APP_VERSION,
         protocol: PROTOCOL_VERSION,
-        build: config.buildId,
         uptimeS: Math.round((Date.now() - startedAt) / 1000),
         ...getStats(),
-      }),
-    );
+      });
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(req.method === 'HEAD' ? undefined : JSON.stringify(body));
   }
 
   return async function handle(req, res) {
@@ -182,7 +191,7 @@ export function createHttpHandler({ config, log, getStats }) {
         res.statusCode = 400;
         return res.end();
       }
-      if (url.pathname === '/healthz') return health(res);
+      if (url.pathname === '/healthz') return health(req, res);
       if (url.pathname === WS_PATH) {
         res.statusCode = 426;
         return res.end('Upgrade Required');

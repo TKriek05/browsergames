@@ -243,7 +243,15 @@ curl -sI https://games.tkriek.dev | grep -i robots   # x-robots-tag: noindex, no
 
 Een update of herstart beëindigt lopende potjes, want kamers staan in het geheugen. Spelers zien
 "De server wordt herstart" en daarna "Kamer niet gevonden". Deploy dus als er niet gespeeld wordt:
-`curl -s https://games.tkriek.dev/healthz` laat het aantal kamers en spelers zien.
+met `HEALTH_TOKEN` in `.env` laat dit (op de server) het aantal kamers en spelers zien:
+
+```bash
+cd ~/htdocs/games.tkriek.dev
+sed -n 's/^HEALTH_TOKEN=/Authorization: Bearer /p' .env | curl -s -H @- http://127.0.0.1:3000/healthz
+```
+
+Zonder token toont `/healthz` alleen `status` en `build`. Dat is genoeg voor `deploy.sh` en voor een
+statuspagina die op `"status":"ok"` controleert. Een token maak je met `openssl rand -hex 24`.
 
 ## Logs en bewaartermijn
 
@@ -279,6 +287,7 @@ LOG_LEVEL=info
 TRUST_PROXY=loopback                       # CF-Connecting-IP alleen via nginx vertrouwen
 MAX_CONN_PER_IP=24                         # verhogen voor een klas achter één IP
 MAX_ROOMS_PER_IP=8
+# HEALTH_TOKEN=…                          # optioneel: cijfers in /healthz
 ```
 
 Poort wijzigen? Pas zowel `PORT` in `.env` aan als de **App Port** in CloudPanel

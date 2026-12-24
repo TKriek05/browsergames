@@ -59,7 +59,10 @@ function buildId() {
 export function loadConfig(overrides = {}) {
   return {
     port: int(env.PORT, 3000),
-    host: env.HOST || '0.0.0.0',
+    // In production only nginx on the same machine may connect. Elsewhere all
+    // interfaces, so a phone on the same wifi can join.
+    host: env.HOST || (env.NODE_ENV === 'production' ? '127.0.0.1' : '0.0.0.0'),
+    healthToken: env.HEALTH_TOKEN || '', // empty = /healthz never shows the numbers
     // Exact origins, e.g. "https://games.tkriek.dev". Empty = same host only.
     allowedOrigins: list(env.ALLOWED_ORIGINS),
     maxRooms: int(env.MAX_ROOMS, 500),

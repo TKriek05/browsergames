@@ -230,7 +230,8 @@ Liever systemd zonder pm2? Zie het voorbeeld in [`deploy/timons-arcade.service`]
 | Variabele | Standaard | Uitleg |
 |---|---|---|
 | `PORT` | `3000` | Poort van de app (= App Port in CloudPanel) |
-| `HOST` | `0.0.0.0` | Gebruik `127.0.0.1` in productie |
+| `HOST` | `127.0.0.1` (productie), `0.0.0.0` | Productie = `NODE_ENV=production`: alleen bereikbaar via nginx |
+| `HEALTH_TOKEN` | *(leeg)* | Geheim waarmee `/healthz` ook kamers, spelers en tickduur toont; zonder token alleen status en build |
 | `ALLOWED_ORIGINS` | *(leeg)* | Komma-gescheiden, bijv. `https://games.tkriek.dev`. Leeg = alleen dezelfde host |
 | `MAX_ROOMS` | `500` | Max. kamers tegelijk |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug` |
