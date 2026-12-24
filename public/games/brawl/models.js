@@ -140,6 +140,52 @@ const BODIES = {
     eyes(m, 0.18, 1.42, 0.29, 0.14);
     m.color('#6e3f1f').sphere(0.44, 1.3, 0, 0.11, 7, 5);
   },
+  schaar(m) {
+    // An open pair of scissors standing upright: two blades, a pivot, two loops as legs.
+    const py = 0.98;
+    for (const s of [-1, 1]) {
+      const blade = [[s * 0.02, py - 0.05], [s * 0.3, 1.98], [s * 0.1, py + 0.12]];
+      m.color('#cfd6dc');
+      for (const z of [-0.05, 0.05]) m.face(blade.map(([x, y]) => [x, y, z]), [0, 0, z]);
+      m.color('#9aa5ae').face([[s * 0.3, 1.98, -0.05], [s * 0.3, 1.98, 0.05], [s * 0.02, py - 0.05, 0.05], [s * 0.02, py - 0.05, -0.05]], [s, 0, 0]);
+      // Handle: a ring of rubber-coated bars, in the colour of the player.
+      const cx = s * 0.2, cy = 0.4;
+      m.color('#ffffff', { tint: 1 });
+      let prev = null;
+      for (let i = 0; i <= 12; i++) {
+        const a = (i / 12) * TAU;
+        const c = [cx + Math.cos(a) * 0.17, cy + Math.sin(a) * 0.3, 0];
+        if (prev) bar(m, prev, c, 0.07, 5);
+        prev = c;
+      }
+      bar(m.color('#aab4bc'), [s * 0.02, py - 0.05, 0], [cx, cy + 0.3, 0], 0.07, 5);
+    }
+    m.color('#ffffff', { tint: 1 }).wheel(0, py, 0, 0.27, 0.34, 14, '#e8c566');
+    m.color(INK).wheel(0, py, 0, 0.07, 0.4, 6);
+    eyes(m, 0.1, py + 0.02, 0.17, 0.11);
+    for (const s of [-1, 1]) bar(m.color(INK), [-0.08, py + 0.18, 0.19 * s], [0.24, py + 0.1, 0.19 * s], 0.035, 4);
+  },
+  gieter(m) {
+    // A zinc watering can: a drum, a long spout with a rose, handles at the back and top.
+    lathe(m.color('#ffffff', { tint: 1 }), 0, 0.2, 0, [[0.62, 0], [0.76, 0.1], [0.78, 0.9], [0.66, 1.3]], 16);
+    lathe(m.color('#9fb0ba'), 0, 0.2, 0, [[0.77, 0.55], [0.79, 0.62], [0.77, 0.7]], 16);
+    lathe(m.color('#7d909c'), 0, 1.5, 0, [[0.68, -0.2], [0.7, 0], [0.5, 0.1], [0.34, 0.1], [0, 0.05]], 16);
+    m.color('#5b6a74').cylinder(0.14, 1.52, 0, 0.19, 0.12, 8);
+    bar(m.color('#ffffff', { tint: 1 }), [0.62, 0.55, 0], [1.34, 1.64, 0], 0.15, 8);
+    lathe(m.color('#7d909c'), 1.36, 1.6, 0, [[0.1, 0], [0.34, 0.2], [0.3, 0.3], [0, 0.34]], 12);
+    m.color(INK).sphere(1.44, 1.78, 0, 0.07, 5, 4).sphere(1.3, 1.82, 0.1, 0.05, 5, 4).sphere(1.3, 1.82, -0.1, 0.05, 5, 4);
+    m.color('#3f5a4a');
+    let prev = null;
+    for (let i = 0; i <= 10; i++) {
+      const a = -0.5 + (i / 10) * 2.3;
+      const c = [-0.82 - Math.cos(a) * 0.38 + 0.38, 0.75 + Math.sin(a) * 0.62, 0];
+      if (prev) bar(m, prev, c, 0.06, 5);
+      prev = c;
+    }
+    bar(m, [-0.5, 1.45, 0], [0.5, 1.6, 0], 0.06, 5);
+    eyes(m, 0.28, 0.98, 0.7, 0.15);
+    for (const s of [-1, 1]) bar(m.color(INK), [0.1, 1.2, 0.76 * s], [0.5, 1.12, 0.74 * s], 0.045, 5);
+  },
 };
 
 // What they hit with: along +x from the hand at the origin, ± 1.1 long.
@@ -163,6 +209,20 @@ const STRIKERS = {
     bar(m.color('#5b6673'), [-0.2, 0, 0], [0.42, 0, 0], 0.075);
     m.color('#ffffff', { tint: 0.8 }).box(0.8, -0.34, 0, 0.75, 0.68, 0.06);
     m.color('#e9edf0').box(0.46, -0.36, 0, 0.08, 0.72, 0.34).box(0.82, -0.38, 0.1, 0.72, 0.06, 0.22).box(0.82, 0.32, 0.1, 0.72, 0.06, 0.22);
+  },
+  schaar(m) { // a needle-sharp cutting blade
+    m.color('#cfd6dc');
+    for (const z of [-0.04, 0.04]) m.face([[-0.2, -0.09, z], [1.15, 0, z], [-0.2, 0.11, z]], [0, 0, z]);
+    m.color('#9aa5ae').box(0.45, -0.1, 0, 1.3, 0.025, 0.08);
+    m.color('#ffffff', { tint: 0.8 }).box(-0.28, -0.1, 0, 0.18, 0.22, 0.14);
+  },
+  gieter(m) { // a plant sprayer
+    bar(m.color('#7ec4a0'), [-0.25, 0, 0], [0.45, 0, 0], 0.1, 8);
+    m.color('#e9edf0').box(0.55, -0.06, 0, 0.5, 0.28, 0.26);
+    bar(m.color('#e9edf0'), [0.78, 0, 0], [1.0, 0, 0], 0.07, 6);
+    m.color('#5b6a74').sphere(1.04, 0, 0, 0.11, 7, 5);
+    bar(m.color('#d44a3a'), [0.3, -0.2, 0], [0.18, -0.46, 0], 0.045, 5);
+    m.color('#cfe9f5').sphere(1.22, 0.04, 0, 0.1, 6, 4).sphere(1.34, 0.1, 0.05, 0.06, 5, 4);
   },
 };
 
@@ -217,7 +277,18 @@ export function teamRing() {
   return m.build();
 }
 
-// Power-ups: tape, spring, bubble wrap.
+// The hammer power-up held in the hand: along +x from the grip at the origin.
+export function bigHammer() {
+  const m = new MeshBuilder();
+  bar(m.color('#a9713e'), [-0.15, 0, 0], [1.0, 0, 0], 0.07, 8);
+  m.color('#6b4527').sphere(-0.17, 0, 0, 0.09, 6, 4);
+  m.color('#59636c').box(1.0, -0.35, 0, 0.55, 0.7, 0.55);
+  m.color('#8a96a0').box(1.0, 0.3, 0, 0.6, 0.12, 0.6).box(1.0, -0.46, 0, 0.6, 0.12, 0.6);
+  m.color('#d1495b').box(0.62, -0.06, 0, 0.1, 0.12, 0.13);
+  return m.build();
+}
+
+// Power-ups: tape, hammer, bubble wrap, bomb, star.
 export function itemMesh(kind) {
   const m = new MeshBuilder();
   if (kind === 1) {
@@ -231,17 +302,37 @@ export function itemMesh(kind) {
       for (const z of [-0.2, 0.2]) m.face([p(i, 0.3, z), p(i + 1, 0.3, z), p(i + 1, 0.55, z), p(i, 0.55, z)], [0, 0, z]);
     }
   } else if (kind === 2) {
-    let prev = null;
-    m.color('#d1495b');
-    for (let i = 0; i <= 40; i++) {
-      const a = (i / 40) * TAU * 4;
-      const c = [Math.cos(a) * 0.34, -0.5 + i / 40, Math.sin(a) * 0.34];
-      if (prev) bar(m, prev, c, 0.06, 5);
-      prev = c;
-    }
-  } else {
+    bar(m.color('#a9713e'), [0, -0.52, 0], [0, 0.35, 0], 0.07, 8);
+    m.color('#59636c').box(0, 0.05, 0, 0.9, 0.5, 0.46);
+    m.color('#8a96a0').box(-0.5, 0.05, 0, 0.1, 0.5, 0.52).box(0.5, 0.05, 0, 0.1, 0.5, 0.52);
+    m.color('#d1495b').box(0, -0.52, 0, 0.18, 0.1, 0.18);
+  } else if (kind === 3) {
     m.color('#bfe6f5').box(0, -0.5, 0, 0.9, 1, 0.16);
     for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (const z of [-1, 1]) m.color('#e6f7ff').sphere(x * 0.28, y * 0.3, z * 0.09, 0.13, 7, 5);
+  } else if (kind === 4) {
+    m.color('#2b2a30').sphere(0, -0.02, 0, 0.5, 14, 9);
+    m.color('#4a4a55').sphere(-0.16, 0.16, 0.26, 0.14, 6, 4).sphere(-0.16, 0.16, -0.26, 0.14, 6, 4);
+    m.color('#6a6a76').cylinder(0, 0.4, 0, 0.14, 0.12, 8);
+    bar(m.color('#c9b48a'), [0, 0.5, 0], [0.12, 0.66, 0], 0.035, 4);
+    bar(m, [0.12, 0.66, 0], [0.3, 0.7, 0], 0.035, 4);
+    m.color('#ffb23a', { emissive: 1 }).octa(0.34, 0.72, 0, 0.1);
+  } else {
+    // A fat five-pointed star, extruded.
+    const pts = Array.from({ length: 10 }, (_, i) => {
+      const a = Math.PI / 2 + (i / 10) * TAU;
+      const r = i % 2 ? 0.27 : 0.6;
+      return [Math.cos(a) * r, Math.sin(a) * r + 0.03];
+    });
+    for (const z of [-0.15, 0.15]) {
+      m.color(z > 0 ? '#ffd24a' : '#f5c23c', { emissive: 0.25 });
+      for (let i = 0; i < 10; i++) m.face([[0, 0.03, z * 1.5], [...pts[i], z], [...pts[(i + 1) % 10], z]], [0, 0, z]);
+    }
+    m.color('#e8a92e', { emissive: 0.15 });
+    for (let i = 0; i < 10; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % 10];
+      m.face([[x0, y0, -0.15], [x1, y1, -0.15], [x1, y1, 0.15], [x0, y0, 0.15]], [(y1 - y0), -(x1 - x0), 0]);
+    }
+    m.color(INK).sphere(0.1, 0.1, 0.22, 0.05, 5, 4).sphere(-0.1, 0.1, 0.22, 0.05, 5, 4).sphere(0.1, 0.1, -0.22, 0.05, 5, 4).sphere(-0.1, 0.1, -0.22, 0.05, 5, 4);
   }
   return m.build();
 }

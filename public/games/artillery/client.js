@@ -176,6 +176,8 @@ export function createGame() {
     const moveP = (e) => { if (dragging) aimAt(e); };
     const up = () => { dragging = false; };
     const keydown = (e) => {
+      // HUD and controls-overlay buttons keep their keys (Space there is not "fire").
+      if (e.target?.closest?.('.hud, .ctl-overlay')) return;
       if (e.target?.closest?.('input, textarea, select, dialog, button')) {
         if (e.key !== ' ' || e.target?.tagName === 'INPUT') return;
       }

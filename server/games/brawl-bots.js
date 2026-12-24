@@ -1,18 +1,25 @@
 // Rammelrand bots: they press the same buttons as you. They think every few
 // ticks, know the others only through BotEyes (everything about them is as old
-// as the bot's reaction time, like for a human), and are cheap: a handful of
-// comparisons, no simulation ahead.
+// as the bot's reaction time, like for a human), and are cheap: moves come
+// from frame-data tables (brawl-bot-moves.js), no simulation ahead.
+//
+// easy: single blows, hardly defends. normal: short combos, shields and
+// dodges, some DI and tech. hard: combo routes, DI, tech, mashes out of grabs,
+// and varies how it gets back on the stage. In training they are punching
+// bags: they only walk back to their spot and recover.
 import { BTN } from '../../shared/messages.js';
-import { ACT, FIGHTERS, isAttack, isCharge } from '../../shared/games/brawl-fighters.js';
-import { HAZ, lampAt, stampAt } from '../../shared/maps/brawl-stages.js';
-import { NONE, DT, isSafe } from '../../shared/physics/brawl.js';
+import { ACT, FIGHTERS, isAttack, isSmash } from '../../shared/games/brawl-fighters.js';
+import { HAZ, lampAt, stampAt, trainAt } from '../../shared/maps/brawl-stages.js';
+import { NONE, DT, isSafe, canAct } from '../../shared/physics/brawl.js';
+import { INPUT, ROUTES, pickMove } from './brawl-bot-moves.js';
 
 // think: ticks between decisions, delay: reaction (ms), attack/defend: how
-// eager, recover: chance per try to do the right thing over the edge.
+// eager, combo: chance to follow up a hit (steps: how many in a row),
+// recover: chance per try to do the right thing over the edge.
 const LEVELS = {
-  easy: { think: 9, delay: 330, attack: 0.3, defend: 0.05, recover: 0.55, smash: 0.2, hazard: 0.1 },
-  normal: { think: 6, delay: 220, attack: 0.55, defend: 0.25, recover: 0.9, smash: 0.35, hazard: 0.5 },
-  hard: { think: 3, delay: 130, attack: 0.8, defend: 0.5, recover: 1, smash: 0.5, hazard: 0.9 },
+  easy: { think: 8, delay: 330, attack: 0.35, defend: 0.05, combo: 0.15, steps: 1, tech: 0, di: 0, mash: 0.25, recover: 0.6, smash: 0.2, grab: 0.08, special: 0.12, hazard: 0.1 },
+  normal: { think: 5, delay: 220, attack: 0.55, defend: 0.25, combo: 0.5, steps: 2, tech: 0.35, di: 0.5, mash: 0.5, recover: 0.9, smash: 0.3, grab: 0.15, special: 0.22, hazard: 0.5 },
+  hard: { think: 3, delay: 130, attack: 0.8, defend: 0.5, combo: 0.9, steps: 4, tech: 0.8, di: 0.9, mash: 0.9, recover: 1, smash: 0.4, grab: 0.22, special: 0.28, hazard: 0.9 },
 };
 
 // Reaction time in whole ticks (rounded up: never faster than `delay`).
@@ -31,6 +38,8 @@ export class BotEyes {
     this.y = new Float32Array(n);
     this.pct = new Float32Array(n);
     this.act = new Uint8Array(n);
+    this.t = new Uint8Array(n);
+    this.face = new Int8Array(n);
     this.flags = new Uint8Array(n); // 0 = not there
   }
 
@@ -45,7 +54,9 @@ export class BotEyes {
       this.y[i] = e.s.y;
       this.pct[i] = e.pct;
       this.act[i] = e.s.act;
-      this.flags[i] = SEEN.ALIVE | (e.safe > 0 ? SEEN.PROTECTED : 0) | (e.safe > 0 || isSafe(e.s) ? SEEN.UNTOUCHABLE : 0);
+      this.t[i] = e.s.t;
+      this.face[i] = e.s.face;
+      this.flags[i] = SEEN.ALIVE | (e.safe > 0 ? SEEN.PROTECTED : 0) | (e.safe > 0 || isSafe(e.s) || e.buff === 3 ? SEEN.UNTOUCHABLE : 0);
     }
   }
 
@@ -61,11 +72,15 @@ export class BotEyes {
   }
 }
 
-export function createBrawlBot(level) {
-  return { cfg: LEVELS[level] ?? LEVELS.normal, react: reactTicks(level), wait: 0, press: 0, target: null, retarget: 0, ax: 0, ay: 0, buttons: 0 };
+export function createBrawlBot(level, dummy = false) {
+  return {
+    cfg: LEVELS[level] ?? LEVELS.normal, react: reactTicks(level), dummy,
+    wait: 0, press: 0, target: null, retarget: 0, ax: 0, ay: 0, buttons: 0,
+    chain: 0, follow: -1, lastHit: -1, home: null, teched: false,
+  };
 }
 
-const hz = { x: 0, y: 0, a: 0, warn: false, hot: false };
+const hz = { x: 0, y: 0, a: 0, warn: false, hot: false, on: false, dir: 1 };
 
 // Is there a solid floor under x?
 export function solidUnder(S, x, margin = 0) {
@@ -89,6 +104,30 @@ function nearestSolid(S, x) {
 export function stepBrawlBot(e, game) {
   const b = e.bot;
   const s = e.s;
+  if (b.home === null) b.home = s.x;
+  // Things that cannot wait for the next think.
+  if (s.act === ACT.HELD) return b.dummy ? still(b) : mash(b, game.rng);
+  if (s.act === ACT.HURT) return hurt(b, e, game);
+  b.teched = false;
+  if (s.act === ACT.HOLD) return throwIt(b, e, game);
+  if (!b.dummy && s.hit && b.follow < 0 && b.chain < b.cfg.steps && isAttack(s.act) && s.act !== b.lastHit) {
+    b.lastHit = s.act;
+    const route = ROUTES[s.act];
+    if (route && game.rng() < b.cfg.combo) {
+      const [act, jump] = route[Math.floor(game.rng() * route.length)];
+      b.follow = act;
+      b.chain++;
+      if (jump) push(b, BTN.X, 1);
+      b.wait = 0;
+    }
+  }
+  if (b.follow >= 0 && b.press === 0) {
+    if (followUp(b, e, game)) return b;
+  }
+  if (!s.hit && s.act === ACT.IDLE) {
+    b.chain = 0;
+    b.lastHit = -1;
+  }
   // A press lasts `press` ticks, then the button is up for at least one tick.
   if (b.press > 0 && --b.press === 0) {
     b.buttons = 0;
@@ -105,6 +144,7 @@ export function stepBrawlBot(e, game) {
   const S = game.stage;
   const air = s.plat === NONE;
   if (air && (s.y < -0.2 || !solidUnder(S, s.x, 0.2)) && s.y < 7) recover(b, s, S, game.rng);
+  else if (b.dummy) idle(b, s, S);
   else fight(b, e, game, air);
   return b;
 }
@@ -114,22 +154,127 @@ function push(b, buttons, ticks = 2) {
   b.press = ticks;
 }
 
-// Over the edge: back to the nearest floor.
+function stick(b, F, s, act) {
+  const [btn, fx, fy] = INPUT[act];
+  b.ax = fx * s.face;
+  b.ay = fy;
+  return btn;
+}
+
+// The next move of a combo route, as soon as the running move can be cancelled.
+function followUp(b, e, game) {
+  const s = e.s;
+  const F = FIGHTERS[e.fighter];
+  const air = s.plat === NONE;
+  const act = b.follow;
+  const groundOnly = act === ACT.FTILT || act === ACT.UTILT || act === ACT.GRAB || act === ACT.FSMASH || act === ACT.JAB1 || act === ACT.DASHATK;
+  if ((groundOnly && air) || (!groundOnly && act !== ACT.USPEC && !air && act >= ACT.NAIR && act <= ACT.DAIR)) {
+    if (s.act === ACT.IDLE && !air && act >= ACT.NAIR) push(b, BTN.X, 1); // jump first
+    if (s.act === ACT.IDLE && game.rng() < 0.2) b.follow = -1;
+    return false;
+  }
+  if (!canAct(s, F, 0) && !(s.act === ACT.JAB1 || s.act === ACT.JAB2)) return s.act !== ACT.IDLE; // wait for the window
+  b.follow = -1;
+  if (act === ACT.DASHATK) return false;
+  // Turn to the target first (as seen, so no cheating).
+  const i = b.target ? game.eyes.look(b.target.player.slot, b.react) : -1;
+  const btn = stick(b, F, s, act);
+  if (i >= 0 && act !== ACT.BAIR && INPUT[act][1] === 0) {
+    const want = game.eyes.x[i] > s.x ? 1 : -1;
+    if (want !== s.face && !air) b.ax = want * 0.4;
+  }
+  push(b, btn, isSmash(act) ? 3 : 2);
+  return true;
+}
+
+function idle(b, s) {
+  const d = b.home - s.x;
+  b.ax = d > 0.8 ? 0.6 : d < -0.8 ? -0.6 : 0;
+}
+
+// Held: mash out. cfg.mash = the chance per tick of a new press (stick to the other side,
+// now and then a button), so the level sets the pace.
+function mash(b, rng) {
+  b.press = 0;
+  b.buttons = 0;
+  if (rng() >= b.cfg.mash) return b;
+  b.ax = b.ax > 0 ? -1 : 1;
+  if (rng() < 0.5) b.buttons = BTN.A;
+  return b;
+}
+
+// A training dummy just hangs there.
+function still(b) {
+  b.ax = b.ay = b.buttons = b.press = 0;
+  return b;
+}
+
+// In hitstun: DI (in towards the stage and up), and tech the floor.
+function hurt(b, e, game) {
+  const s = e.s;
+  const c = b.cfg;
+  b.buttons = 0;
+  b.press = 0;
+  if (b.dummy) {
+    b.ax = b.ay = 0;
+    return b;
+  }
+  if (s.t <= 1) {
+    if (game.rng() < c.di) {
+      b.ax = s.x > 0 ? -1 : 1;
+      b.ay = -1;
+    } else b.ax = b.ay = 0;
+  }
+  // Floor coming: press shield once, a few ticks before.
+  if (!b.teched && s.vy < 0 && solidUnder(game.stage, s.x, 0) && s.y > 0 && s.y + s.vy * DT * 3 < 0.2) {
+    b.teched = true;
+    if (game.rng() < c.tech) b.buttons = BTN.Y;
+  }
+  return b;
+}
+
+// Holding someone: pick a throw (up/down to start combos when they are fresh).
+function throwIt(b, e, game) {
+  const s = e.s;
+  b.buttons = 0;
+  if (s.t < 4 + Math.floor(game.rng() * 4)) {
+    b.ax = b.ay = 0;
+    return b;
+  }
+  const v = e.holding;
+  const pct = v ? v.pct : 0;
+  const r = game.rng();
+  const toEdge = s.x * s.face > 0; // facing the nearer edge
+  const act = pct < 70 && r < b.cfg.combo ? (r < 0.5 ? ACT.DTHROW : ACT.UTHROW) : toEdge ? ACT.FTHROW : ACT.BTHROW;
+  stick(b, FIGHTERS[e.fighter], s, act);
+  b.follow = -1;
+  b.chain = 0;
+  b.lastHit = -1;
+  return b;
+}
+
+// Over the edge: back to the nearest floor, with jumps, specials and dodges
+// in an order that differs per try (hard bots vary it more).
 function recover(b, s, S, rng) {
   b.wait = Math.min(b.wait, 2);
   const f = nearestSolid(S, s.x);
   if (s.y < f.b && s.x > f.x0 - 1.2 && s.x < f.x1 + 1.2) b.ax = s.x < (f.x0 + f.x1) / 2 ? -1 : 1; // under the shelf: out first
   else b.ax = s.x < (f.x0 + f.x1) / 2 ? 1 : -1;
-  if (s.act === ACT.HURT || s.act === ACT.DIZZY || s.vy > 3) return;
+  if (s.act !== ACT.IDLE || s.vy > 3) return;
   const gap = s.x < f.x0 ? f.x0 - s.x : s.x > f.x1 ? s.x - f.x1 : 0;
   if (s.y > 1.5 && gap < 5) return; // drifting is enough for now
   if (rng() > b.cfg.recover) return;
-  if (s.jumps > 0) push(b, BTN.X);
-  else if (!s.up && (s.y < 0.5 || gap > 6)) {
+  const late = rng() < 0.5 * b.cfg.recover; // save the double jump for later
+  if (s.jumps > 0 && !(late && s.y > -1.5 && gap < 6)) push(b, BTN.X);
+  else if (!(s.once & 4) && gap > 4 && s.y > -3 && rng() < 0.6) {
+    b.ay = 0; // side special towards the stage
+    push(b, BTN.B);
+  } else if (!(s.once & 2) && (s.y < 0.5 || gap > 6)) {
     b.ay = -1;
     b.ax *= 0.5; // still counts as "up", and turns towards the shelf
     push(b, BTN.B);
-  } else if (s.up && !s.dodge && s.y < -1 && gap > 0.5) {
+  } else if (s.jumps > 0) push(b, BTN.X);
+  else if (!(s.once & 1) && s.y < -1 && gap > 0.5) {
     b.ay = -0.7;
     push(b, BTN.Y);
   }
@@ -174,44 +319,49 @@ function fight(b, e, game, air) {
   const dir = dx > 0 ? 1 : -1;
   const floor = solidUnder(S, s.x, 0);
 
-  // Someone close is swinging: shield, roll or dodge.
-  const threat = isAttack(act) || isCharge(act);
-  if (threat && ad < 3.2 && Math.abs(dy) < 2.6 && rng() < c.defend) {
-    b.ax = !air && rng() < 0.35 ? -dir : 0;
-    if (floor && !solidUnder(S, s.x + b.ax * 5, 0)) b.ax = 0; // do not roll off the shelf
-    push(b, BTN.Y, air ? 2 : 8);
+  // Someone close is swinging at us: shield, spot dodge, roll or jump away.
+  if (isAttack(act) && act !== ACT.GRAB && ad < 3.4 && Math.abs(dy) < 2.6 && eyes.face[i] === -dir && rng() < c.defend) {
+    const r = rng();
+    if (air) push(b, BTN.Y, 2);
+    else if (r < 0.45) push(b, BTN.Y, 8);
+    else if (r < 0.65) {
+      b.ay = 1;
+      push(b, BTN.Y, 3);
+    } else if (r < 0.85 && !(floor && !solidUnder(S, s.x - dir * 5, 0))) {
+      b.ax = -dir; // roll away, never off the shelf
+      push(b, BTN.Y, 3);
+    } else push(b, BTN.X);
     return;
   }
 
-  // Attack when in reach.
-  const reach = 1.9 * F.reach + 0.5;
-  const kill = e.strong > 0 || eyes.pct[i] > 70 || act === ACT.DIZZY;
-  if (rng() < c.attack && !(eyes.flags[i] & SEEN.UNTOUCHABLE)) {
-    const heavy = rng() < (kill ? c.smash * 1.5 : c.smash * 0.4);
-    if (ad < reach && Math.abs(dy) < 1.7) {
-      b.ax = dir;
-      if (heavy && air && !solidUnder(S, s.x + dir * 6, 0)) push(b, BTN.A); // a lunge would carry you off
-      else push(b, heavy ? BTN.B : BTN.A, heavy && !air ? 2 + Math.floor(rng() * 10) : 2);
-      return;
+  // Attack when a move reaches.
+  if (rng() < c.attack && !(eyes.flags[i] & SEEN.UNTOUCHABLE) && canAct(s, F, 0)) {
+    const fx = dx * s.face;
+    let pick = pickMove(e.fighter, air, fx, dy, eyes.pct[i], c, rng, F, s.once);
+    if (pick < 0 && !air) {
+      // Turned the wrong way: try facing the target.
+      pick = pickMove(e.fighter, air, ad, dy, eyes.pct[i], c, rng, F, s.once);
+      if (pick >= 0 && dir !== s.face) {
+        const [btn, , fy] = INPUT[pick];
+        b.ax = dir;
+        b.ay = fy;
+        push(b, btn, isSmash(pick) ? 2 + Math.floor(rng() * 8) : 2);
+        return;
+      }
     }
-    if (ad < 1.5 && dy >= 1.7 && dy < 4.4) {
-      b.ax = 0;
-      b.ay = -1;
-      push(b, heavy && floor ? BTN.B : BTN.A, 2);
-      return;
-    }
-    if (air && floor && ad < 1.2 && dy < -1.6 && rng() < c.smash) {
-      b.ax = 0;
-      b.ay = 1;
-      push(b, BTN.B);
+    if (pick >= 0) {
+      if (pick === ACT.SSPEC && air && !solidUnder(S, s.x + s.face * 7, 0)) pick = ACT.NAIR; // would carry you off
+      const btn = stick(b, F, s, pick);
+      push(b, btn, isSmash(pick) ? 2 + Math.floor(rng() * (eyes.pct[i] > 80 ? 12 : 5)) : 2);
+      b.chain = 0;
       return;
     }
   }
 
-  // Get closer; fetch a power-up when it is nearer than the fight.
+  // Get closer; fetch a power-up when it is nearer than the fight (never the bomb).
   let tx = eyes.x[i];
   let ty = eyes.y[i];
-  if (game.item && ad > 4 && (game.time - game.itemAt) * 1000 >= c.delay) {
+  if (game.item && game.item !== 4 && ad > 4 && (game.time - game.itemAt) * 1000 >= c.delay) {
     const p = S.pads[game.itemPad];
     if (Math.abs(p.x - s.x) < ad) {
       tx = p.x;
@@ -257,6 +407,12 @@ function dodgeHazard(b, s, S, rng, air) {
       b.ax = H.xs[i] > 0 ? -1 : 1;
       return true;
     }
-  } else if (H.type === HAZ.GUSH) return false; // water only pushes; recover() deals with the rest
+  } else if (H.type === HAZ.TRAIN && !air && s.y < 1) {
+    trainAt(H, s.k + 6, hz);
+    if ((hz.warn || hz.on) && Math.abs(hz.x - s.x) < 7 && (hz.x - s.x) * hz.dir < 0 && rng() < b.cfg.hazard) {
+      push(b, BTN.X, 3); // jump the train
+      return true;
+    }
+  }
   return false;
 }

@@ -1,61 +1,77 @@
-// Rammelrand fighters and their attacks. Four things from the junk shelf,
-// built from one set of base moves with their own weight, speed, reach and power.
+// Rammelrand fighters: six things from the junk shelf. Each gets the shared
+// normals (brawl-moves.js) scaled to its own reach, power and speed, plus its
+// own specials and a few normals of its own (brawl-specials.js).
 //
-// Move: { start, end, total } in ticks (it hits while start ≤ t < end), a hit
-// circle (x forward, y up from the feet, r; both = also behind you), dmg (%),
-// knockback speed = base + grow × damage, ang = launch angle in degrees,
-// vx/vy = your own movement when it starts.
+// reach/power multiply the normals; slow = extra ticks on smashes, heavy =
+// extra ticks on tilts and aerials; land = change of landing lag.
+import { ACT, NORMALS, hitDir, isSmash, isAerial } from './brawl-moves.js';
+import { OWN } from './brawl-specials.js';
 
-import { sinTurn, cosTurn } from '../physics/tumble.js';
+export { ACT, isAttack, isSmash, isAerial, isSpecial, isThrow } from './brawl-moves.js';
 
-export const ACT = {
-  IDLE: 0, HURT: 1, SHIELD: 2, BLOCK: 3, ROLL: 4, AIRDODGE: 5, DIZZY: 6,
-  CHARGE_S: 7, CHARGE_U: 8, CHARGE_D: 9,
-  L_SIDE: 10, L_UP: 11, L_DOWN: 12, // light
-  H_SIDE: 13, H_UP: 14, H_DOWN: 15, // heavy, after a charge on the ground
-  A_SIDE: 16, A_UP: 17, A_DOWN: 18, // heavy in the air: lunge, rising blow (recovery), dive
-  POUND: 19, // landing after a dive
-};
-export const isCharge = (a) => a >= ACT.CHARGE_S && a <= ACT.CHARGE_D;
-export const isAttack = (a) => a >= ACT.L_SIDE;
-
-const BASE = {
-  [ACT.L_SIDE]: { start: 2, end: 5, total: 10, x: 1.25, y: 1.1, r: 0.8, dmg: 5, base: 7, grow: 0.1, ang: 38 },
-  [ACT.L_UP]: { start: 2, end: 6, total: 11, x: 0.35, y: 2.35, r: 0.95, dmg: 5, base: 9, grow: 0.09, ang: 82 },
-  [ACT.L_DOWN]: { start: 2, end: 5, total: 11, x: 1.05, y: 0.2, r: 0.8, dmg: 5, base: 8, grow: 0.07, ang: 68 },
-  [ACT.H_SIDE]: { start: 4, end: 8, total: 20, x: 1.6, y: 1.1, r: 1.05, dmg: 13, base: 14, grow: 0.27, ang: 36, vx: 6 },
-  [ACT.H_UP]: { start: 4, end: 9, total: 20, x: 0.2, y: 2.7, r: 1.25, dmg: 12, base: 14, grow: 0.26, ang: 86 },
-  [ACT.H_DOWN]: { start: 4, end: 8, total: 21, x: 1.35, y: 0.35, r: 0.95, dmg: 11, base: 14, grow: 0.24, ang: 24, both: true },
-  [ACT.A_SIDE]: { start: 5, end: 12, total: 20, x: 1.1, y: 1.0, r: 0.95, dmg: 9, base: 11, grow: 0.2, ang: 40, vx: 16, vy: 3 },
-  [ACT.A_UP]: { start: 2, end: 12, total: 20, x: 0.3, y: 1.9, r: 1.1, dmg: 8, base: 11, grow: 0.15, ang: 78, vx: 3, vy: 21.5 },
-  [ACT.A_DOWN]: { start: 5, end: 60, total: 63, x: 0, y: -0.1, r: 0.9, dmg: 9, base: 9, grow: 0.15, ang: -62, vy: -24 },
-  [ACT.POUND]: { start: 0, end: 3, total: 12, x: 0.9, y: 0.4, r: 1.0, dmg: 6, base: 11, grow: 0.11, ang: 62, both: true },
-};
-
-// reach/power multiply the moves; slow = extra ticks before and after heavy hits.
 const SPECS = [
-  { id: 'wekker', name: 'Wekker', line: 'Snel en licht, drie sprongen', weight: 86, run: 11.5, air: 10, jump: 18.5, jump2: 17, airJumps: 2, grav: 1.5, w: 0.6, h: 1.9, reach: 0.95, power: 0.88, slow: -1 },
-  { id: 'kabouter', name: 'Kabouter', line: 'Doet alles redelijk, met een schep', weight: 100, run: 9.8, air: 9, jump: 18, jump2: 17, airJumps: 1, grav: 1.5, w: 0.6, h: 2.1, reach: 1.08, power: 1, slow: 0 },
-  { id: 'ketel', name: 'Fluitketel', line: 'Zwaar en traag, slaat hard', weight: 128, run: 8, air: 7.8, jump: 19, jump2: 18, airJumps: 1, grav: 1.6, w: 0.8, h: 1.9, reach: 1.05, power: 1.2, slow: 1 },
-  { id: 'bezem', name: 'Bezem', line: 'Ver bereik, zweeft, vliegt snel weg', weight: 80, run: 9.2, air: 9.8, jump: 17, jump2: 16, airJumps: 1, grav: 1.25, w: 0.5, h: 2.4, reach: 1.28, power: 0.96, slow: 0 },
+  { id: 'wekker', name: 'Wekker', line: 'Licht en snel, drie sprongen', weight: 84, run: 11.5, air: 10, jump: 18.5, jump2: 16.5, airJumps: 2, grav: 1.5, w: 0.6, h: 1.9, reach: 0.95, power: 0.88, slow: -1, heavy: 0, land: -1 },
+  { id: 'kabouter', name: 'Kabouter', line: 'Allrounder met een schep', weight: 100, run: 9.8, air: 9, jump: 18, jump2: 17, airJumps: 1, grav: 1.5, w: 0.6, h: 2.1, reach: 1.08, power: 1, slow: 0, heavy: 0, land: 0 },
+  { id: 'ketel', name: 'Fluitketel', line: 'Zwaar, slaat hard, pantser', weight: 128, run: 8, air: 7.8, jump: 19, jump2: 18, airJumps: 1, grav: 1.6, w: 0.8, h: 1.9, reach: 1.05, power: 1.2, slow: 1, heavy: 1, land: 2 },
+  { id: 'bezem', name: 'Bezem', line: 'Ver bereik, zweeft, licht', weight: 80, run: 9.2, air: 9.8, jump: 17, jump2: 16, airJumps: 1, grav: 1.25, w: 0.5, h: 2.4, reach: 1.28, power: 0.96, slow: 0, heavy: 0, land: 0 },
+  { id: 'schaar', name: 'Schaar', line: 'Razendsnel, kort bereik', weight: 78, run: 12.2, air: 10.4, jump: 19.5, jump2: 17.5, airJumps: 1, grav: 1.6, w: 0.5, h: 2.0, reach: 0.86, power: 0.92, slow: -1, heavy: -1, land: -1 },
+  { id: 'gieter', name: 'Gieter', line: 'Spuit je op afstand', weight: 96, run: 8.8, air: 9.2, jump: 17.5, jump2: 16.5, airJumps: 1, grav: 1.35, w: 0.7, h: 1.95, reach: 1.12, power: 0.98, slow: 0, heavy: 0, land: 0 },
 ];
+
+const shiftHit = (h, d) => ({ ...h, f0: Math.max(0, h.f0 + d), f1: Math.max(1, h.f1 + d) });
+
+// A shared normal, fitted to fighter f.
+function scaled(act, b, f) {
+  const d = isSmash(act) ? f.slow : act >= ACT.FTILT || isAerial(act) ? f.heavy : 0;
+  const m = { ...b, total: b.total + d * 2 };
+  if (b.charge !== undefined) m.charge = Math.max(1, b.charge + d);
+  if (b.cancel !== undefined) m.cancel = b.cancel + d;
+  if (b.jc !== undefined) m.jc = b.jc + d;
+  if (b.dc !== undefined) m.dc = b.dc + d;
+  if (b.iasa !== undefined) m.iasa = b.iasa + d;
+  if (b.land !== undefined) m.land = Math.max(2, b.land + f.land);
+  if (b.imp) m.imp = b.imp.map(([t, vx, vy]) => [t + d, vx, vy]);
+  m.hits = b.hits.map((h) => {
+    const s = shiftHit(h, d);
+    s.x = h.x * f.reach;
+    if (h.x1 !== undefined) s.x1 = h.x1 * f.reach;
+    s.y = h.y * (f.h / 2.1);
+    if (h.y1 !== undefined) s.y1 = h.y1 * (f.h / 2.1);
+    s.r = h.r * (0.5 + f.reach / 2);
+    s.dmg = Math.round(h.dmg * f.power * 10) / 10;
+    s.kg = h.kg * (0.5 + f.power / 2);
+    return s;
+  });
+  return m;
+}
+
+function seal(act, m) {
+  const hits = m.hits.map((h) => Object.freeze({ ...h, ...hitDir(h) }));
+  return Object.freeze({ ...m, act, hits: Object.freeze(hits), reach: reachOf(hits) });
+}
+
+// The box all hit circles of a move cover (x forward), and the first active
+// tick: the bots plan with it.
+function reachOf(hits) {
+  const r = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, start: Infinity };
+  for (const h of hits) {
+    if (h.grab === undefined && h.throw) continue;
+    for (const [x, y] of [[h.x, h.y], [h.x1 ?? h.x, h.y1 ?? h.y]]) {
+      r.x0 = Math.min(r.x0, x - h.r, h.both ? -x - h.r : Infinity);
+      r.x1 = Math.max(r.x1, x + h.r, h.both ? -x + h.r : -Infinity);
+      r.y0 = Math.min(r.y0, y - h.r);
+      r.y1 = Math.max(r.y1, y + h.r);
+    }
+    r.start = Math.min(r.start, h.f0);
+  }
+  return Object.freeze(r);
+}
 
 function buildMoves(f) {
   const moves = [];
-  for (const [key, b] of Object.entries(BASE)) {
-    const act = Number(key);
-    const heavy = act >= ACT.H_SIDE && act <= ACT.H_DOWN;
-    const d = heavy ? f.slow : 0;
-    const start = b.start + d;
-    moves[act] = Object.freeze({
-      act, start, end: b.end + d, total: b.total + d * 2,
-      x: b.x * f.reach, y: b.y * (f.h / 2.1), r: b.r * (0.5 + f.reach / 2),
-      dmg: Math.round(b.dmg * f.power * 10) / 10, base: b.base, grow: b.grow * (0.5 + f.power / 2),
-      ux: cosTurn(b.ang / 360), uy: sinTurn(b.ang / 360), // used by the server only
-      vx: b.vx ?? 0, vy: b.vy ?? 0, both: !!b.both,
-    });
-  }
-  return moves;
+  for (const [key, b] of Object.entries(NORMALS)) moves[Number(key)] = seal(Number(key), scaled(Number(key), b, f));
+  for (const [key, m] of Object.entries(OWN[f.id])) moves[Number(key)] = seal(Number(key), m);
+  return Object.freeze(moves);
 }
 
-export const FIGHTERS = SPECS.map((f, i) => Object.freeze({ ...f, index: i, moves: buildMoves(f) }));
+export const FIGHTERS = Object.freeze(SPECS.map((f, i) => Object.freeze({ ...f, index: i, moves: buildMoves(f) })));

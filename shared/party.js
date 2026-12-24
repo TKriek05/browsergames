@@ -85,12 +85,14 @@ export function voteWinner(votes, current = null, ok = () => true) {
 // --- Tournament -----------------------------------------------------------------------
 // Every finished game counts. A win (rank 1) is what matters; placement
 // points (n-1 for first … 0 for last) break ties. When everybody shares the
-// same rank (a draw) nobody gets the win.
+// same rank (a draw) nobody gets the win. Practice (results.practice, e.g. the
+// Rammelrand training) counts for nothing.
 export function newTournament(length) {
   return { length, played: 0, done: false, games: [], standings: {} };
 }
 
 export function scoreGame(t, gameId, results) {
+  if (results?.practice) return [];
   const rows = results?.rows ?? [];
   const n = rows.length;
   const allTied = n > 1 && rows.every((r) => r.rank === rows[0].rank);
