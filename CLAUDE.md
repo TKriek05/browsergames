@@ -211,6 +211,15 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   beoordeelt (`placeOther`). Nieuwe vechter: zie `docs/brawl-roster.md` (shared + client roster-bestand, achteraan in de index; max. 16 op de
   draad: 4 bits; bots leiden hun plan af uit de data); nieuw podium: `BRAWL_STAGES` + set in `sets.js`/`sets-extra.js`
   (vaste vloeren + plankjes ≤ 7, max. 8 podia). Een test laat elke vechter elk podium halen en vanaf de rand terugkomen.
+  **Parcours** (`mode: 'parcours'`, `BRAWL.MODE.COURSE` = 3 op de draad): drie podia na elkaar in één potje. Regels puur in
+  `shared/games/brawl-course.js` (vaste reeksen `COURSES` + `willekeurig` = 3 verschillende uit de seed, `ROUND_FORMATS`
+  korte levens of tijd per podium, punten 3/2/1/0, totaal: punten → eraf geslagen → minst gevallen), serververloop als mixin in
+  `server/games/brawl-course.js`: ronde beslist → `ROUND_END` (tussenstand + schets van het volgende podium, event `roundEnd`
+  met de rondepunten) → `nextRound` wisselt het podium en zet iedereen op de start → kort `COUNTDOWN` → `PLAY`; na ronde 3 `END`.
+  **Vechters blijven het hele parcours dezelfde** (kiezen alleen in het eerste aftellen). Intern speelt een ronde gewoon als
+  LIVES of TIME (`this.mode`), `this.course` geeft het parcours aan; geen teams. Snapshot: alleen in de slow-sectie u16 (ronde,
+  tijd-vlag, 3 podia) + n × u8 parcourspunten. Client: kaart in `public/games/brawl/course-hud.js`. Lobby-instellingen kunnen
+  `showIf: { key: [waarden] }` hebben (`settingVisible` in `shared/settings.js`).
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 - **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen
   met beweging/kanteling/lopende band en gevaren veger/molen/hamer, periodes in hele ticks), fysica in

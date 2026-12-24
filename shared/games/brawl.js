@@ -12,15 +12,17 @@
 //               plus the rarely used parts: air dashes, wall jumps, glide, buff, peg, …)
 //   shots: u8 count, count × record (new or changed shots, ends; brawl-shots.js)
 //   slow (once a second or on a change): u16 seconds left × 10, u8 stage | mode << 3,
-//        n × [u8 slot | team << 3, u8 fighter(4) | lives(4) << 4, i8 score]
+//        n × [u8 slot | team << 3, u8 fighter(4) | lives(4) << 4, i8 score],
+//        mode COURSE: the course part (readCourse in brawl-course.js)
 // The stage clock is the tick in the snapshot header, and an attack follows
 // from (action, tick) and the frame data: neither costs a byte.
 import { ACT, MAX_FIGHTERS } from './brawl-fighters.js';
 import { NONE, createFighter, q } from '../physics/brawl.js';
 import { readShot, createShot } from './brawl-shots.js';
+import { readCourse } from './brawl-course.js';
 
 export const BRAWL = {
-  MODE: { LIVES: 0, TIME: 1, TRAINING: 2 },
+  MODE: { LIVES: 0, TIME: 1, TRAINING: 2, COURSE: 3 }, // COURSE: Parcours, see brawl-course.js
   PICK_S: 9, // first countdown: choose your fighter
   END_S: 4,
   LIVES_LIMIT_S: 420, // a match on lives never takes longer
@@ -283,6 +285,7 @@ export function readSnapshot(r, tick, time) {
       const b = r.u8();
       L.slow.rows.push({ slot: a & 7, team: (a >> 3) & 3, fighter: Math.min(MAX_FIGHTERS - 1, b & 15), lives: b >> 4, score: r.i8() });
     }
+    if (L.slow.mode === BRAWL.MODE.COURSE) L.slow.course = readCourse(r, n);
   }
   return L;
 }

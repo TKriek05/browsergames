@@ -38,3 +38,10 @@ export function settingLabel(gameId, key, value) {
   if (s.type === 'toggle') return value ? 'Aan' : 'Uit';
   return s.options.find((o) => o.value === value)?.label ?? String(value);
 }
+
+// Does a setting matter with these settings? `showIf: { key: [values] }` on a
+// setting hides it unless every named setting has one of the values.
+export function settingVisible(setting, settings) {
+  if (!setting.showIf) return true;
+  return Object.entries(setting.showIf).every(([k, vals]) => vals.includes(settings?.[k]));
+}

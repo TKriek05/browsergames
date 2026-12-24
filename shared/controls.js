@@ -588,6 +588,7 @@ export const CONTROLS = {
       'Hoe hoger je schade, hoe verder je vliegt. Dezelfde aanval steeds weer doet minder.',
       'Raak je iemand, dan kun je de meeste aanvallen meteen afbreken met een nieuwe aanval, een sprong of een dash.',
       'Training: oefen tegen bots die niet terugslaan, zonder tijd en zonder levens.',
+      'Parcours: drie podia na elkaar met dezelfde vechter. Per podium krijgt de top drie 3, 2 en 1 punt; bij gelijke punten wint wie de meeste anderen eraf sloeg.',
     ],
   },
 };
