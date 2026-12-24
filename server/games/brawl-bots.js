@@ -116,7 +116,10 @@ export function stepBrawlBot(e, game) {
     if (s.act === b.aimAct) {
       b.ax = b.aimX;
       b.ay = b.aimY;
-    } else if (s.act !== ACT.IDLE) b.aimAct = -1;
+      if (b.press > 0 && --b.press === 0) b.buttons = 0;
+      return b; // nothing else until it has gone
+    }
+    if (s.act !== ACT.IDLE) b.aimAct = -1;
   }
   if (!b.dummy && s.hit && b.follow < 0 && b.chain < b.cfg.steps && isAttack(s.act) && s.act !== b.lastHit) {
     b.lastHit = s.act;
