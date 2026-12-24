@@ -29,7 +29,7 @@ export class GameLoop {
     let next = performance.now() + stepMs;
     let snapAcc = 0;
 
-    const run = () => {
+    const step = () => {
       this.timer = null;
       if (!room.game) return;
       const now = performance.now();
@@ -62,6 +62,14 @@ export class GameLoop {
         next = now + stepMs;
       }
       this.timer = setTimeout(run, Math.max(0, next - performance.now()));
+    };
+    // An error in one game must never reach the process: only this room stops.
+    const run = () => {
+      try {
+        step();
+      } catch (err) {
+        room.fail('tick', err);
+      }
     };
     this.timer = setTimeout(run, stepMs);
   }

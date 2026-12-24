@@ -247,7 +247,7 @@ class BoardGame {
       }
     };
     if (!hasEngine(this.rules.id)) return done(fallback());
-    chooseMove(this.rules.id, this.state, seat, level).then(done, () => done(null));
+    chooseMove(this.rules.id, this.state, seat, level).then(done, () => done(null)).catch((err) => this.room.fail('bot move', err));
   }
 
   // --- Output ---------------------------------------------------------------------------

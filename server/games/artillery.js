@@ -46,10 +46,15 @@ class ArtilleryGame {
   }
 
   onLeave(player) {
-    const wasTurn = this.current()?.player.id === player.id;
+    const at = this.order?.indexOf(player.id) ?? -1;
+    const wasTurn = at >= 0 && at === this.turn;
     this.cannons.delete(player.id);
-    this.order = this.order?.filter((id) => id !== player.id);
-    if (wasTurn && this.phase === 'aim') this._nextTurn();
+    if (at >= 0) {
+      this.order.splice(at, 1);
+      // Keep pointing at the same cannon (or just before the next one).
+      if (at < this.turn || (wasTurn && this.phase !== 'intro')) this.turn--;
+    }
+    if (wasTurn && this.phase === 'aim' && this.cannons.size) this._nextTurn();
     this.dirty = true;
   }
 
@@ -113,7 +118,9 @@ class ArtilleryGame {
   }
 
   _startTurn() {
+    if (!this.current()) this.turn = 0; // the first in line left during the intro
     const c = this.current();
+    if (!c) return this.room.endGame(null, 'aborted'); // nobody left to play
     this.phase = 'aim';
     this.phaseEnd = this.time + ART.TURN_S;
     c.fuel = ART.FUEL;
@@ -236,6 +243,7 @@ class ArtilleryGame {
   // Tick: timers and bots
   // ---------------------------------------------------------------------------
   tick(dt) {
+    if (!this.cannons.size) return this.room.endGame(null, 'aborted');
     this.time += dt;
     if (this.phase === 'aim') this._botTurn();
     if (this.time < this.phaseEnd) return;

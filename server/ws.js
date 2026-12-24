@@ -97,7 +97,11 @@ export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter }) {
         if (!conn.helloed) return conn.strike('binary before hello');
         const r = parseBinary(data);
         if (!r.ok) return r.reason === 'version' ? versionMismatch(conn) : conn.strike(r.reason);
-        if (!rooms.handleBinary(conn, r.reader)) conn.strike('bad input');
+        try {
+          if (!rooms.handleBinary(conn, r.reader)) conn.strike('bad input');
+        } catch (err) {
+          log.error('binary handler failed', { err: err.stack });
+        }
         return;
       }
 

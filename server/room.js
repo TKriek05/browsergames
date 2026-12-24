@@ -326,7 +326,8 @@ export class Room {
       }
       case C2S.KICK: {
         const target = this.findById(msg.id);
-        if (hostOnly() && target && target !== player) this.kick(target);
+        // During a game bots stay (same rule as REMOVE_BOT): games count on their seats.
+        if (hostOnly() && target && target !== player && !(target.isBot && this.state !== 'lobby')) this.kick(target);
         break;
       }
       case C2S.GAME:
@@ -373,7 +374,11 @@ export class Room {
     if (!decodeInput(reader, this.inputScratch)) return false;
     if (!this.game || player.role !== 'player' || player.isBot) return true;
     this.lastActivity = Date.now();
-    this.game.onInput?.(player, this.inputScratch);
+    try {
+      this.game.onInput?.(player, this.inputScratch);
+    } catch (err) {
+      this.fail('input', err);
+    }
     return true;
   }
 
@@ -437,7 +442,7 @@ export class Room {
   kick(target) {
     if (target.isBot) return this._remove(target);
     const conn = target.conn;
-    this._remove(target);
+    this.vacate(target, 'kicked'); // during a game a bot takes over the seat
     if (conn) {
       conn.error(ERR.KICKED);
       conn.close(CLOSE.KICKED, 'kicked');
@@ -454,7 +459,11 @@ export class Room {
     this.state = 'playing';
     this.lastResults = null;
     this._clearVotes(); // a fresh vote for the game after this one
-    this.game = this.module.create(this, { ...this.settings });
+    try {
+      this.game = this.module.create(this, { ...this.settings });
+    } catch (err) {
+      return this.fail('create', err);
+    }
     this.loop.start();
     this.broadcast(S2C.START, this.startPayload());
     this.loop.sendSnapshot();
@@ -476,8 +485,7 @@ export class Room {
   endGame(results, reason = 'finished') {
     if (this.state !== 'playing') return;
     this.loop.stop();
-    this.game?.dispose?.();
-    this.game = null;
+    this._disposeGame();
     this.state = 'lobby';
     this.lastResults = results ? { ...results, game: this.gameId } : null;
     for (const p of this.players) {
@@ -491,6 +499,25 @@ export class Room {
     this.log.info('game end', { room: this.code, game: this.gameId, reason });
     if (reason === 'finished' && results) this._afterPartyGame(results);
     this.markDirty();
+  }
+
+  _disposeGame() {
+    const game = this.game;
+    this.game = null;
+    try {
+      game?.dispose?.();
+    } catch (err) {
+      this.log.error('game dispose failed', { room: this.code, game: this.gameId, err: err?.stack ?? String(err) });
+    }
+  }
+
+  // Safety net: an error in a game ends the game in this room only. The room
+  // goes back to the lobby; every other room keeps playing.
+  fail(where, err) {
+    this.log.error('game failed', { room: this.code, game: this.gameId, where, err: err?.stack ?? String(err) });
+    if (this.state !== 'playing') return;
+    this.endGame(null, 'error');
+    this.notice('Er ging iets mis in het spel. Jullie zijn terug in de lobby.');
   }
 
   takeTickStats() {
@@ -563,8 +590,7 @@ export class Room {
   close(reason) {
     if (this.state === 'closed') return;
     this.loop.stop();
-    this.game?.dispose?.();
-    this.game = null;
+    this._disposeGame();
     this.state = 'closed';
     for (const p of this.players) {
       const conn = p.conn;

@@ -144,7 +144,16 @@ export class RoomManager {
   sweep() {
     const now = Date.now();
     for (const room of this.rooms.values()) {
-      if (room.update(now)) this.closeRoom(room, 'inactive');
+      try {
+        if (room.update(now)) this.closeRoom(room, 'inactive');
+      } catch (err) {
+        // One broken room must not stop the cleanup of the others.
+        if (room.state === 'playing') room.fail('sweep', err);
+        else {
+          this.log.error('room update failed', { room: room.code, err: err?.stack ?? String(err) });
+          this.closeRoom(room, 'error');
+        }
+      }
     }
     this.ipLimiter.sweep(now);
   }
