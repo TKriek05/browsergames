@@ -208,7 +208,7 @@ export function drawCombo(ctx, x, y, hits, dmg, alpha, calm) {
 // Flat side view without WebGL 2.
 const hz = {};
 const hc = { x: 0, y: 0 };
-export function drawFallback(ctx, W, H, S, k, list, item) {
+export function drawFallback(ctx, W, H, S, k, list, item, eachShot = null, slotHex = null) {
   const s = W / 52;
   const X = (x) => W / 2 + x * s;
   const Y = (y) => H * 0.66 - y * s;
@@ -253,6 +253,13 @@ export function drawFallback(ctx, W, H, S, k, list, item) {
     ctx.fillStyle = '#fff1b8';
     ctx.fillRect(X(p.x) - 4, Y(p.y) - 10, 8, 8);
   }
+  // Shots: dots in the owner's colour (eachShot(fn) calls fn(shot, frac, spec)).
+  eachShot?.((sh, frac, P) => {
+    ctx.fillStyle = slotHex?.(sh.slot) ?? '#ffffff';
+    ctx.beginPath();
+    ctx.arc(X(sh.x + sh.vx * frac / 30), Y(sh.y + sh.vy * frac / 30), Math.max(2, P.r * s), 0, Math.PI * 2);
+    ctx.fill();
+  });
   for (const f of list) {
     icon(ctx, f.fighter, X(f.x), Y(f.y + 1), 0.95, f.hex);
     if (f.team) teamPlate(ctx, TEAMS[f.team].name, X(f.x), Y(f.y) + 2, f.team, 0.6);

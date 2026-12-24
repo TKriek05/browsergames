@@ -71,6 +71,7 @@ function reachOf(hits, shot) {
     r.start = Math.min(r.start, shot.at);
   }
   if (r.start === Infinity) r.start = 0;
+  if (r.x0 === Infinity) r.x0 = r.x1 = r.y0 = r.y1 = 0; // reaches nothing (a buff, a peg, …)
   return Object.freeze(r);
 }
 

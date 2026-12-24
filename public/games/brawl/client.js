@@ -20,6 +20,8 @@ import { createBrawlScene } from './scene.js';
 import { drawHud, drawFallback, drawCombo, drawKnock, itemText, teamPlate } from './hud.js';
 import { CARDS_UNTIL, DONE_HIT, TEAMS, pickHit, placeOther, comboTrack } from './view.js';
 import { createSteer } from './steer.js';
+import { createShotStore } from './shots.js';
+import { CLIENT_ROSTER } from './roster/index.js';
 
 export const meta = {
   width: 480,
@@ -79,6 +81,9 @@ export function createGame() {
   }));
   const shown = [];
   const hud = { cards, feed };
+  const shots = createShotStore();
+  const slotTint = []; // per slot: the colour of its shots this frame
+  const tintOf = (sh) => slotTint[sh.slot] ?? (slotTint[sh.slot] = rgb(CLIENT_ROSTER[FIGHTERS[sh.fighter]?.id]?.colors?.shot ?? core.hex(sh.slot)));
 
   const myFighter = () => FIGHTERS[info[Math.max(0, core.mySlot())].fighter];
   const predictor = new Predictor({
@@ -383,6 +388,7 @@ export function createGame() {
       wasAlive = alive;
       if (mine) mine.alive = alive;
       core.onSnapshot({ reader: { decoded: L }, time: snap.time });
+      shots.apply(L, FIGHTERS);
       watch(L);
     },
 
@@ -417,9 +423,11 @@ export function createGame() {
           break;
         }
         case 'boom':
-          scene?.boom(msg.x, msg.y);
+          scene?.boom(msg.x, msg.y, msg.s === 1);
           sfx.play('explode');
           break;
+        case 'reflect': sfx.play('putt'); break;
+        case 'luck': if (msg.v > 0) note(`${core.name(msg.s)}: geluksslag!`, core.hex(msg.s)); break;
         case 'end': sfx.play('win'); break;
         default: break;
       }
@@ -427,6 +435,7 @@ export function createGame() {
 
     onReconnect() {
       core.reset();
+      shots.clear();
       wasAlive = false;
     },
 
@@ -474,6 +483,8 @@ export function createGame() {
         const sound = scene.stage(k, L.item);
         if (sound) sfx.play(sound);
         for (const q of shown) scene.fighter(q);
+        slotTint.length = 0;
+        shots.each(k, S, FIGHTERS, (sh, frac, P) => scene.shot(sh, frac, P, tintOf(sh)));
         scene.end();
         const fl = scene.flash();
         if (fl > 0) {
@@ -488,7 +499,7 @@ export function createGame() {
           if (q.team) teamPlate(ctx, `${TEAMS[q.team].name[0]} · ${core.name(q.slot)}`, p.x, p.y, q.team);
           else drawText(ctx, core.name(q.slot), p.x, p.y, { color: q.hex, align: 'center', scale: 0.8, shadow: '#2b2028' });
         }
-      } else drawFallback(ctx, W, H, S, k, shown, L.item);
+      } else drawFallback(ctx, W, H, S, k, shown, L.item, (fn) => shots.each(k, S, FIGHTERS, fn), (slot) => core.hex(slot));
 
       // HUD.
       cards.length = 0;
@@ -524,6 +535,7 @@ export function createGame() {
 
     unmount() {
       killcam = 0;
+      shots.clear();
       for (const fn of cleanups) fn();
       cleanups.length = 0;
       scene?.destroy();

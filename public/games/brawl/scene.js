@@ -11,6 +11,8 @@ import { THEMES, buildSet, platMesh, lampMesh, stampMesh, gushMesh, trainMesh, c
 import { fighterBody, fighterStriker, glove, shoe, bubble, crescent, arrow, teamRing, itemMesh, bigHammer } from './models.js';
 import { createPose, pose } from './poses.js';
 import { createFx } from './scene-fx.js';
+import { createShotDraw } from './scene-shots.js';
+import { CLIENT_ROSTER } from './roster/index.js';
 
 const LIFT = 40;
 const TAU = Math.PI * 2;
@@ -34,6 +36,7 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
   const P = create();
   const bodies = FIGHTERS.map((f) => r.mesh(fighterBody(f.id)));
   const strikers = FIGHTERS.map((f) => r.mesh(fighterStriker(f.id)));
+  const ownPose = FIGHTERS.map((f) => CLIENT_ROSTER[f.id].pose ?? null); // a fighter's own touch on its poses
   const hand = r.mesh(glove());
   const foot = r.mesh(shoe());
   const ball = r.mesh(bubble());
@@ -64,6 +67,7 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
   let sway = 0; // the curtain in the wind
   const kill = { t: 0, x: 0, y: 0 }; // the deciding blow: the camera goes there for a moment
   const fx = createFx(fire, smoke, LIFT, calm, () => (S?.id === 'dakgoot' ? '#e3f4fb' : theme.dust));
+  const shotDraw = createShotDraw(r, M, LIFT, calm);
   let lastHot = false;
 
   const put = (mesh, tint, alpha, flash) => r.draw(mesh, M, tint, alpha, flash);
@@ -300,6 +304,7 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
       po.spin = a.spin;
       po.time = time + o.slot * 0.7;
       const p = pose(a.pose, po);
+      ownPose[o.fighter]?.(p, po);
       const want = o.face > 0 ? -TURN : Math.PI + TURN;
       if (a.yaw === null || jump) a.yaw = want;
       a.yaw += (want - a.yaw) * Math.min(1, step * 16);
@@ -402,6 +407,12 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
       if (o.act === ACT.USPEC && Math.random() < 0.7) smoke.spawn(o.x, o.y + LIFT + 0.3, 0, (Math.random() - 0.5) * 2, -3, 0, 0.35, '#ffffff', 0.4, 0, 0.92);
     },
 
+    // A shot or placed thing (see scene-shots.js), with a little trail when it flies.
+    shot(sh, frac, P, tint) {
+      shotDraw.draw(sh, frac, P, tint, time);
+      if (!calm && (sh.vx || sh.vy) && Math.random() < 0.5) smoke.spawn(sh.x, sh.y + LIFT, 0, 0, 0, 0, 0.25, '#ffffff', P.r * 0.8, 0, 0.9);
+    },
+
     // --- Effects
     shake(v) {
       if (!calm) fx.shake = Math.min(1.6, Math.max(fx.shake, v));
@@ -426,9 +437,9 @@ export function createBrawlScene(canvas, { reducedMotion: calm }) {
       fx.ko(x, y, color);
       scene.shake(1.3);
     },
-    boom(x, y) {
-      fx.boom(x, y, ITEMS.BOMB_R);
-      scene.shake(1.1);
+    boom(x, y, small = false) {
+      fx.boom(x, y, small ? 1.6 : ITEMS.BOMB_R);
+      scene.shake(small ? 0.6 : 1.1);
     },
     // The deciding blow: slow motion and a close-up (only a flash with reduced motion).
     killcam(x, y) {
