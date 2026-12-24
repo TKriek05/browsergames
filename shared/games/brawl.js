@@ -10,7 +10,8 @@
 //               others: 3 bytes x(12) y(12) on 1/64
 //               your own: x, y exact + everything the prediction needs (23 bytes more,
 //               plus the rarely used parts: air dashes, wall jumps, glide, buff, peg, …)
-//   shots: u8 count, count × record (new or changed shots, ends; brawl-shots.js)
+//   shots: u8 count, count × record (new or changed shots, ends; brawl-shots.js);
+//        with a slow section in PLAY: every live shot (none = there are none)
 //   slow (once a second or on a change): u16 seconds left × 10, u8 stage | mode << 3,
 //        n × [u8 slot | team << 3, u8 fighter(4) | lives(4) << 4, i8 score],
 //        mode COURSE: the course part (readCourse in brawl-course.js)

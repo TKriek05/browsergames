@@ -286,7 +286,10 @@ class BrawlGame extends ArcadeGame {
     e.alive = false;
     e.falls++;
     if (this.mode === BRAWL.MODE.LIVES) e.lives--;
-    if (e.lives <= 0) e.out = ++this.outs;
+    if (e.lives <= 0) {
+      e.out = ++this.outs;
+      this._dropShots(e); // out for good: no mine or shot of theirs scores any more
+    }
     e.respawn = BRAWL.RESPAWN_T;
     e.lastBy = null;
     if (by) by.kos++;
@@ -353,7 +356,11 @@ class BrawlGame extends ArcadeGame {
     this.slowNow = this.slowDirty || this.snaps % SLOW_EVERY === 0;
     this.slowDirty = false;
     this.snaps++;
+    // Every live shot along once a second: whoever missed a record (a slow connection, a new
+    // spectator, a sleeping tab) is right again. Only in PLAY: the server's shots stand still after it.
+    if (this.slowNow && this.phase === ARCADE_PHASE.PLAY) this.shotAll = true;
     this.beginShots();
+    if (this.course && this.slowNow) this.courseStand();
   }
 
   snapshot(w, viewer = null) {

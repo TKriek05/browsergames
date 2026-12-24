@@ -48,9 +48,18 @@ export function coursePlan(id, rng) {
   return plan;
 }
 
-// Overall order: points, then knock-offs, then the fewest falls.
-// a, b: { pts, kos, falls } (course totals).
-export const courseOrder = (a, b) => b.pts - a.pts || b.kos - a.kos || a.falls - b.falls;
+// Overall order: rounds played in full (a late joiner never ends above someone who
+// played them all), points, then knock-offs, then the fewest falls.
+// a, b: { full, pts, kos, falls } (course totals).
+export const courseOrder = (a, b) => b.full - a.full || b.pts - a.pts || b.kos - a.kos || a.falls - b.falls;
+
+// The standings, best first: [{ item, rank }], exactly equal totals share a rank.
+// totalsOf(item) → { full, pts, kos, falls }. Both the results and the card use this.
+export function courseRanking(items, totalsOf) {
+  const rows = items.map((item) => ({ item, tot: totalsOf(item), rank: 0 })).sort((a, b) => courseOrder(a.tot, b.tot));
+  rows.forEach((r, i) => { r.rank = i > 0 && courseOrder(rows[i - 1].tot, r.tot) === 0 ? rows[i - 1].rank : i + 1; });
+  return rows;
+}
 
 export function writeCourse(w, round, time, plan, points) {
   w.u16(round | (time ? 4 : 0) | (plan[0] << 3) | (plan[1] << 6) | (plan[2] << 9));

@@ -1,8 +1,9 @@
 // Rammelrand shots on the server: spawning them from a move's frame data, flying
 // them (shared flyShot), deciding what they hit (shields, reflectors, counters,
 // damage, mines going off, snares holding), and the records for the snapshot:
-// a shot is sent once when it appears or changes, and an end record when the
-// server takes it away. Pegs (a fighter's own hook) show up as a shot too.
+// a shot is sent when it appears or changes, and an end record when the server
+// takes it away; every live shot goes along again in the slow section (once a
+// second), and the clients make their list equal to that. Pegs (a fighter's own hook) show up as a shot too.
 // Mixed into BrawlGame.prototype; initShots(game) sets up the pool.
 //
 // Shots are judged against where everyone is now (no rewind): they fly on
@@ -22,7 +23,7 @@ export function initShots(game) {
   game.shotSend = []; // shots to (re)send in the next snapshot
   game.shotEnds = []; // ids the clients know that are gone
   game.shotOut = []; // this snapshot's records: shots, and -1 - id for an end
-  game.shotAll = false; // everything again (someone (re)joined)
+  game.shotAll = false; // everything again (someone (re)joined, or a slow section)
 }
 
 // The box of a body: feet at (x, y), half width w, height h. Does a circle touch it?

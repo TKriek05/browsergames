@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { CONTROLS, getControls, keycaps, altKey } from '../shared/controls.js';
+import { FIGHTERS } from '../shared/games/brawl-fighters.js';
 import { CATALOG, GAME_IDS } from '../shared/catalog.js';
 
 const DEVICES = new Set(['keys', 'mouse', 'touch', 'pad']);
@@ -46,6 +47,17 @@ test('games without an entry return null', () => {
   assert.equal(getControls('tictactoe'), null);
   assert.equal(getControls('toString'), null);
   assert.equal(getControls('nope'), null);
+});
+
+test('Rammelrand: the list only promises what some fighter in the roster can do', () => {
+  const stat = (key) => FIGHTERS.some((F) => F[key] > 0);
+  const can = {
+    zweven: stat('glide'), muursprong: stat('wallJump'), luchtdash: stat('airDash'), klimmen: stat('climb'),
+    hurken: stat('crouch'), 'lading bewaren': FIGHTERS.some((F) => F.moves.some((m) => m?.store)),
+  };
+  const text = JSON.stringify(getControls('brawl'));
+  for (const [word, ok] of Object.entries(can)) assert.ok(ok || !text.includes(word), `"${word}": no fighter does that`);
+  for (const id of GAME_IDS) if (id !== 'brawl') assert.ok(!/zweven|vechters/.test(JSON.stringify(getControls(id))), `${id}: text of Rammelrand`);
 });
 
 // Touch buttons as the client declares them: `{ label: 'VUUR', bit: … }`.

@@ -3,6 +3,7 @@
 import { drawText, roundRect } from '../../js/core/hudtext.js';
 import { icon } from './icons.js';
 import { ARCADE_PHASE } from '../common/arcade.js';
+import { courseRanking } from '../../../shared/games/brawl-course.js';
 import { BRAWL_STAGES, HAZ, platX, platY } from '../../../shared/maps/brawl-stages.js';
 
 const PAPER = '#f6ecd6';
@@ -14,11 +15,13 @@ const WOOD = { zolder: '#d9a66b', werkbank: '#e2bd80', dakgoot: '#a9d4c2', venst
 
 export const roundLabel = (c) => `Podium ${c.round + 1} van ${c.plan.length}`;
 
-// The standings: { slot, name, color, fighter, pts, got (this round, or null) },
-// best first; ties on points keep the server's order of the slow rows.
-export function standings(cards, got) {
-  const rows = cards.map((c) => ({ slot: c.slot, name: c.name, color: c.color, fighter: c.fighter, pts: c.cpts ?? 0, got: got?.get(c.slot) ?? null }));
-  return rows.sort((a, b) => b.pts - a.pts);
+// The standings: { rank, slot, name, color, fighter, pts, got (this round, or null) },
+// best first and with the rank of the results (same courseRanking). totals: slot → row of
+// the 'stand' event; while that is not in yet, equal points share a rank.
+export function standings(cards, got, totals = null) {
+  const totalsOf = (c) => totals?.get(c.slot) ?? { full: 0, pts: c.cpts ?? 0, kos: 0, falls: 0 };
+  return courseRanking(cards, totalsOf).map(({ item: c, tot, rank }) => (
+    { rank, slot: c.slot, name: c.name, color: c.color, fighter: c.fighter, pts: tot.pts, got: got?.get(c.slot) ?? null }));
 }
 
 // A flat sketch of a stage in a box (x, y top left, w × h).
@@ -38,7 +41,7 @@ function sketch(ctx, S, x, y, w, h) {
   ctx.stroke();
 }
 
-// h: the HUD state of hud.js plus { course: { round, plan, time } | null, got: Map(slot → points) | null }.
+// h: the HUD state of hud.js plus { course: { round, plan, time } | null, got: Map(slot → points) | null, totals }.
 export function drawCourse(ctx, W, H, h) {
   const c = h.course;
   if (!c) return;
@@ -52,7 +55,7 @@ export function drawCourse(ctx, W, H, h) {
   }
   if (h.killcam) return; // the deciding blow first
   const end = h.phase === ARCADE_PHASE.END;
-  const rows = standings(h.cards, h.got);
+  const rows = standings(h.cards, h.got, h.totals);
   const next = end ? null : BRAWL_STAGES[c.plan[c.round + 1]];
   const pw = next ? 330 : 220;
   const ph = Math.max(next ? 122 : 0, 34 + rows.length * 14 + 8);
@@ -70,7 +73,7 @@ export function drawCourse(ctx, W, H, h) {
   drawText(ctx, 'totaal', px + 10 + lw, py + 22, { color: SOFT, scale: 0.6, align: 'right' });
   rows.forEach((r, i) => {
     const y = py + 32 + i * 14;
-    drawText(ctx, `${i + 1}.`, px + 10, y, { color: INK, scale: 0.85 });
+    drawText(ctx, `${r.rank}.`, px + 10, y, { color: INK, scale: 0.85 });
     icon(ctx, r.fighter, px + 30, y + 5, 0.5, r.color);
     drawText(ctx, r.name.slice(0, 14), px + 40, y, { color: r.slot === h.me ? r.color : INK, scale: 0.85 });
     if (r.got !== null) drawText(ctx, `+${r.got}`, px + 10 + lw - 34, y, { color: r.got ? '#a65a10' : SOFT, scale: 0.85, align: 'right' });

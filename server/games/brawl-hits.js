@@ -8,7 +8,8 @@
 // a counter strikes back; armour takes the damage but not the launch. Effects
 // (luck, burn, command grabs, self buffs): brawl-effects.js.
 import { ACT, isAttack, isThrow } from '../../shared/games/brawl-moves.js';
-import { isSafe, launch, block, confirm, holdOn, grabbed, release, countered, q } from '../../shared/physics/brawl.js';
+import { NONE, isSafe, launch, block, confirm, holdOn, grabbed, release, countered, q } from '../../shared/physics/brawl.js';
+import { platX } from '../../shared/maps/brawl-stages.js';
 import {
   BRAWL, BUFF, ITEMS, STALE_N, knockback, chargeDamage, stunTicks, rage, applyDI, staleFactor,
   circleHits, hitActive, hitFresh,
@@ -178,6 +179,7 @@ export const hitMethods = {
       const dmg = h.dmg * staleFactor(e.recent, s.act);
       const dir = s.face;
       v.s.x = q(s.x + dir * (h.x < 0 ? -1 : 1) * (F.w + this.roster[v.fighter].w + 0.2));
+      this._outOfSolids(v, s);
       this._damage(e, v, h, s.act, 0, dmg, dir);
       return;
     }
@@ -186,6 +188,29 @@ export const hitMethods = {
       v.heldBy = null;
       if (v.s.act === ACT.HELD) release(v.s, v.s.x > s.x ? 1 : -1);
     }
+  },
+
+  // Someone put next to the holder (state h) may not end up inside a block (the holder
+  // rides a lift that dips below the floor): against its side, on the holder's side.
+  _outOfSolids(v, h) {
+    const s = v.s;
+    const F = this.roster[v.fighter];
+    for (const b of this.stage.solids) {
+      if (s.y >= b.y || s.y + F.h <= b.b || s.x + F.w <= b.x0 || s.x - F.w >= b.x1) continue;
+      // Rounded away from the block, on the grid of the state: touching is no overlap.
+      if (h.x <= b.x0) s.x = Math.floor((b.x0 - F.w) * 256) / 256;
+      else if (h.x >= b.x1) s.x = Math.ceil((b.x1 + F.w) * 256) / 256;
+      else s.y = Math.floor((b.b - F.h) * 256) / 256; // the holder hangs under it, a taller one sticks out
+    }
+  },
+
+  // Is x still on floor or platform `plat` at tick k (as in the physics: half a body may stick out)?
+  _onPlat(plat, x, w, k) {
+    const { solids, plats } = this.stage;
+    if (plat === NONE) return false;
+    if (plat < solids.length) return x >= solids[plat].x0 - w * 0.5 && x <= solids[plat].x1 + w * 0.5;
+    const p = plats[plat - solids.length];
+    return Math.abs(x - platX(p, k)) <= p.hw + w * 0.5;
   },
 
   // The one held hangs in front of the holder.
@@ -197,7 +222,8 @@ export const hitMethods = {
       v.s.x = q(s.x + s.face * (this.roster[e.fighter].w + this.roster[v.fighter].w + 0.15));
       v.s.y = s.y;
       v.s.vx = v.s.vy = 0;
-      v.s.plat = s.plat;
+      this._outOfSolids(v, s);
+      v.s.plat = this._onPlat(s.plat, v.s.x, this.roster[v.fighter].w, s.k) ? s.plat : NONE;
       v.s.face = -s.face;
     }
   },

@@ -22,11 +22,32 @@ is het nummer op de draad: **voeg nieuwe vechters altijd achteraan toe**, schuif
 6. Speel hem: `npm run dev`, Solo bij Rammelrand, en kijk of hij klopt (desktop én telefoon). Bekijk ook een potje met
    6 bots: `node tools/botclients.js --game brawl --clients 6 --fire --set mode=tijd,duration=120 --duration 70`.
    Balans: `node tools/brawl-balance.js --fighters <id>,wekker,ketel --games 10` (zie `docs/brawl-balans.md`).
-7. Heeft hij iets bijzonders dat de speler moet weten (zweven, luchtdash, muursprong, hurken, opladen en bewaren)? De
-   regels daarvoor staan al in `shared/controls.js` onder "Sommige vechters". Alleen iets nieuws erbij zetten
-   (`test/controls-list.test.js` controleert de lijst). **Geef H nooit een actie.**
-8. De catalogustekst (`shared/catalog.js`, "Zes vechters …") en de kiezer (`public/games/brawl/view.js`, nu één rij
-   kaarten: past tot ± 8) moeten mee als er veel meer vechters komen.
+7. Heeft hij iets bijzonders dat de speler moet weten (zweven, luchtdash, muursprong, hurken, opladen en bewaren)? Zet
+   de regel daarvoor dan in `shared/controls.js` (kant-en-klare teksten onder "Besturingstekst" hieronder). Nu gebruikt geen
+   enkele vechter dit, dus staat het er niet in; `test/controls-list.test.js` keurt een tekst af die niemand waarmaakt.
+   **Geef H nooit een actie.**
+8. De catalogustekst (`shared/catalog.js`, "Zes vechters …") en de kiezer moeten mee als er meer vechters komen. De
+   kiezer (`PICK` in `public/games/brawl/view.js`) is nu één rij kaarten van 72 px op een canvas van 480 px: **past tot 6
+   vechters** (462 px; 7 wordt 540 px). Vóór vechter 7 is de aangepaste kiezer nodig (kleinere kaarten, twee rijen boven
+   de 8, tot 16 vechters): die staat klaar op branch `ai/b-groep2`, commit 5283eb9.
+
+### Besturingstekst voor bijzondere eigenschappen
+
+Te gebruiken bij de eerste vechter die het kan: een groep `Sommige vechters` in de entry `brawl` van `shared/controls.js`, na
+"Aanvallen & combo's", met alleen de regels die een vechter in het roster echt gebruikt.
+
+| Eigenschap | `keys` | `text` |
+| --- | --- | --- |
+| `glide` | `['Spatie']` | Vasthouden als je valt: zweven |
+| `wallJump` | `['Spatie']` | Tegen een muur: muursprong |
+| `airDash` | `[['A', 'A'], ['D', 'D']]` | In de lucht twee keer tikken: luchtdash |
+| `climb` | `['A', 'D']` | Tegen een muur aan houden: klimmen |
+| `crouch` | `['S', '↓']` | Op de grond vasthouden: hurken (kleiner doelwit) |
+| `store` op een special | `[['K', 'Shift']]` | Speciaal opladen en met het schild de lading bewaren |
+
+Een toets mag maar één keer in een groep staan: voeg `glide` en `wallJump` samen tot één regel als allebei voorkomen. Bij `glide`
+hoort ook de touchregel SPRING van Rammelrand: "Springen; vasthouden als je valt = zweven (sommige vechters)" (alleen
+daar, niet bij andere games met een SPRING-knop).
 
 ## Shared bestand
 
@@ -130,8 +151,11 @@ standaard in `SHOT_DEFAULTS`.
 - Schoten botsen alleen met vaste vloeren (niet met plankjes) en vliegen op 1/64 eenheid (`flyShot` in
   `shared/games/brawl-shots.js`, deterministisch). Schild houdt ze tegen, `reflect` kaatst ze terug, `counter` slaat terug.
 - **Op de draad:** een schot gaat één keer mee als record van 12 bytes wanneer het ontstaat (en 2 bytes wanneer de server het
-  weghaalt); beide kanten vliegen het daarna zelf. Een client die opnieuw verbindt krijgt alle levende schoten nog eens.
+  weghaalt); beide kanten vliegen het daarna zelf. Eén keer per seconde (de langzame sectie, alleen tijdens het spelen) gaan
+  alle levende schoten nog eens mee en trekt de client zijn lijst daarmee gelijk, dus een gemist record is binnen een seconde
+  hersteld (ook voor een nieuwe toeschouwer). Dat kost 12 bytes per levend schot per seconde.
   Een schot verschijnt bij de schutter dus pas als het serverrecord binnen is (± ping), niet voorspeld.
+- Is de eigenaar definitief af (geen levens meer), dan verdwijnt alles wat van hem rondvliegt of ligt.
 
 ## Client bestand
 

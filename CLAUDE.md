@@ -195,8 +195,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   `brawl-build.js`; eigenschappen (zweven, muursprong, luchtdash, hurken …) en effecten (schoten/mijnen/valstrikken/kapstok,
   reflector, teleport, zelfbuff, veld, brand, geluk, commandogreep) als data in `brawl-effects.js`. Formaat en stappenplan:
   `docs/brawl-roster.md`. Schoten en geplaatste dingen: `shared/games/brawl-shots.js` (`flyShot`; records van 12 B, één
-  keer bij ontstaan, 2 B als de server er een weghaalt, beide kanten vliegen) en `server/games/brawl-shots.js` (raken,
-  `reflect`, max. 24); de client houdt ze bij in `public/games/brawl/shots.js`. Knoppen: A aanval, R smash, B speciaal,
+  keer bij ontstaan, 2 B als de server er een weghaalt, beide kanten vliegen; 1×/s in de
+  langzame sectie alle levende, de client trekt zijn lijst gelijk) en `server/games/brawl-shots.js` (raken, `reflect`, max. 24); de client houdt ze bij in `public/games/brawl/shots.js`. Knoppen: A aanval, R smash, B speciaal,
   L grijpen, Y schild/ontwijken/tech, X springen; aanval kiezen gebeurt in `startAction` (`shared/physics/brawl-act.js`) uit
   richting + lucht/grond, met inputbuffer, dash (dubbeltik) en jab-ketting. Fysica in `shared/physics/brawl.js` (stand op
   1/256, exact over de lijn, eigen klok `s.k` per vechter zoals Tuimelrace, `MAX_BEHIND` 10). Alleen bewegen en acties zijn
@@ -215,7 +215,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   (vaste vloeren + plankjes ≤ 7, max. 8 podia). Een test laat elke vechter elk podium halen en vanaf de rand terugkomen.
   **Parcours** (`mode: 'parcours'`, `BRAWL.MODE.COURSE` = 3 op de draad): drie podia na elkaar in één potje. Regels puur in
   `shared/games/brawl-course.js` (vaste reeksen `COURSES` + `willekeurig` = 3 verschillende uit de seed, `ROUND_FORMATS`
-  korte levens of tijd per podium, punten 3/2/1/0, totaal: punten → eraf geslagen → minst gevallen), serververloop als mixin in
+  korte levens of tijd per podium, punten 3/2/1/0, totaal: hele rondes gespeeld → punten → eraf
+  geslagen → minst gevallen; `courseRanking` voor uitslag én kaart, de kaart krijgt de totalen via event `stand`), serververloop als mixin in
   `server/games/brawl-course.js`: ronde beslist → `ROUND_END` (tussenstand + schets van het volgende podium, event `roundEnd`
   met de rondepunten) → `nextRound` wisselt het podium, ruimt alle schoten/mijnen/kapstokken op (`_dropShots`; de client leegt zijn
   schotenlijst bij een nieuw podium) en zet iedereen op de start → kort `COUNTDOWN` → `PLAY`; na ronde 3 `END`.

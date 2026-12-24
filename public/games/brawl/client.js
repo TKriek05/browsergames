@@ -58,6 +58,7 @@ export function createGame() {
   let mode = BRAWL.MODE.LIVES; // the rules of this round (a course plays on lives or on time)
   let course = null; // Parcours: { round, time, plan, points } from the slow section
   let got = null; // Parcours: points per slot in the round that just ended
+  let totals = null; // Parcours: course totals per slot (the 'stand' event), for the card's order
   let endsAt = 0;
   let ready = false; // the first slow section (stage, fighters) has arrived
   let live = false;
@@ -86,7 +87,8 @@ export function createGame() {
   const shown = [];
   const hud = { cards, feed };
   const shots = createShotStore();
-  const slotTint = []; // per slot: the colour of its shots this frame
+  const slotTint = []; // per slot: the colour of its shots (again after every slow section)
+  const drawShot = (sh, frac, P) => scene.shot(sh, frac, P, tintOf(sh));
   const tintOf = (sh) => slotTint[sh.slot] ?? (slotTint[sh.slot] = rgb(CLIENT_ROSTER[FIGHTERS[sh.fighter]?.id]?.colors?.shot ?? core.hex(sh.slot)));
 
   const myFighter = () => FIGHTERS[info[Math.max(0, core.mySlot())].fighter];
@@ -127,6 +129,7 @@ export function createGame() {
       Object.assign(info[row.slot], row);
       info[row.slot].cpts = course ? course.points[i] : 0;
     });
+    slotTint.length = 0;
     ready = true;
   }
 
@@ -407,12 +410,16 @@ export function createGame() {
       switch (msg.e) {
         case 'go':
           sfx.play('go');
-          got = null;
+          got = totals = null;
           say('Vechten!', me >= 0 && info[me].team ? `Team ${TEAMS[info[me].team].name}` : course ? `${S.name} · ${roundLabel(course)}` : S.name, '#ffe3a1', 1.2);
           break;
         case 'roundEnd': // Parcours: a stage is done
           got = new Map((msg.rows ?? []).map((r) => [r.s, r.p]));
           sfx.play('win');
+          break;
+        case 'stand': // Parcours: the totals behind the card, once a second while it is up
+          totals = new Map(msg.rows.map((r) => [r.s, r]));
+          got = new Map(msg.rows.map((r) => [r.s, r.p]));
           break;
         case 'ko': {
           const hex = core.hex(msg.s);
@@ -502,8 +509,7 @@ export function createGame() {
         const sound = scene.stage(k, L.item);
         if (sound) sfx.play(sound);
         for (const q of shown) scene.fighter(q);
-        slotTint.length = 0;
-        shots.each(k, S, FIGHTERS, (sh, frac, P) => scene.shot(sh, frac, P, tintOf(sh)));
+        shots.each(k, S, FIGHTERS, drawShot);
         scene.end();
         const fl = scene.flash();
         if (fl > 0) {
@@ -550,6 +556,7 @@ export function createGame() {
       hud.killcam = t < killcam;
       hud.course = course;
       hud.got = got;
+      hud.totals = totals;
       hud.noPick = course?.round > 0;
       drawHud(ctx, W, H, hud);
       drawCourse(ctx, W, H, hud);

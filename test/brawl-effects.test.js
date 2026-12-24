@@ -8,7 +8,7 @@ import { ACT } from '../shared/games/brawl-moves.js';
 import { SHOT } from '../shared/games/brawl-effects.js';
 import { createFighter, placeFighter, stepFighter, NONE } from '../shared/physics/brawl.js';
 import { readSnapshot, viewToAim } from '../shared/games/brawl.js';
-import { BRAWL_STAGES, outOfBounds } from '../shared/maps/brawl-stages.js';
+import { BRAWL_STAGES, outOfBounds, platY } from '../shared/maps/brawl-stages.js';
 import { ARCADE_PHASE } from '../shared/games/arcade.js';
 import { ByteWriter, ByteReader } from '../shared/binary.js';
 import { BTN } from '../shared/messages.js';
@@ -276,6 +276,162 @@ test('fighters 0..15 fit the wire; a rejoining client gets every shot again', ()
   assert.equal(snap(game).shots.length, 0);
   game.onReconnect(b.player);
   assert.equal(snap(game).shots.length, 1, 'all again');
+});
+
+// What a client's store draws at the game's tick: [id, x, y] per shot.
+const drawn = (store, game) => {
+  const out = [];
+  store.each(game.tickNo, game.stage, ROSTER, (c) => out.push([c.id, c.x, c.y]));
+  return out.sort((p, q) => p[0] - q[0]);
+};
+const real = (game) => live(game).map((s) => [s.id, s.x, s.y]).sort((p, q) => p[0] - q[0]);
+
+test('the slow section carries every live shot: missed records and ghosts are put right', () => {
+  const { room, game, a, b } = duel(PROEF2, PROEF, 9);
+  const good = createShotStore();
+  const bad = createShotStore(); // misses everything but the slow sections
+  const slow = () => {
+    game.slowDirty = true;
+    const L = snap(game);
+    good.apply(L, ROSTER);
+    bad.apply(L, ROSTER);
+    return L;
+  };
+  tap(room, game, a, { b: BTN.B }, 30);
+  game.slowDirty = false;
+  game.snaps = 1;
+  good.apply(snap(game), ROSTER); // the record of the mine: only the good one hears it
+  tick(room, game, new Map(), 20);
+  assert.equal(drawn(good, game).length, 1);
+  assert.equal(drawn(bad, game).length, 0);
+  assert.equal(slow().shots.length, 1);
+  assert.deepEqual(drawn(bad, game), real(game), 'the missed mine is there');
+  assert.deepEqual(drawn(good, game), real(game));
+  // Its end goes missing: a ghost, until the next slow section.
+  game._endShot(live(game)[0]);
+  game.snaps = 1;
+  good.apply(snap(game), ROSTER);
+  assert.equal(drawn(good, game).length, 0);
+  assert.equal(drawn(bad, game).length, 1);
+  assert.equal(slow().shots.length, 0);
+  assert.equal(drawn(bad, game).length, 0, 'no ghost left');
+  // A shot in flight: a known one flies on exactly, a slow section does not disturb it.
+  put(game, b, 11, -1);
+  tap(room, game, b, { b: BTN.B }, 8, new Map([[a, {}]]));
+  for (let i = 0; i < 6; i++) {
+    slow();
+    assert.deepEqual(drawn(good, game), real(game));
+    assert.deepEqual(drawn(bad, game), real(game));
+    tick(room, game);
+  }
+});
+
+test('a tab that slept for a long time has the mines back with the next slow section', () => {
+  const { room, game, a } = duel(PROEF2, PROEF, 9);
+  tap(room, game, a, { b: BTN.B }, 30);
+  const store = createShotStore();
+  store.apply(snap(game), ROSTER);
+  assert.equal(drawn(store, game).length, 1);
+  const mine = live(game)[0];
+  tick(room, game, new Map(), 150); // nothing drawn meanwhile
+  assert.ok(mine.on);
+  game.slowDirty = true;
+  store.apply(snap(game), ROSTER);
+  let age = 0;
+  store.each(game.tickNo, game.stage, ROSTER, (c) => { age = c.age; });
+  assert.ok(age >= 150, 'and armed already');
+});
+
+test('after PLAY the shots stand still on the server: a slow section leaves the clients alone', () => {
+  const { room, game, a } = duel(PROEF2, PROEF, 9);
+  tap(room, game, a, { b: BTN.B }, 30);
+  const store = createShotStore();
+  store.apply(snap(game), ROSTER);
+  game.finish();
+  tick(room, game, new Map(), 5);
+  game.slowDirty = true;
+  const L = snap(game);
+  assert.ok(L.slow);
+  assert.equal(L.shots.length, 0);
+  store.apply(L, ROSTER);
+  assert.equal(drawn(store, game).length, 1);
+});
+
+test('out for good: mines, snares and the peg go; with a life left they stay', () => {
+  const { room, game } = start([human(0), human(1), human(2)], { lives: 2 });
+  const [a] = game.ents;
+  a.fighter = PROEF2;
+  while (game.phase !== ARCADE_PHASE.PLAY) tick(room, game);
+  put(game, a, 0); // the others stand further away
+  tap(room, game, a, { b: BTN.B }, 30);
+  assert.equal(live(game).length, 1);
+  a.s.x = 40;
+  tick(room, game);
+  assert.equal(a.lives, 1);
+  assert.equal(live(game).length, 1, 'one life lost: the mine stays');
+  while (!a.alive) tick(room, game);
+  a.s.hk = 1; // a peg too
+  a.s.hx = -3;
+  a.s.hy = 6;
+  tick(room, game);
+  assert.equal(live(game).length, 2);
+  snap(game);
+  a.s.x = 40;
+  tick(room, game);
+  assert.equal(a.lives, 0);
+  assert.equal(live(game).length, 0);
+  assert.equal(a.peg, null);
+  assert.equal(snap(game).ended.length, 2, 'the clients hear of it');
+});
+
+// Speelgoedkist: the lift (plat 2) dips below the floor beside it.
+function onLift(fa, face) {
+  const { room, game } = start([human(0), human(1)], { stage: 'speelkist' });
+  const [a, b] = game.ents;
+  a.fighter = fa;
+  b.fighter = KAB;
+  while (game.phase !== ARCADE_PHASE.PLAY) tick(room, game);
+  const lift = game.stage.plats[0];
+  while (platY(lift, game.tickNo + 1) > -0.3 || platY(lift, game.tickNo + 2) > platY(lift, game.tickNo + 1)) tick(room, game);
+  for (const [e, x] of [[a, face * 1.6], [b, face * 2.4]]) {
+    placeFighter(e.s, ROSTER[e.fighter], x, platY(lift, game.tickNo), e === a ? face : -face, game.tickNo);
+    e.s.plat = 2;
+    e.hazCool = 1e9;
+    e.safe = 0;
+  }
+  return { room, game, a, b };
+}
+const GRID = 1 / 256; // the physics round to this when a wall pushes someone out
+const inBlock = (game, e) => game.stage.solids.some((s) => e.s.y < s.y && e.s.y + ROSTER[e.fighter].h > s.b
+  && e.s.x + ROSTER[e.fighter].w > s.x0 + GRID && e.s.x - ROSTER[e.fighter].w < s.x1 - GRID);
+
+test('held from the lift below the floor: never inside the block beside it (grab, every throw, command grab)', () => {
+  for (const face of [1, -1]) {
+    for (const [ax, ay] of [[face, 0], [-face, 0], [0, -1], [0, 1]]) {
+      const { room, game, a, b } = onLift(KAB, face);
+      for (let i = 0; i < 12 && b.s.act !== ACT.HELD; i++) tick(room, game, new Map([[a, i ? {} : { b: BTN.L }]]));
+      assert.equal(b.s.act, ACT.HELD);
+      assert.ok(a.s.y < -0.2, `the lift is low (${a.s.y})`);
+      assert.ok(!inBlock(game, b), `held at ${b.s.x}, ${b.s.y}`);
+      assert.equal(b.s.plat, NONE, 'hangs beside the lift');
+      const pct = b.pct;
+      for (let i = 0; i < 25 && b.pct === pct; i++) {
+        tick(room, game, new Map([[a, { ax, ay }]]));
+        assert.ok(!inBlock(game, b), `thrown (${ax}, ${ay}) at ${b.s.x}, ${b.s.y}`);
+      }
+      assert.ok(b.pct > pct, 'thrown');
+      tick(room, game, new Map(), 3);
+      assert.ok(!inBlock(game, b));
+    }
+    const { room, game, a, b } = onLift(PROEF2, face);
+    for (let i = 0; i < 12 && b.s.act !== ACT.HELD; i++) tick(room, game, new Map([[a, i ? {} : { ax: face, b: BTN.B }]]));
+    assert.equal(b.s.act, ACT.HELD, 'command grab');
+    for (let i = 0; i < 20 && b.pct === 0; i++) {
+      assert.ok(!inBlock(game, b), `held at ${b.s.x}, ${b.s.y}`);
+      tick(room, game);
+    }
+    assert.ok(b.pct > 0 && !inBlock(game, b));
+  }
 });
 
 test('bots recover with what their fighter has: teleport, glide and air dash, or a peg', () => {

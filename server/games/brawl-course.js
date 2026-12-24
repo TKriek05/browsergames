@@ -7,7 +7,8 @@ import { LagHistory } from '../lagcomp.js';
 import { BotEyes, createBrawlBot } from './brawl-bots.js';
 import { BRAWL, ITEM } from '../../shared/games/brawl.js';
 import { BRAWL_STAGES } from '../../shared/maps/brawl-stages.js';
-import { COURSE, courseOf, coursePlan, courseOrder, roundFormat, roundPoints, writeCourse } from '../../shared/games/brawl-course.js';
+import { ARCADE_PHASE } from '../../shared/games/arcade.js';
+import { COURSE, courseOf, coursePlan, courseRanking, roundFormat, roundPoints, writeCourse } from '../../shared/games/brawl-course.js';
 
 // The course of a new match (settings.mode === 'parcours'), or null.
 export function createCourse(settings, rng) {
@@ -21,12 +22,21 @@ export function createCourse(settings, rng) {
   };
 }
 
-const byCourse = (a, b) => courseOrder(a.cp, b.cp);
-
 export const courseMethods = {
-  // Course totals of an entity: { pts, kos, falls, rounds: [points per round] }.
+  // Course totals of an entity: { full: rounds played from start to end, pts, kos, falls,
+  // rounds: [points per round], part: came in halfway this round }.
   courseJoin(e) {
-    e.cp = { pts: 0, kos: 0, falls: 0, rounds: [] };
+    e.cp = { full: 0, pts: 0, kos: 0, falls: 0, rounds: [], part: this.phase === ARCADE_PHASE.PLAY };
+  },
+
+  // With the slow section between rounds and at the end: what the card needs to show the
+  // same order as the results. An event, once a second, so a rejoiner or spectator has it too.
+  courseStand() {
+    if (this.phase !== ARCADE_PHASE.ROUND_END && this.phase !== ARCADE_PHASE.END) return;
+    const r = this.course.round;
+    this.room.emit('stand', {
+      rows: this.ents.map(({ player, cp }) => ({ s: player.slot, p: cp.rounds[r] ?? null, full: cp.full, pts: cp.pts, kos: cp.kos, falls: cp.falls })),
+    });
   },
 
   // A round is decided (or its time is up): points by place in this round.
@@ -41,6 +51,8 @@ export const courseMethods = {
       e.cp.kos += e.kos;
       e.cp.falls += e.falls;
       e.cp.rounds[c.round] = p;
+      if (!e.cp.part) e.cp.full++;
+      e.cp.part = false;
       return { s: e.player.slot, p, kos: e.kos };
     });
     this.slowDirty = true;
@@ -83,12 +95,11 @@ export const courseMethods = {
 
   courseResults() {
     const c = this.course;
-    const sorted = [...this.ents].sort(byCourse);
-    const rows = this.rows(sorted, (e) => [
+    const ranking = courseRanking(this.ents, (e) => e.cp);
+    const rows = this.rows(ranking.map((r) => r.item), (e) => [
       this.roster[e.fighter].name, e.cp.pts, ...c.plan.map((_, i) => e.cp.rounds[i] ?? '–'), e.cp.kos, e.cp.falls,
     ]);
-    // Exactly equal totals share a place.
-    for (let i = 1; i < rows.length; i++) if (byCourse(sorted[i - 1], sorted[i]) === 0) rows[i].rank = rows[i - 1].rank;
+    rows.forEach((r, i) => { r.rank = ranking[i].rank; });
     return {
       title: `Uitslag Rammelrand · ${c.name}`,
       columns: ['Vechter', 'Punten', ...c.plan.map((s) => BRAWL_STAGES[s].name), 'Eraf geslagen', 'Gevallen'],

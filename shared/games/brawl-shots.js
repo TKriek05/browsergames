@@ -4,7 +4,8 @@
 // server and every client fly it themselves with flyShot, tick by tick. Its
 // state lives on 1/64, so both sides fly exactly the same path. The server
 // alone decides what it hits; then (or when it is taken away) it sends an end
-// record. Running out of life, a wall or the blast zone end it on both sides.
+// record. Once a second (the slow section, in PLAY) every live shot is sent again,
+// so a client that missed a record is right again. Running out of life, a wall or the blast zone end it on both sides.
 //
 // Record: u8 id, u8 slot(3) | fighter(4) << 3 | end << 7   (end: nothing follows)
 //         u8 act(6) | bounces left(2) << 6, u8 life, u8 charge(5) | rest << 5,

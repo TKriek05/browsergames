@@ -122,7 +122,7 @@ test('a whole course: three rounds, stage changes in ROUND_END → COUNTDOWN, po
 });
 
 test('overall order: points, then knock-offs, then the fewest falls; exactly equal shares a place (round and total)', () => {
-  const sorted = [{ pts: 5, kos: 1, falls: 3 }, { pts: 6, kos: 0, falls: 9 }, { pts: 5, kos: 1, falls: 1 }, { pts: 5, kos: 2, falls: 9 }].sort(courseOrder);
+  const sorted = [{ pts: 5, kos: 1, falls: 3 }, { pts: 6, kos: 0, falls: 9 }, { pts: 5, kos: 1, falls: 1 }, { pts: 5, kos: 2, falls: 9 }].map((x) => ({ full: 3, ...x })).sort(courseOrder);
   assert.deepEqual(sorted.map((x) => `${x.pts}/${x.kos}/${x.falls}`), ['6/0/9', '5/2/9', '5/1/1', '5/1/3']);
   // Two fighters that never fall on time rounds: the same everything.
   const { room, game } = start([human(0), human(1)], { round: 'tijd60' });
@@ -233,6 +233,66 @@ test('settings: course settings only with Parcours, lives only on lives', () => 
   // The standings on the card: by points.
   const rows = standings([{ slot: 0, name: 'a', cpts: 2 }, { slot: 1, name: 'b', cpts: 5 }], new Map([[1, 3]]));
   assert.deepEqual(rows.map((r) => [r.slot, r.got]), [[1, 3], [0, null]]);
+  // Without the totals (not in yet), equal points share a rank instead of guessing.
+  assert.deepEqual(standings([{ slot: 0, cpts: 2 }, { slot: 1, cpts: 2 }, { slot: 2, cpts: 1 }], null).map((r) => r.rank), [1, 1, 3]);
+});
+
+// The card as a client shows it now, from the last 'stand' event and the slow section's points.
+function card(room, game) {
+  game.slowDirty = true;
+  game.beginSnapshot();
+  const ev = room.events.filter((e) => e.e === 'stand').at(-1);
+  const cards = game.ents.map((e) => ({ slot: e.player.slot, name: e.player.name, cpts: e.cp.pts }));
+  return standings(cards, new Map(ev.rows.map((r) => [r.s, r.p])), new Map(ev.rows.map((r) => [r.s, r])));
+}
+
+test('the card shows the ranks of the results, also when points are equal', () => {
+  const { room, game } = start([human(0), human(1), human(2)]);
+  const [A, B, C] = game.ents;
+  until(room, game, ARCADE_PHASE.PLAY);
+  game.beginSnapshot();
+  assert.ok(!room.events.some((e) => e.e === 'stand'), 'not while playing');
+  knock(room, game, C, A);
+  knock(room, game, B, A);
+  assert.deepEqual(card(room, game).map((r) => [r.slot, r.rank, r.got]), [[0, 1, 3], [1, 2, 2], [2, 3, 1]]);
+  until(room, game, ARCADE_PHASE.PLAY);
+  knock(room, game, A, C);
+  knock(room, game, C, B);
+  until(room, game, ARCADE_PHASE.PLAY);
+  knock(room, game, B, C);
+  knock(room, game, A, C);
+  assert.equal(game.phase, ARCADE_PHASE.END);
+  const rows = card(room, game);
+  finishAll(room, game);
+  assert.deepEqual(rows.map((r) => r.pts), [6, 6, 6]);
+  assert.deepEqual(rows.map((r) => [`h${r.slot}`, r.rank]), room.results.rows.map((r) => [r.id, r.rank]));
+  assert.deepEqual(rows.map((r) => r.slot), [2, 0, 1]);
+});
+
+test('a late joiner never ends above someone who played every round', () => {
+  // On time, so nobody is out; the joiner comes in halfway round 1, or before round 2.
+  for (const early of [true, false]) {
+    const players = [human(0), human(1), human(2), human(3), human(4)];
+    const { room, game } = start(players.slice(0, 4), { round: 'tijd60' });
+    const D = game.ents[3];
+    for (let r = 0; r < 3; r++) {
+      until(room, game, ARCADE_PHASE.PLAY);
+      if (r === 0 && early) game.onJoin(players[4]);
+      game.ents.forEach((e, i) => { e.kos = [3, 2, 1, 0, 9][i]; });
+      D.falls = 2;
+      game.endsAt = game.time;
+      tick(room, game);
+      if (r === 0 && !early) game.onJoin(players[4]);
+    }
+    const late = game.ents[4];
+    assert.equal(late.cp.full, 2);
+    assert.equal(D.cp.full, 3);
+    assert.ok(late.cp.pts > D.cp.pts);
+    const rows = card(room, game);
+    finishAll(room, game);
+    assert.deepEqual(room.results.rows.slice(-2).map((r) => r.id), ['h3', 'h4']);
+    assert.deepEqual(rows.map((r) => [`h${r.slot}`, r.rank]), room.results.rows.map((r) => [r.id, r.rank]));
+  }
 });
 
 test('the motor on a course: shots, mines, a peg and burning do not come along to the next stage', () => {
