@@ -8,6 +8,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `npm run dev` – server met auto-restart (poort 3000)
 - `npm test` – alle tests (`node --test "test/**/*.test.js"`)
 - `node tools/botclients.js [--chaos] [--rooms N] [--duration S]` – stresstest tegen een draaiende server
+- `node tools/brawl-balance.js [--games N] [--jobs 0] [--json f]` – Rammelrand-balans: bots headless tegen elkaar (zie `docs/brawl-balans.md`; alleen `tools/brawl/adapter.js` kent het roster)
 - Browsercheck: Playwright staat globaal; start de server en open twee pages (zie README "Testen").
 
 ## Harde regels
@@ -193,8 +194,9 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   (stats, schaling `reach`/`power`/`slow`/`heavy`/`land`, eigen moves en specials, optioneel `bot`), opgebouwd door
   `brawl-build.js`; eigenschappen (zweven, muursprong, luchtdash, hurken …) en effecten (schoten/mijnen/valstrikken/kapstok,
   reflector, teleport, zelfbuff, veld, brand, geluk, commandogreep) als data in `brawl-effects.js`. Formaat en stappenplan:
-  `docs/brawl-roster.md`. Schoten: `shared/games/brawl-shots.js` (records van 12 B, één keer bij ontstaan, beide kanten
-  vliegen) en `server/games/brawl-shots.js`. Knoppen: A aanval, R smash, B speciaal,
+  `docs/brawl-roster.md`. Schoten en geplaatste dingen: `shared/games/brawl-shots.js` (`flyShot`; records van 12 B, één
+  keer bij ontstaan, 2 B als de server er een weghaalt, beide kanten vliegen) en `server/games/brawl-shots.js` (raken,
+  `reflect`, max. 24); de client houdt ze bij in `public/games/brawl/shots.js`. Knoppen: A aanval, R smash, B speciaal,
   L grijpen, Y schild/ontwijken/tech, X springen; aanval kiezen gebeurt in `startAction` (`shared/physics/brawl-act.js`) uit
   richting + lucht/grond, met inputbuffer, dash (dubbeltik) en jab-ketting. Fysica in `shared/physics/brawl.js` (stand op
   1/256, exact over de lijn, eigen klok `s.k` per vechter zoals Tuimelrace, `MAX_BEHIND` 10). Alleen bewegen en acties zijn
@@ -215,7 +217,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   `shared/games/brawl-course.js` (vaste reeksen `COURSES` + `willekeurig` = 3 verschillende uit de seed, `ROUND_FORMATS`
   korte levens of tijd per podium, punten 3/2/1/0, totaal: punten → eraf geslagen → minst gevallen), serververloop als mixin in
   `server/games/brawl-course.js`: ronde beslist → `ROUND_END` (tussenstand + schets van het volgende podium, event `roundEnd`
-  met de rondepunten) → `nextRound` wisselt het podium en zet iedereen op de start → kort `COUNTDOWN` → `PLAY`; na ronde 3 `END`.
+  met de rondepunten) → `nextRound` wisselt het podium, ruimt alle schoten/mijnen/kapstokken op (`_dropShots`; de client leegt zijn
+  schotenlijst bij een nieuw podium) en zet iedereen op de start → kort `COUNTDOWN` → `PLAY`; na ronde 3 `END`.
   **Vechters blijven het hele parcours dezelfde** (kiezen alleen in het eerste aftellen). Intern speelt een ronde gewoon als
   LIVES of TIME (`this.mode`), `this.course` geeft het parcours aan; geen teams. Snapshot: alleen in de slow-sectie u16 (ronde,
   tijd-vlag, 3 podia) + n × u8 parcourspunten. Client: kaart in `public/games/brawl/course-hud.js`. Lobby-instellingen kunnen

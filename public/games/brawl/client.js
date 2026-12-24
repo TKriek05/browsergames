@@ -120,6 +120,7 @@ export function createGame() {
       S = BRAWL_STAGES[s.stage];
       scene?.setStage(S);
       shots.clear(); // Parcours: nothing of the last stage flies on here
+      for (const f of info) f.comboShow = f.comboHits = 0; // nor its combo counters
       core.reset();
     }
     s.rows.forEach((row, i) => {

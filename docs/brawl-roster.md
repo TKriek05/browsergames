@@ -21,6 +21,7 @@ is het nummer op de draad: **voeg nieuwe vechters altijd achteraan toe**, schuif
    laten elke vechter elk podium halen en vanaf de rand terugkomen (bots).
 6. Speel hem: `npm run dev`, Solo bij Rammelrand, en kijk of hij klopt (desktop én telefoon). Bekijk ook een potje met
    6 bots: `node tools/botclients.js --game brawl --clients 6 --fire --set mode=tijd,duration=120 --duration 70`.
+   Balans: `node tools/brawl-balance.js --fighters <id>,wekker,ketel --games 10` (zie `docs/brawl-balans.md`).
 7. Heeft hij iets bijzonders dat de speler moet weten (zweven, luchtdash, muursprong, hurken, opladen en bewaren)? De
    regels daarvoor staan al in `shared/controls.js` onder "Sommige vechters". Alleen iets nieuws erbij zetten
    (`test/controls-list.test.js` controleert de lijst). **Geef H nooit een actie.**
