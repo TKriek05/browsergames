@@ -4,7 +4,7 @@
 import { PLAYER_COLORS, BOT_LEVELS, NAME_MAX_LENGTH } from '../../shared/constants.js';
 import { C2S, REACTIONS } from '../../shared/messages.js';
 import { getGame, BOT_LEVEL_LABELS } from '../../shared/catalog.js';
-import { settingLabel } from '../../shared/settings.js';
+import { settingLabel, settingVisible } from '../../shared/settings.js';
 import { checkCanStart } from '../../shared/lobbyrules.js';
 import { h, clear, preserveFocus, toast, copyText, dialog } from './core/ui.js';
 import { PARTY_MODE_LABELS } from '../../shared/party.js';
@@ -123,6 +123,7 @@ export class Lobby {
       h('h4', { class: 'panel__subtitle' }, 'Instellingen'));
     if (!game.settings.length) settingsPanel.append(h('p', { class: 'muted small' }, 'Deze game heeft geen instellingen.'));
     for (const s of game.settings) {
+      if (!settingVisible(s, room.settings)) continue; // e.g. lives only matter on lives
       const id = `setting-${s.key}`;
       if (isHost && s.type === 'toggle') {
         settingsPanel.append(h('div', { class: 'field field--toggle' },

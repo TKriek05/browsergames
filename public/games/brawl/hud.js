@@ -147,7 +147,7 @@ export function drawHud(ctx, W, H, h) {
 
   const cx = W / 2;
   if (h.phase === ARCADE_PHASE.COUNTDOWN) {
-    if (h.me >= 0 && h.left > CARDS_UNTIL) drawPick(ctx, W, H, h);
+    if (h.me >= 0 && h.left > CARDS_UNTIL && !h.noPick) drawPick(ctx, W, H, h);
     else {
       drawText(ctx, h.stage.name, cx, 40, { color: PAPER, scale: 2, align: 'center', shadow: INK });
       drawText(ctx, String(Math.max(1, Math.ceil(h.left))), cx, 74, { color: PAPER, scale: 5.5, align: 'center', shadow: INK });
@@ -157,7 +157,8 @@ export function drawHud(ctx, W, H, h) {
   drawText(ctx, clock(Math.max(0, Math.ceil(h.left))), cx, 7, { color: h.left < 11 ? '#ffb09a' : PAPER, scale: 1.6, align: 'center', shadow: INK });
   h.feed.forEach((f, i) => drawText(ctx, f.text, W - 8, 8 + i * 11, { color: f.color, align: 'right', scale: 0.88, shadow: INK }));
   if (h.killcam) drawText(ctx, 'K.O.!', cx, 58, { color: '#ffe3a1', scale: 4.4, align: 'center', shadow: INK });
-  else if (h.phase === ARCADE_PHASE.END) drawText(ctx, 'Afgelopen!', cx, 72, { color: PAPER, scale: 3.4, align: 'center', shadow: INK });
+  else if (h.phase === ARCADE_PHASE.END && !h.course) drawText(ctx, 'Afgelopen!', cx, 72, { color: PAPER, scale: 3.4, align: 'center', shadow: INK });
+  else if (h.phase !== ARCADE_PHASE.PLAY && h.course) return; // the course card (course-hud.js) is in front
   else if (h.banner && h.now < h.banner.until) {
     drawText(ctx, h.banner.text, cx, 44, { color: h.banner.color, scale: 2.2, align: 'center', shadow: INK });
     if (h.banner.sub) drawText(ctx, h.banner.sub, cx, 66, { color: PAPER, scale: 1, align: 'center', shadow: INK });
@@ -208,7 +209,7 @@ export function drawCombo(ctx, x, y, hits, dmg, alpha, calm) {
 // Flat side view without WebGL 2.
 const hz = {};
 const hc = { x: 0, y: 0 };
-export function drawFallback(ctx, W, H, S, k, list, item) {
+export function drawFallback(ctx, W, H, S, k, list, item, eachShot = null, slotHex = null) {
   const s = W / 52;
   const X = (x) => W / 2 + x * s;
   const Y = (y) => H * 0.66 - y * s;
@@ -253,6 +254,13 @@ export function drawFallback(ctx, W, H, S, k, list, item) {
     ctx.fillStyle = '#fff1b8';
     ctx.fillRect(X(p.x) - 4, Y(p.y) - 10, 8, 8);
   }
+  // Shots: dots in the owner's colour (eachShot(fn) calls fn(shot, frac, spec)).
+  eachShot?.((sh, frac, P) => {
+    ctx.fillStyle = slotHex?.(sh.slot) ?? '#ffffff';
+    ctx.beginPath();
+    ctx.arc(X(sh.x + sh.vx * frac / 30), Y(sh.y + sh.vy * frac / 30), Math.max(2, P.r * s), 0, Math.PI * 2);
+    ctx.fill();
+  });
   for (const f of list) {
     icon(ctx, f.fighter, X(f.x), Y(f.y + 1), 0.95, f.hex);
     if (f.team) teamPlate(ctx, TEAMS[f.team].name, X(f.x), Y(f.y) + 2, f.team, 0.6);

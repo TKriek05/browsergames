@@ -129,6 +129,20 @@ export function pose(p, o) {
       p.legs = 1;
       p.up = 0.06;
       break;
+    case ACT.CROUCH:
+      p.squash = 0.68;
+      p.lean = -0.12;
+      p.arm = 0.2;
+      p.off = -0.2;
+      p.len = p.offLen = 0.6;
+      break;
+    case ACT.AIRDASH:
+      p.lean = -0.7;
+      p.arm = -1.4;
+      p.off = -1.6;
+      p.legs = 0.8;
+      p.squash = 0.92;
+      break;
     case ACT.DIZZY:
       p.tilt = Math.sin(o.time * 5) * 0.22;
       p.lean = Math.cos(o.time * 4) * 0.16;

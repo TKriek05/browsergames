@@ -121,7 +121,7 @@ In het spel zet 🎵 de muziek aan/uit (onthouden in de browser); 🔊 dempt all
 | Tuimelrace | 2-6 | **3D.** Hindernisbaan: rennen, springen en duwen langs draaiende balken, molens, hamers, wiebel- en schuifvloeren, lopende banden en gaten. Drie banen (speelgoedfabriek, kasteel, wolkenparcours) na elkaar of los; punten per finishplek, vallen = terug naar het checkpoint |
 | Verstoppertje | 3-6 | **3D.** Eén zoeker, de rest neemt de plek in van een voorwerp (stoel, plant, vaas, kist, lamp …) tussen identieke voorwerpen in het huis of de tuin. De zoeker telt blind, loopt daarna in first person rond en tikt verdachte voorwerpen aan (mis kost 5 s, hetzelfde voorwerp nog eens niet). Wie beweegt, valt op; het huis "spookt" ook (willekeurige voorwerpen wiebelen of schuiven, verstoppers inbegrepen). Iedereen zoekt een keer; gevonden spelers kijken mee |
 | Luchtgevecht | 2-6 | **3D.** Propellervliegtuigjes boven een eilandengroep uit een seed: W/S neus op en neer, A/D sturen, spatie vuur, Shift ontwijkrol, E raket met lock-on (of stuur met de muis/trackpad: cursor omhoog = klimmen, klik = vuur). Klimmen kost snelheid, duiken geeft snelheid; vlieg om de bergen heen of eroverheen. Hoogtemeter links, radar met ▲/▼ voor hoger en lager. Op tijd, eerste tot 10 of 3 levens |
-| Rammelrand | 2-6 | **3D.** Platform-vechtgame op het randje van een plank: hoe meer schade, hoe verder je vliegt. Zes vechters (Wekker, Kabouter, Fluitketel, Bezem, Schaar, Gieter) met elk een eigen moveset: jab 1-2-3, tilts, laadbare smashes, vijf luchtaanvallen, vier specials (omhoog = recovery), grijpen en gooien, schild, rollen en wegduiken. Combo's met cancels, comboteller, DI, tech en stale moves. Vijf podia met een eigen gevaar (lamp, stempels, regenwater, windvlagen, opwindtrein), items (hamer, bom, plakband, bubbeltjesplastic, ster), teams, op levens, op tijd of als training tegen bots die niet terugslaan. Hele besturing met H |
+| Rammelrand | 2-6 | **3D.** Platform-vechtgame op het randje van een plank: hoe meer schade, hoe verder je vliegt. Zes vechters (Wekker, Kabouter, Fluitketel, Bezem, Schaar, Gieter) met elk een eigen moveset: jab 1-2-3, tilts, laadbare smashes, vijf luchtaanvallen, vier specials (omhoog = recovery), grijpen en gooien, schild, rollen en wegduiken. Combo's met cancels, comboteller, DI, tech en stale moves. Vijf podia met een eigen gevaar (lamp, stempels, regenwater, windvlagen, opwindtrein), items (hamer, bom, plakband, bubbeltjesplastic, ster), teams, op levens, op tijd of als training tegen bots die niet terugslaan. Of een **Parcours**: drie podia na elkaar in één potje (Huiskamer-trein, Klusdag, Noodweer of willekeurig), punten per podium (3/2/1) met een tussenstand, en je houdt dezelfde vechter. Hele besturing met H |
 
 Bij alle bordspellen: beurtindicator, zet-animaties, **zet terugnemen alleen als de ander akkoord gaat**
 (tegen een bot mag het meteen), **nog een potje** (wie begint wisselt), score over alle potjes in de lobby,
@@ -145,6 +145,8 @@ public/            alles wat de browser krijgt
   js/hub.js        startpagina + wisselen tussen hub/lobby/spel
   games/<id>/      client-kant per game (common/arcade.js = gedeelde client-basis)
 tools/botclients.js  stresstest
+tools/brawl-balance.js  Rammelrand: bots headless tegen elkaar (balans, zie docs/brawl-balans.md)
+docs/brawl-roster.md  Rammelrand: een vechter toevoegen (één databestand in shared/, één in public/)
 deploy/            deploy.sh, pm2-config, nginx-snippet, systemd-voorbeeld
 test/              node --test
 ```

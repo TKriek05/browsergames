@@ -8,12 +8,15 @@
 // server alone decides those and writes the outcome into the state
 // (launch / block / confirm / grabbed / holdOn / release / countered).
 //
-// Buttons: A attack, B special, X jump, Y shield (dodge in the air, tech when
-// you land in hitstun), L grab, R smash.
+// Buttons: A attack, B special, X jump (hold: glide, for who can), Y shield
+// (dodge in the air, tech when you land in hitstun), L grab, R smash.
+// How a fighter moves comes from its stats (F, see brawl-effects.js).
 import { BTN } from '../messages.js';
-import { ACT, ONCE } from '../games/brawl-moves.js';
-import { HAZ, platX, platY, gushAt, windAt } from '../maps/brawl-stages.js';
-import { BR, EV, KIND, NONE, setAct, progress, startAction, landAction, canAct } from './brawl-act.js';
+import { ACT, ONCE, isAttack } from '../games/brawl-moves.js';
+import { SELF } from '../games/brawl-effects.js';
+import { HAZ, gushAt, windAt } from '../maps/brawl-stages.js';
+import { BR, EV, KIND, NONE, setAct, progress, startAction, canAct } from './brawl-act.js';
+import { move } from './brawl-move.js';
 
 export { BR, EV, NONE, NEW_ATTACK, KIND, isSafe, canAct, stickDir } from './brawl-act.js';
 export const DT = 1 / 30;
@@ -28,6 +31,8 @@ export function createFighter() {
     jb: 0, hb: 0, hbt: 0, coy: 0, drop: 0, cool: 0, // buffers (hb = KIND, hbt = ticks left) and timers
     ch: 0, shield: BR.SHIELD, prev: 0, fast: 0,
     hit: 0, tb: 0, tl: 0, ll: 0, hold: 0, tap: 0, pax: 0, // hit confirmed, tech window/lockout, landing lag, hold time, double tap
+    ad: 0, wj: 0, gl: 0, cl: 0, wc: 0, // per flight: air dashes, wall jumps, glide and climb ticks; wall contact (± ticks, + = wall on the right)
+    st: 0, bk: 0, bt: 0, hk: 0, hx: 0, hy: 0, // stored charge, self buff kind/ticks, own peg (on?, where)
   };
 }
 export const STATE_KEYS = Object.keys(createFighter());
@@ -37,6 +42,8 @@ export function copyFighter(d, s) {
   d.jb = s.jb; d.hb = s.hb; d.hbt = s.hbt; d.coy = s.coy; d.drop = s.drop; d.cool = s.cool; d.ch = s.ch;
   d.shield = s.shield; d.prev = s.prev; d.fast = s.fast;
   d.hit = s.hit; d.tb = s.tb; d.tl = s.tl; d.ll = s.ll; d.hold = s.hold; d.tap = s.tap; d.pax = s.pax;
+  d.ad = s.ad; d.wj = s.wj; d.gl = s.gl; d.cl = s.cl; d.wc = s.wc;
+  d.st = s.st; d.bk = s.bk; d.bt = s.bt; d.hk = s.hk; d.hx = s.hx; d.hy = s.hy;
 }
 
 export function placeFighter(s, F, x, y, face, k) {
@@ -48,6 +55,7 @@ export function placeFighter(s, F, x, y, face, k) {
   s.act = ACT.IDLE;
   s.t = s.stun = s.jb = s.hb = s.hbt = s.coy = s.drop = s.cool = s.ch = s.once = s.prev = s.fast = 0;
   s.hit = s.tb = s.tl = s.ll = s.hold = s.tap = s.pax = 0;
+  s.ad = s.wj = s.gl = s.cl = s.wc = s.st = s.bk = s.bt = s.hk = s.hx = s.hy = 0;
   s.plat = NONE;
   s.jumps = F.airJumps;
   s.shield = BR.SHIELD;
@@ -62,7 +70,7 @@ export function launch(s, vx, vy, stun) {
   s.stun = stun;
   s.hb = s.hbt = s.jb = s.ch = s.coy = s.fast = s.hold = 0;
   s.plat = NONE;
-  s.once = 0; // a new chance to recover
+  s.once = s.ad = s.wj = s.gl = s.cl = s.wc = 0; // a new chance to recover
   if (vy > 0) s.y = q(s.y + 0.05);
 }
 // A hit on the shield.
@@ -137,15 +145,18 @@ export function stepFighter(s, S, F, ax, ay, buttons) {
   s.pax = side;
   if (s.drop > 0) s.drop--;
   if (s.cool > 0) s.cool--;
+  if (s.wc > 0) s.wc--;
+  else if (s.wc < 0) s.wc++;
+  if (s.bt > 0 && --s.bt === 0) s.bk = 0;
   if (s.act !== ACT.SHIELD && s.act !== ACT.BLOCK && s.shield < BR.SHIELD) s.shield += BR.SHIELD_REGEN;
 
   // --- The current action runs on
-  if (s.act !== ACT.IDLE) ev |= progress(s, F, ax, ay, buttons, press);
+  if (s.act !== ACT.IDLE) ev |= progress(s, S, F, ax, ay, buttons, press);
 
   // --- New actions
   const air = s.plat === NONE;
   if (s.act === ACT.HELD) return finish(s, ev);
-  if ((s.act === ACT.IDLE || s.act === ACT.DASH) && !s.hb && (press & BTN.Y || (!air && buttons & BTN.Y))) {
+  if ((s.act === ACT.IDLE || s.act === ACT.DASH || s.act === ACT.CROUCH) && !s.hb && (press & BTN.Y || (!air && buttons & BTN.Y))) {
     if (air) {
       if (press & BTN.Y && !(s.once & ONCE.DODGE) && s.cool === 0) {
         setAct(s, ACT.AIRDODGE);
@@ -178,11 +189,21 @@ export function stepFighter(s, S, F, ax, ay, buttons) {
       ev |= r;
     }
   }
-  if (dash && !air && canAct(s, F, 2)) {
-    setAct(s, ACT.DASH);
-    s.face = dash;
-    s.vx = dash * F.run * BR.DASH_MUL;
-    ev |= EV.DASH;
+  if (dash && canAct(s, F, 2)) {
+    if (!air) {
+      setAct(s, ACT.DASH);
+      s.face = dash;
+      s.vx = dash * F.run * F.dashMul;
+      ev |= EV.DASH;
+    } else if (s.ad < F.airDash) {
+      setAct(s, ACT.AIRDASH);
+      s.face = dash;
+      s.vx = dash * F.airDashV;
+      s.vy = 0;
+      s.ad++;
+      s.fast = 0;
+      ev |= EV.DASH;
+    }
   }
   if (s.jb > 0 && canAct(s, F, 1)) {
     if (!air || s.coy > 0) {
@@ -191,6 +212,16 @@ export function stepFighter(s, S, F, ax, ay, buttons) {
       s.plat = NONE;
       s.jb = s.coy = 0;
       ev |= EV.JUMP;
+    } else if (s.wc !== 0 && s.wj < F.wallJump) {
+      // Off the wall you touch, away from it.
+      const side = s.wc > 0 ? 1 : -1;
+      if (s.act !== ACT.IDLE) setAct(s, ACT.IDLE);
+      s.wj++;
+      s.vx = -side * F.wallJumpV[0];
+      s.vy = F.wallJumpV[1];
+      s.face = -side;
+      s.jb = s.fast = s.wc = 0;
+      ev |= EV.WALL;
     } else if (s.jumps > 0) {
       if (s.act !== ACT.IDLE) setAct(s, ACT.IDLE);
       s.jumps--;
@@ -202,10 +233,12 @@ export function stepFighter(s, S, F, ax, ay, buttons) {
   }
 
   // --- Speed
-  const m = s.act >= ACT.POUND ? F.moves[s.act] : null;
+  const m = isAttack(s.act) ? F.moves[s.act] : null;
+  const quick = s.bk === SELF.SPEED ? F.buffMul[SELF.SPEED] : 1;
   if (s.plat !== NONE) {
+    if (s.act === ACT.IDLE && F.crouch > 0 && ay > 0.6 && s.plat < nSolid && !s.hb) setAct(s, ACT.CROUCH);
     if (s.act === ACT.IDLE) {
-      s.vx += (ax * F.run - s.vx) * BR.GROUND_ACC;
+      s.vx += (ax * F.run * quick - s.vx) * F.acc;
       if (ax > 0.25) s.face = 1;
       else if (ax < -0.25) s.face = -1;
       // Hold down on a one-way platform: drop through it.
@@ -217,27 +250,35 @@ export function stepFighter(s, S, F, ax, ay, buttons) {
           s.vy = -4;
         }
       } else s.coy = BR.COYOTE;
-    } else if (s.act !== ACT.ROLL && s.act !== ACT.DASH && s.act !== ACT.TECH && !(m && m.imp)) s.vx *= BR.FRICTION;
+    } else if (s.act !== ACT.ROLL && s.act !== ACT.DASH && s.act !== ACT.TECH && !(m && m.imp)) s.vx *= F.friction;
     else if (m) s.vx *= 0.94;
   } else {
     if (s.coy > 0) s.coy--;
     const a = s.act;
     const floating = m && m.float && s.t >= m.float[0] && s.t < m.float[1];
+    const diving = m && m.dive !== undefined && s.t >= m.dive;
     if (a === ACT.HURT) {
       s.vx = s.vx * BR.HURT_DRAG + ax * BR.HURT_DI;
       if (s.vy > 0) s.vy *= BR.HURT_DRAG;
-    } else if (a === ACT.FALL) s.vx += (ax * F.air * BR.HELPLESS_AIR - s.vx) * BR.AIR_ACC;
-    else if (a !== ACT.AIRDODGE && a !== ACT.DIZZY && !floating && !(m && m.dive !== undefined && s.t >= m.dive)) s.vx += (ax * F.air - s.vx) * BR.AIR_ACC;
+    } else if (a === ACT.FALL) s.vx += (ax * F.air * quick * BR.HELPLESS_AIR - s.vx) * F.airAcc;
+    else if (a !== ACT.AIRDODGE && a !== ACT.DIZZY && a !== ACT.AIRDASH && !floating && !diving) s.vx += (ax * F.air * quick - s.vx) * F.airAcc;
     if (a === ACT.AIRDODGE && s.t < BR.SAFE_TO) {
       s.vx *= 0.94;
       s.vy *= 0.94;
-    } else if (floating) s.vy *= 0.9;
+    } else if (a === ACT.AIRDASH) s.vy = 0;
+    else if (floating) s.vy *= 0.9;
     else {
       if (ay > 0.6 && s.vy < 0 && a !== ACT.HURT) s.fast = 1;
-      const diving = m && m.dive !== undefined && s.t >= m.dive;
-      const cap = diving ? BR.DIVE_CAP : s.fast ? BR.FAST_FALL : BR.FALL;
-      s.vy -= F.grav * (s.fast ? 1.5 : 1);
-      if (s.vy < -cap) s.vy = -cap;
+      if (F.glide > 0 && !s.fast && s.vy <= 0 && s.gl < F.glide && buttons & BTN.X && (a === ACT.IDLE || a === ACT.FALL)) {
+        // Gliding: float down slowly while jump is held (a limited time per flight).
+        s.gl++;
+        s.vy -= F.grav;
+        if (s.vy < -F.glideFall) s.vy = -F.glideFall;
+      } else {
+        const cap = diving ? BR.DIVE_CAP : s.fast ? F.fastFall : F.fall;
+        s.vy -= F.grav * (s.fast ? 1.5 : 1);
+        if (s.vy < -cap) s.vy = -cap;
+      }
     }
   }
   const H = S.hazard;
@@ -262,89 +303,3 @@ function finish(s, ev) {
   s.vy = q(s.vy);
   return ev;
 }
-
-function move(s, S, F, k0, ax) {
-  const solids = S.solids;
-  const plats = S.plats;
-  const n = solids.length;
-  const px = s.x;
-  const py = s.y;
-  // Standing: ride along, walk, and see whether there is still ground.
-  if (s.plat !== NONE) {
-    s.x += s.vx * DT;
-    if (s.plat < n) {
-      const b = solids[s.plat];
-      s.y = b.y;
-      if (s.x < b.x0 - F.w * 0.5 || s.x > b.x1 + F.w * 0.5) s.plat = NONE;
-    } else {
-      const p = plats[s.plat - n];
-      const nx = platX(p, k0 + 1);
-      s.x += nx - platX(p, k0);
-      s.y = platY(p, k0 + 1);
-      if (s.x < nx - p.hw - F.w * 0.5 || s.x > nx + p.hw + F.w * 0.5) s.plat = NONE;
-    }
-    if (s.plat === NONE) {
-      s.vy = 0;
-      if (s.act === ACT.DASH || s.act === ACT.SHIELD || s.act === ACT.LAND) setAct(s, ACT.IDLE);
-    }
-    return 0;
-  }
-  s.x += s.vx * DT;
-  s.y += s.vy * DT;
-  // One-way platforms: only from above, only when falling.
-  if (s.drop === 0) {
-    for (let i = 0; i < plats.length; i++) {
-      const p = plats[i];
-      const y1 = platY(p, k0 + 1);
-      if (s.y > y1) continue;
-      const y0 = platY(p, k0);
-      if (py < y0 - 0.01 || s.vy > 0) continue;
-      const d = s.x - platX(p, k0 + 1);
-      if (d > p.hw + F.w * 0.5 || d < -p.hw - F.w * 0.5) continue;
-      s.y = y1;
-      return touch(s, F, n + i, ax);
-    }
-  }
-  for (let i = 0; i < n; i++) {
-    const b = solids[i];
-    if (s.y >= b.y || s.y + F.h <= b.b) continue;
-    if (s.x + F.w <= b.x0 || s.x - F.w >= b.x1) continue;
-    if (py >= b.y - 0.01 && s.vy <= 0) {
-      if (s.x < b.x0 - F.w * 0.5 || s.x > b.x1 + F.w * 0.5) continue; // slides past the corner
-      s.y = b.y;
-      return touch(s, F, i, ax);
-    }
-    if (py + F.h <= b.b + 0.01 && s.vy > 0) {
-      s.y = b.b - F.h;
-      s.vy = 0;
-      continue;
-    }
-    // Against the side: push out, and hop up when you press into the edge.
-    const left = px < (b.x0 + b.x1) / 2;
-    s.x = left ? b.x0 - F.w : b.x1 + F.w;
-    const into = left ? ax > 0.3 : ax < -0.3;
-    if (s.act === ACT.HURT) s.vx *= -0.5;
-    else if (s.vx > 0 === left) s.vx = 0;
-    const stuck = s.act === ACT.HURT || s.act === ACT.DIZZY || s.act === ACT.HELD;
-    if (into && !(s.once & ONCE.HOP) && s.vy < 6 && s.y > b.y - BR.LEDGE_REACH && !stuck) {
-      s.once |= ONCE.HOP;
-      s.vy = BR.LEDGE_HOP;
-      s.fast = 0;
-      if (s.act !== ACT.IDLE) setAct(s, ACT.IDLE);
-      return EV.HOP;
-    }
-  }
-  return 0;
-}
-
-function touch(s, F, i, ax) {
-  s.plat = i;
-  s.jumps = F.airJumps;
-  s.once = 0;
-  s.fast = 0;
-  s.coy = BR.COYOTE;
-  const ev = landAction(s, F, ax);
-  s.vy = 0;
-  return EV.LAND | ev;
-}
-

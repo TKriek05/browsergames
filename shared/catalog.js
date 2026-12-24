@@ -564,7 +564,7 @@ const entries = [
     controls: 'A/D of pijltjes lopen (2× tikken = sprinten), spatie springen (W/↑ ook), S door een plankje of snel vallen. J aanval (met richting: tilt, in de lucht: luchtaanval, 3× = combo), I smash (vasthouden = opladen), K speciale aanval (↑K = terug omhoog), L of Shift+J grijpen, daarna richting = gooien. Shift schild, met richting rollen, ↓ ontwijken, in de lucht uitwijken; vlak voor de grond = opvangen. Muis/trackpad: klik = aanval naar de cursor, vasthouden = smash, ⌥/Alt+klik = speciaal, Shift+klik = grijpen. H = lijst met alle aanvallen',
     settings: [
       {
-        key: 'stage', label: 'Podium', type: 'select',
+        key: 'stage', label: 'Podium', type: 'select', showIf: { mode: ['levens', 'tijd', 'training'] },
         options: [
           { value: 'wissel', label: 'Verrassing' },
           { value: 'zolder', label: 'Zolderplank (hanglamp)' },
@@ -580,21 +580,40 @@ const entries = [
         options: [
           { value: 'levens', label: 'Levens (laatste blijft over)' },
           { value: 'tijd', label: 'Op tijd (meeste punten)' },
+          { value: 'parcours', label: 'Parcours (3 podia na elkaar)' },
           { value: 'training', label: 'Training (bots slaan niet terug)' },
         ],
         default: 'levens',
       },
       {
-        key: 'lives', label: 'Levens', type: 'select',
+        key: 'course', label: 'Parcours', type: 'select', showIf: { mode: ['parcours'] },
+        options: [
+          { value: 'huiskamer', label: 'Huiskamer-trein (vensterbank, zolder, speelkist)' },
+          { value: 'klusdag', label: 'Klusdag (werkbank, zolder, dakgoot)' },
+          { value: 'noodweer', label: 'Noodweer (dakgoot, vensterbank, werkbank)' },
+          { value: 'willekeurig', label: 'Willekeurig (3 verschillende podia)' },
+        ],
+        default: 'huiskamer',
+      },
+      {
+        key: 'round', label: 'Per podium', type: 'select', showIf: { mode: ['parcours'] },
+        options: [
+          { value: 'levens1', label: '1 leven' }, { value: 'levens2', label: '2 levens' }, { value: 'levens3', label: '3 levens' },
+          { value: 'tijd60', label: '1 minuut' }, { value: 'tijd90', label: '1,5 minuut' },
+        ],
+        default: 'levens2',
+      },
+      {
+        key: 'lives', label: 'Levens', type: 'select', showIf: { mode: ['levens'] },
         options: [{ value: 2, label: '2 levens' }, { value: 3, label: '3 levens' }, { value: 5, label: '5 levens' }],
         default: 3,
       },
       {
-        key: 'duration', label: 'Speelduur (op tijd)', type: 'select',
+        key: 'duration', label: 'Speelduur (op tijd)', type: 'select', showIf: { mode: ['tijd'] },
         options: [{ value: 120, label: '2 minuten' }, { value: 180, label: '3 minuten' }, { value: 300, label: '5 minuten' }],
         default: 180,
       },
-      { key: 'teams', label: 'Teams (rood tegen blauw)', type: 'toggle', default: false },
+      { key: 'teams', label: 'Teams (rood tegen blauw)', type: 'toggle', default: false, showIf: { mode: ['levens', 'tijd'] } },
       { key: 'items', label: 'Power-ups', type: 'toggle', default: true },
     ],
   },

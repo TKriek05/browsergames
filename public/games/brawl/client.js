@@ -18,8 +18,12 @@ import { rgb } from '../../js/gl/mesh.js';
 import { drawText } from '../../js/core/hudtext.js';
 import { createBrawlScene } from './scene.js';
 import { drawHud, drawFallback, drawCombo, drawKnock, itemText, teamPlate } from './hud.js';
+import { drawCourse, roundLabel } from './course-hud.js';
+import { followHazards } from './stage-cam.js';
 import { CARDS_UNTIL, DONE_HIT, TEAMS, pickHit, placeOther, comboTrack } from './view.js';
 import { createSteer } from './steer.js';
+import { createShotStore } from './shots.js';
+import { CLIENT_ROSTER } from './roster/index.js';
 
 export const meta = {
   width: 480,
@@ -51,7 +55,10 @@ const TICK_MS = DT * 1000;
 export function createGame() {
   let view, ctx, input, sfx, scene, net, reduced;
   let S = BRAWL_STAGES[0];
-  let mode = BRAWL.MODE.LIVES;
+  let mode = BRAWL.MODE.LIVES; // the rules of this round (a course plays on lives or on time)
+  let course = null; // Parcours: { round, time, plan, points } from the slow section
+  let got = null; // Parcours: points per slot in the round that just ended
+  let totals = null; // Parcours: course totals per slot (the 'stand' event), for the card's order
   let endsAt = 0;
   let ready = false; // the first slow section (stage, fighters) has arrived
   let live = false;
@@ -79,6 +86,10 @@ export function createGame() {
   }));
   const shown = [];
   const hud = { cards, feed };
+  const shots = createShotStore();
+  const slotTint = []; // per slot: the colour of its shots (again after every slow section)
+  const drawShot = (sh, frac, P) => scene.shot(sh, frac, P, tintOf(sh));
+  const tintOf = (sh) => slotTint[sh.slot] ?? (slotTint[sh.slot] = rgb(CLIENT_ROSTER[FIGHTERS[sh.fighter]?.id]?.colors?.shot ?? core.hex(sh.slot)));
 
   const myFighter = () => FIGHTERS[info[Math.max(0, core.mySlot())].fighter];
   const predictor = new Predictor({
@@ -105,13 +116,20 @@ export function createGame() {
   function applySlow(L) {
     const s = L.slow;
     endsAt = L.time + s.left * 1000;
-    mode = s.mode;
+    course = s.course ?? null;
+    mode = course ? (course.time ? BRAWL.MODE.TIME : BRAWL.MODE.LIVES) : s.mode;
     if (BRAWL_STAGES[s.stage] && (S !== BRAWL_STAGES[s.stage] || !ready)) {
       S = BRAWL_STAGES[s.stage];
       scene?.setStage(S);
+      shots.clear(); // Parcours: nothing of the last stage flies on here
+      for (const f of info) f.comboShow = f.comboHits = 0; // nor its combo counters
       core.reset();
     }
-    for (const row of s.rows) Object.assign(info[row.slot], row);
+    s.rows.forEach((row, i) => {
+      Object.assign(info[row.slot], row);
+      info[row.slot].cpts = course ? course.points[i] : 0;
+    });
+    slotTint.length = 0;
     ready = true;
   }
 
@@ -125,7 +143,7 @@ export function createGame() {
   // Before the start: choose with left/right or the mouse.
   function choose(inp) {
     const me = core.mySlot();
-    if (me < 0 || !ready) return;
+    if (me < 0 || !ready || course?.round > 0) return; // a course keeps its fighters
     if (!pickSent) {
       pickSent = true;
       if (pick >= 0 && pick < FIGHTERS.length && pick !== info[me].fighter) net.send('input', { data: { pick } });
@@ -139,7 +157,7 @@ export function createGame() {
     steerPrev = dir;
     if (!picked && inp.buttons & (BTN.X | BTN.A)) sendPick(true);
   }
-  const cardsUp = () => core.latest?.phase === ARCADE_PHASE.COUNTDOWN && core.mySlot() >= 0 && endsAt - core.now() > CARDS_UNTIL * 1000;
+  const cardsUp = () => core.latest?.phase === ARCADE_PHASE.COUNTDOWN && core.mySlot() >= 0 && !(course?.round > 0) && endsAt - core.now() > CARDS_UNTIL * 1000;
   function clickPick(x, y) {
     if (picked || !pickSent || !cardsUp()) return;
     const hit = pickHit(view.width, x, y);
@@ -383,6 +401,7 @@ export function createGame() {
       wasAlive = alive;
       if (mine) mine.alive = alive;
       core.onSnapshot({ reader: { decoded: L }, time: snap.time });
+      shots.apply(L, FIGHTERS);
       watch(L);
     },
 
@@ -391,7 +410,16 @@ export function createGame() {
       switch (msg.e) {
         case 'go':
           sfx.play('go');
-          say('Vechten!', me >= 0 && info[me].team ? `Team ${TEAMS[info[me].team].name}` : S.name, '#ffe3a1', 1.2);
+          got = totals = null;
+          say('Vechten!', me >= 0 && info[me].team ? `Team ${TEAMS[info[me].team].name}` : course ? `${S.name} · ${roundLabel(course)}` : S.name, '#ffe3a1', 1.2);
+          break;
+        case 'roundEnd': // Parcours: a stage is done
+          got = new Map((msg.rows ?? []).map((r) => [r.s, r.p]));
+          sfx.play('win');
+          break;
+        case 'stand': // Parcours: the totals behind the card, once a second while it is up
+          totals = new Map(msg.rows.map((r) => [r.s, r]));
+          got = new Map(msg.rows.map((r) => [r.s, r.p]));
           break;
         case 'ko': {
           const hex = core.hex(msg.s);
@@ -417,16 +445,22 @@ export function createGame() {
           break;
         }
         case 'boom':
-          scene?.boom(msg.x, msg.y);
+          scene?.boom(msg.x, msg.y, msg.s === 1);
           sfx.play('explode');
           break;
-        case 'end': sfx.play('win'); break;
+        case 'reflect': sfx.play('putt'); break;
+        case 'luck': if (msg.v > 0) note(`${core.name(msg.s)}: geluksslag!`, core.hex(msg.s)); break;
+        case 'end':
+          if (msg.rows) got = new Map(msg.rows.map((r) => [r.s, r.p]));
+          sfx.play('win');
+          break;
         default: break;
       }
     },
 
     onReconnect() {
       core.reset();
+      shots.clear();
       wasAlive = false;
     },
 
@@ -470,10 +504,12 @@ export function createGame() {
       if (scene) {
         scene.clearView();
         for (const q of shown) scene.follow(q.x, q.y);
+        if (shown.length) followHazards(scene, S, k);
         if (!scene.begin(W / H)) return;
         const sound = scene.stage(k, L.item);
         if (sound) sfx.play(sound);
         for (const q of shown) scene.fighter(q);
+        shots.each(k, S, FIGHTERS, drawShot);
         scene.end();
         const fl = scene.flash();
         if (fl > 0) {
@@ -488,7 +524,7 @@ export function createGame() {
           if (q.team) teamPlate(ctx, `${TEAMS[q.team].name[0]} · ${core.name(q.slot)}`, p.x, p.y, q.team);
           else drawText(ctx, core.name(q.slot), p.x, p.y, { color: q.hex, align: 'center', scale: 0.8, shadow: '#2b2028' });
         }
-      } else drawFallback(ctx, W, H, S, k, shown, L.item);
+      } else drawFallback(ctx, W, H, S, k, shown, L.item, (fn) => shots.each(k, S, FIGHTERS, fn), (slot) => core.hex(slot));
 
       // HUD.
       cards.length = 0;
@@ -518,12 +554,18 @@ export function createGame() {
       hud.now = t;
       hud.stage = S;
       hud.killcam = t < killcam;
+      hud.course = course;
+      hud.got = got;
+      hud.totals = totals;
+      hud.noPick = course?.round > 0;
       drawHud(ctx, W, H, hud);
+      drawCourse(ctx, W, H, hud);
       if (scene && !cardsUp()) comboLabels(t);
     },
 
     unmount() {
       killcam = 0;
+      shots.clear();
       for (const fn of cleanups) fn();
       cleanups.length = 0;
       scene?.destroy();

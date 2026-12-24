@@ -20,32 +20,35 @@
 //   armor [a, b]     hits do damage but do not launch between these ticks (server)
 //   counter [a, b]   being hit between these ticks strikes back instead (server)
 //   fx               what the client shows on the hit circles ('ring', 'sand', …)
+//   + the effects of brawl-effects.js (shots, reflect, teleport, buffs, …)
 //
 // Hit circle hb(f0, f1, x, y, r, dmg, kb, kg, ang, o): active while f0 ≤ t < f1,
 // centre x forward and y up from the feet, knockback speed kb + kg × damage,
 // angle in degrees from forward (90 = up, 180 = backwards, < 0 = down).
 // o: x1/y1 = where the centre is at the end (moving), both = also mirrored
 // behind you, every = hits again every n ticks, grab = a grab box,
-// throw = the throw lets go at f0, sh = shield damage factor.
+// throw = the throw lets go at f0, sh = shield damage factor; burn, unblock and
+// cmd: see brawl-effects.js.
 import { sinTurn, cosTurn } from '../physics/tumble.js';
 
 export const ACT = {
   IDLE: 0, HURT: 1, SHIELD: 2, BLOCK: 3, ROLL: 4, SPOT: 5, AIRDODGE: 6, DIZZY: 7,
-  TECH: 8, DOWN: 9, LAND: 10, FALL: 11, DASH: 12, HOLD: 13, HELD: 14, POUND: 15,
-  JAB1: 16, JAB2: 17, JAB3: 18, DASHATK: 19,
-  FTILT: 20, UTILT: 21, DTILT: 22,
-  FSMASH: 23, USMASH: 24, DSMASH: 25,
-  NAIR: 26, FAIR: 27, BAIR: 28, UAIR: 29, DAIR: 30,
-  NSPEC: 31, SSPEC: 32, USPEC: 33, DSPEC: 34,
-  GRAB: 35, FTHROW: 36, BTHROW: 37, UTHROW: 38, DTHROW: 39,
+  TECH: 8, DOWN: 9, LAND: 10, FALL: 11, DASH: 12, HOLD: 13, HELD: 14, CROUCH: 15, AIRDASH: 16, POUND: 17,
+  JAB1: 18, JAB2: 19, JAB3: 20, DASHATK: 21,
+  FTILT: 22, UTILT: 23, DTILT: 24,
+  FSMASH: 25, USMASH: 26, DSMASH: 27,
+  NAIR: 28, FAIR: 29, BAIR: 30, UAIR: 31, DAIR: 32,
+  NSPEC: 33, SSPEC: 34, USPEC: 35, DSPEC: 36,
+  GRAB: 37, FTHROW: 38, BTHROW: 39, UTHROW: 40, DTHROW: 41,
 };
-export const ACT_COUNT = 40;
+export const ACT_COUNT = 42;
 // POUND is a move too (the landing of a dive), but you never choose it.
 export const isAttack = (a) => a >= ACT.POUND;
 export const isSmash = (a) => a >= ACT.FSMASH && a <= ACT.DSMASH;
 export const isAerial = (a) => a >= ACT.NAIR && a <= ACT.DAIR;
 export const isSpecial = (a) => a >= ACT.NSPEC && a <= ACT.DSPEC;
 export const isThrow = (a) => a >= ACT.FTHROW && a <= ACT.DTHROW;
+export const SPECIALS = [ACT.NSPEC, ACT.SSPEC, ACT.USPEC, ACT.DSPEC];
 export const ONCE = { DODGE: 1, UP: 2, SIDE: 4, HOP: 8 };
 
 export function hb(f0, f1, x, y, r, dmg, kb, kg, ang, o = {}) {

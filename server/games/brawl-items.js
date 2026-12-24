@@ -4,7 +4,7 @@
 // nobody stands. Tape heals, the hammer and bubble wrap and the star last a
 // while, the bomb goes off when someone touches it or when its fuse runs out.
 // Mixed into BrawlGame.prototype.
-import { ACT, FIGHTERS } from '../../shared/games/brawl-fighters.js';
+import { ACT } from '../../shared/games/brawl-moves.js';
 import { block, isSafe } from '../../shared/physics/brawl.js';
 import { BUFF, ITEM, ITEMS } from '../../shared/games/brawl.js';
 
@@ -95,8 +95,8 @@ export const itemMethods = {
   _boom(p, by) {
     const cy = p.y + 0.6;
     for (const e of this.ents) {
-      if (!e.alive || e.safe > 0 || isSafe(e.s) || e.buff === BUFF.STAR) continue;
-      const F = FIGHTERS[e.fighter];
+      const F = this.roster[e.fighter];
+      if (!e.alive || e.safe > 0 || isSafe(e.s, F) || e.buff === BUFF.STAR) continue;
       const dx = e.s.x - p.x;
       const dy = e.s.y + F.h * 0.5 - cy;
       const d2 = dx * dx + dy * dy;
