@@ -18,6 +18,7 @@ import { rgb } from '../../js/gl/mesh.js';
 import { drawText } from '../../js/core/hudtext.js';
 import { createBrawlScene } from './scene.js';
 import { drawHud, drawFallback, drawCombo, drawKnock, itemText, teamPlate } from './hud.js';
+import { drawCourse, roundLabel } from './course-hud.js';
 import { CARDS_UNTIL, DONE_HIT, TEAMS, pickHit, placeOther, comboTrack } from './view.js';
 import { createSteer } from './steer.js';
 
@@ -51,7 +52,9 @@ const TICK_MS = DT * 1000;
 export function createGame() {
   let view, ctx, input, sfx, scene, net, reduced;
   let S = BRAWL_STAGES[0];
-  let mode = BRAWL.MODE.LIVES;
+  let mode = BRAWL.MODE.LIVES; // the rules of this round (a course plays on lives or on time)
+  let course = null; // Parcours: { round, time, plan, points } from the slow section
+  let got = null; // Parcours: points per slot in the round that just ended
   let endsAt = 0;
   let ready = false; // the first slow section (stage, fighters) has arrived
   let live = false;
@@ -105,13 +108,17 @@ export function createGame() {
   function applySlow(L) {
     const s = L.slow;
     endsAt = L.time + s.left * 1000;
-    mode = s.mode;
+    course = s.course ?? null;
+    mode = course ? (course.time ? BRAWL.MODE.TIME : BRAWL.MODE.LIVES) : s.mode;
     if (BRAWL_STAGES[s.stage] && (S !== BRAWL_STAGES[s.stage] || !ready)) {
       S = BRAWL_STAGES[s.stage];
       scene?.setStage(S);
       core.reset();
     }
-    for (const row of s.rows) Object.assign(info[row.slot], row);
+    s.rows.forEach((row, i) => {
+      Object.assign(info[row.slot], row);
+      info[row.slot].cpts = course ? course.points[i] : 0;
+    });
     ready = true;
   }
 
@@ -125,7 +132,7 @@ export function createGame() {
   // Before the start: choose with left/right or the mouse.
   function choose(inp) {
     const me = core.mySlot();
-    if (me < 0 || !ready) return;
+    if (me < 0 || !ready || course?.round > 0) return; // a course keeps its fighters
     if (!pickSent) {
       pickSent = true;
       if (pick >= 0 && pick < FIGHTERS.length && pick !== info[me].fighter) net.send('input', { data: { pick } });
@@ -139,7 +146,7 @@ export function createGame() {
     steerPrev = dir;
     if (!picked && inp.buttons & (BTN.X | BTN.A)) sendPick(true);
   }
-  const cardsUp = () => core.latest?.phase === ARCADE_PHASE.COUNTDOWN && core.mySlot() >= 0 && endsAt - core.now() > CARDS_UNTIL * 1000;
+  const cardsUp = () => core.latest?.phase === ARCADE_PHASE.COUNTDOWN && core.mySlot() >= 0 && !(course?.round > 0) && endsAt - core.now() > CARDS_UNTIL * 1000;
   function clickPick(x, y) {
     if (picked || !pickSent || !cardsUp()) return;
     const hit = pickHit(view.width, x, y);
@@ -391,7 +398,12 @@ export function createGame() {
       switch (msg.e) {
         case 'go':
           sfx.play('go');
-          say('Vechten!', me >= 0 && info[me].team ? `Team ${TEAMS[info[me].team].name}` : S.name, '#ffe3a1', 1.2);
+          got = null;
+          say('Vechten!', me >= 0 && info[me].team ? `Team ${TEAMS[info[me].team].name}` : course ? `${S.name} · ${roundLabel(course)}` : S.name, '#ffe3a1', 1.2);
+          break;
+        case 'roundEnd': // Parcours: a stage is done
+          got = new Map((msg.rows ?? []).map((r) => [r.s, r.p]));
+          sfx.play('win');
           break;
         case 'ko': {
           const hex = core.hex(msg.s);
@@ -420,7 +432,10 @@ export function createGame() {
           scene?.boom(msg.x, msg.y);
           sfx.play('explode');
           break;
-        case 'end': sfx.play('win'); break;
+        case 'end':
+          if (msg.rows) got = new Map(msg.rows.map((r) => [r.s, r.p]));
+          sfx.play('win');
+          break;
         default: break;
       }
     },
@@ -518,7 +533,11 @@ export function createGame() {
       hud.now = t;
       hud.stage = S;
       hud.killcam = t < killcam;
+      hud.course = course;
+      hud.got = got;
+      hud.noPick = course?.round > 0;
       drawHud(ctx, W, H, hud);
+      drawCourse(ctx, W, H, hud);
       if (scene && !cardsUp()) comboLabels(t);
     },
 

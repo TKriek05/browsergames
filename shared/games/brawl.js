@@ -10,14 +10,16 @@
 //               others: 3 bytes x(12) y(12) on 1/64
 //               your own: x, y exact + everything the prediction needs (22 bytes more)
 //   slow (once a second or on a change): u16 seconds left × 10, u8 stage | mode << 3,
-//        n × [u8 slot | fighter << 3 | team << 6, u8 lives, i8 score]
+//        n × [u8 slot | fighter << 3 | team << 6, u8 lives, i8 score],
+//        mode COURSE: the course part (readCourse in brawl-course.js)
 // The stage clock is the tick in the snapshot header, and an attack follows
 // from (action, tick) and the frame data: neither costs a byte.
 import { ACT, FIGHTERS } from './brawl-fighters.js';
 import { NONE, createFighter, q } from '../physics/brawl.js';
+import { readCourse } from './brawl-course.js';
 
 export const BRAWL = {
-  MODE: { LIVES: 0, TIME: 1, TRAINING: 2 },
+  MODE: { LIVES: 0, TIME: 1, TRAINING: 2, COURSE: 3 }, // COURSE: Parcours, see brawl-course.js
   PICK_S: 9, // first countdown: choose your fighter
   END_S: 4,
   LIVES_LIMIT_S: 420, // a match on lives never takes longer
@@ -243,6 +245,7 @@ export function readSnapshot(r, tick, time) {
       const a = r.u8();
       L.slow.rows.push({ slot: a & 7, fighter: Math.min(FIGHTERS.length - 1, (a >> 3) & 7), team: a >> 6, lives: r.u8(), score: r.i8() });
     }
+    if (L.slow.mode === BRAWL.MODE.COURSE) L.slow.course = readCourse(r, n);
   }
   return L;
 }
