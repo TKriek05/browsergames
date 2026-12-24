@@ -2,7 +2,8 @@
 // starts (attacks by direction, specials, grabs, throws, dodges) and when a
 // running attack may be cancelled. Part of the shared deterministic step.
 import { BTN } from '../messages.js';
-import { ACT, isAttack, isAerial } from '../games/brawl-moves.js';
+import { ACT, isAttack, isAerial, isSpecial, isSmash } from '../games/brawl-moves.js';
+import { ZIP_R } from '../games/brawl-effects.js';
 
 export const NONE = 7; // s.plat: in the air
 export const KIND = { NONE: 0, ATTACK: 1, SPECIAL: 2, GRAB: 3, SMASH: 4 };
@@ -26,7 +27,7 @@ export const BR = {
 };
 export const EV = {
   JUMP: 1, AIRJUMP: 2, LAND: 4, SWING: 8, SMASH: 16, DODGE: 32, HOP: 64, POUND: 128, BREAK: 256,
-  SHIELD: 512, TECH: 1024, SPECIAL: 2048, GRAB: 4096, DASH: 8192, THROW: 16384,
+  SHIELD: 512, TECH: 1024, SPECIAL: 2048, GRAB: 4096, DASH: 8192, THROW: 16384, WALL: 32768, WARP: 65536,
 };
 export const NEW_ATTACK = EV.SWING | EV.SMASH | EV.POUND | EV.SPECIAL | EV.GRAB | EV.THROW;
 
@@ -51,8 +52,8 @@ const turn = (s, ax) => {
 // what: 0 = an attack, 1 = a jump, 2 = a dash, 3 = shield or dodge.
 export function canAct(s, F, what) {
   const a = s.act;
-  if (a === ACT.IDLE) return true;
-  if (a === ACT.DASH) return what !== 2;
+  if (a === ACT.IDLE || a === ACT.CROUCH) return true;
+  if (a === ACT.DASH) return what !== 2 || F.dashAgain;
   if (a === ACT.SHIELD) return what === 0 || what === 1;
   if (!isAttack(a)) return false;
   const m = F.moves[a];
@@ -65,7 +66,7 @@ export function canAct(s, F, what) {
 }
 
 // The running action at its next tick. Returns EV bits.
-export function progress(s, F, ax, ay, buttons, press) {
+export function progress(s, S, F, ax, ay, buttons, press) {
   const a = s.act;
   if (a === ACT.HELD) return 0; // the server places you
   if (s.t < 63) s.t++;
@@ -91,13 +92,17 @@ export function progress(s, F, ax, ay, buttons, press) {
     case ACT.TECH: return end(s, BR.TECH_T);
     case ACT.DOWN: return end(s, BR.DOWN_T);
     case ACT.LAND: return end(s, s.ll);
-    case ACT.DASH: return end(s, BR.DASH_T);
+    case ACT.DASH: return end(s, F.dashT);
+    case ACT.AIRDASH: return end(s, F.airDashT);
+    case ACT.CROUCH:
+      if (ay <= 0.6 || s.plat === NONE) setAct(s, ACT.IDLE);
+      return 0;
     case ACT.FALL: return 0;
     case ACT.AIRDODGE:
       if (s.t >= BR.DODGE_T || (s.plat !== NONE && s.t >= BR.SAFE_TO)) setAct(s, ACT.IDLE);
       return 0;
     case ACT.HOLD: return holding(s, ax, ay, press);
-    default: return attackTick(s, F, buttons);
+    default: return attackTick(s, S, F, ax, ay, buttons, press);
   }
 }
 
@@ -128,10 +133,19 @@ function holding(s, ax, ay, press) {
   return EV.THROW;
 }
 
-function attackTick(s, F, buttons) {
+// The button that holds a charge or a rapid move: B for specials, A (or R) otherwise.
+const holdBtn = (act) => (isSpecial(act) ? BTN.B : isSmash(act) ? BTN.A | BTN.R : BTN.A);
+
+function attackTick(s, S, F, ax, ay, buttons, press) {
   const m = F.moves[s.act];
-  // Charging a smash: the tick holds while the button is held.
-  if (m.charge !== undefined && s.t === m.charge + 1 && s.ch < BR.CHARGE_MAX && buttons & (BTN.A | BTN.R)) {
+  // Charging: the tick holds while the button is held. A move that stores its
+  // charge keeps it when you shield (the next start begins there).
+  if (m.charge !== undefined && s.t === m.charge + 1 && s.ch < BR.CHARGE_MAX && buttons & holdBtn(s.act)) {
+    if (m.store && press & BTN.Y) {
+      s.st = s.ch;
+      setAct(s, ACT.IDLE);
+      return 0;
+    }
     s.t = m.charge;
     s.ch++;
     return 0;
@@ -151,8 +165,72 @@ function attackTick(s, F, buttons) {
       }
     }
   }
+  let ev = 0;
+  if (m.tele && s.t === m.tele.at) ev |= teleport(s, S, F, m.tele, ax, ay);
+  if (m.hook && s.t === m.hook.at) {
+    s.hk = 1;
+    s.hx = q256(s.x + s.face * m.hook.x);
+    s.hy = q256(s.y + m.hook.y);
+  }
+  if (m.zip && s.t === m.zip.at && s.hk) ev |= zip(s, m.zip);
+  if (m.buff && s.t === m.buff.at) {
+    s.bk = m.buff.k;
+    s.bt = Math.min(255, m.buff.t);
+  }
+  // Rapid: holding the button loops the hits (at most n times).
+  if (m.rapid && s.t === m.rapid[1] && s.ch < m.rapid[2] && buttons & holdBtn(s.act)) {
+    s.t = m.rapid[0];
+    s.ch++;
+  }
   if (s.t >= m.total) setAct(s, m.helpless && s.plat === NONE ? ACT.FALL : ACT.IDLE);
-  return 0;
+  return ev;
+}
+
+const q256 = (v) => Math.fround(Math.round(v * 256) / 256) + 0;
+
+// Teleport d units along the stick (no stick: straight up), then on at speed v.
+function teleport(s, S, F, T, ax, ay) {
+  let dx = ax;
+  let dy = -ay;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 0.3) {
+    dx = 0;
+    dy = 1;
+  } else {
+    dx /= len;
+    dy /= len;
+  }
+  s.x = q256(s.x + dx * T.d);
+  s.y = q256(s.y + dy * T.d);
+  s.vx = dx * (T.v ?? 0);
+  s.vy = dy * (T.v ?? 0);
+  if (dx > 0.3) s.face = 1;
+  else if (dx < -0.3) s.face = -1;
+  s.plat = NONE;
+  s.fast = 0;
+  // Never inside a floor: out on top (or underneath when that is nearer).
+  for (const b of S.solids) {
+    if (s.y >= b.y || s.y + F.h <= b.b || s.x + F.w <= b.x0 || s.x - F.w >= b.x1) continue;
+    s.y = s.y + F.h * 0.5 > (b.y + b.b) / 2 ? b.y : b.b - F.h;
+    if (s.vy > 0 && s.y === b.y) s.vy = 0;
+  }
+  return EV.WARP;
+}
+
+// Fly to your own peg (s.hx, s.hy) when it is near enough; the peg is used up.
+function zip(s, Z) {
+  const dx = s.hx - s.x;
+  const dy = s.hy - s.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d > (Z.r ?? ZIP_R) || d < 0.05) return 0;
+  s.vx = (dx / d) * Z.v;
+  s.vy = (dy / d) * Z.v;
+  s.plat = NONE;
+  s.fast = 0;
+  s.hk = 0;
+  if (dx > 0.3) s.face = 1;
+  else if (dx < -0.3) s.face = -1;
+  return EV.WARP;
 }
 
 // A dive that reached its diving tick while standing.
@@ -192,7 +270,12 @@ export function startAction(s, F, kind, ax, ay, air, shield) {
     if (m.once && s.once & m.once) return -1;
     if (act === ACT.SSPEC || !air) turn(s, ax);
     s.once |= m.once ?? 0;
-    return go(s, act, EV.SPECIAL);
+    const ev = go(s, act, EV.SPECIAL);
+    if (m.store) {
+      s.ch = s.st; // a stored charge goes on from there
+      s.st = 0;
+    }
+    return ev;
   }
   if (air) {
     const fwd = ax * s.face;
@@ -235,6 +318,10 @@ export function landAction(s, F, ax) {
     landLag(s, BR.FALL_LAND);
     return 0;
   }
+  if (a === ACT.AIRDASH) {
+    setAct(s, ACT.IDLE); // slides on along the floor
+    return 0;
+  }
   if (!isAttack(a)) return 0;
   const m = F.moves[a];
   if (m.pound) {
@@ -245,8 +332,13 @@ export function landAction(s, F, ax) {
   return 0;
 }
 
-export const isSafe = (s) => {
+// Untouchable right now (dodges, tech, getting up; with F also a move's intang window).
+export const isSafe = (s, F) => {
   const a = s.act;
+  if (F && a >= ACT.POUND) {
+    const w = F.moves[a].intang;
+    if (w && s.t >= w[0] && s.t < w[1]) return true;
+  }
   if (a === ACT.ROLL || a === ACT.AIRDODGE) return s.t >= BR.SAFE_FROM && s.t < BR.SAFE_TO;
   if (a === ACT.SPOT) return s.t >= 1 && s.t < BR.SPOT_T - 2;
   if (a === ACT.TECH) return s.t < BR.TECH_SAFE;

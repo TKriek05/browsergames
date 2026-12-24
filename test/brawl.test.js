@@ -100,7 +100,7 @@ test('your own state survives the snapshot exactly, so replaying gives the serve
       }
     }
   }
-  assert.equal(STATE_KEYS.length, 29);
+  assert.equal(STATE_KEYS.length, 40); // every key is on the wire (see writeFighter)
 });
 
 test('others are 7 bytes (8 in hitstun, with the combo), precise to 1/64', () => {

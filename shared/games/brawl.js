@@ -2,19 +2,22 @@
 // snapshot format.
 //
 // Snapshot body (one per living human, one shared by all the others):
-//   u8 head: phase | slow << 2 | item << 3 | n << 4
+//   u8 head: phase | slow << 2 | item << 3 | n(3) << 4 | shots << 7
 //   item: u8 kind(3) | pad(3) << 3 | lit << 6
 //   n × fighter: u16 slot(3) alive(1) act(6) t(6)        dead: act 0, t = ticks to go / 2
 //        alive: u8 plat(3) safe(1) full(1) face(1) buff(2), u8 damage %
 //               in hitstun or held: u8 hits in the combo so far
 //               others: 3 bytes x(12) y(12) on 1/64
-//               your own: x, y exact + everything the prediction needs (22 bytes more)
+//               your own: x, y exact + everything the prediction needs (23 bytes more,
+//               plus the rarely used parts: air dashes, wall jumps, glide, buff, peg, …)
+//   shots: u8 count, count × record (new or changed shots, ends; brawl-shots.js)
 //   slow (once a second or on a change): u16 seconds left × 10, u8 stage | mode << 3,
-//        n × [u8 slot | fighter << 3 | team << 6, u8 lives, i8 score]
+//        n × [u8 slot | team << 3, u8 fighter(4) | lives(4) << 4, i8 score]
 // The stage clock is the tick in the snapshot header, and an attack follows
 // from (action, tick) and the frame data: neither costs a byte.
-import { ACT, FIGHTERS } from './brawl-fighters.js';
+import { ACT, MAX_FIGHTERS } from './brawl-fighters.js';
 import { NONE, createFighter, q } from '../physics/brawl.js';
+import { readShot, createShot } from './brawl-shots.js';
 
 export const BRAWL = {
   MODE: { LIVES: 0, TIME: 1, TRAINING: 2 },
@@ -158,6 +161,17 @@ export function writeFighter(w, e, tick, ack) {
   w.u8(s.jumps | (s.once << 2) | (s.fast << 6) | (s.hit << 7));
   w.u8(s.hb | (s.hbt << 3)).u8(s.ch | (s.drop << 5)).u8(s.tb | (s.tl << 3));
   w.u8(s.ll).u8((s.tap + 8) | ((s.pax + 1) << 4));
+  // The rarely used parts: a mask, then only what is not zero.
+  const a = s.ad | (s.wj << 2) | (s.bk << 4) | (s.hk << 6);
+  const ws = s.wc + 3 + (s.st << 3);
+  const mask = (a ? 1 : 0) | (s.gl ? 2 : 0) | (s.cl ? 4 : 0) | (s.bt ? 8 : 0) | (ws !== 3 ? 16 : 0);
+  w.u8(mask);
+  if (a) w.u8(a);
+  if (s.gl) w.u8(Math.min(255, s.gl));
+  if (s.cl) w.u8(Math.min(255, s.cl));
+  if (s.bt) w.u8(s.bt);
+  if (ws !== 3) w.u8(ws);
+  if (s.hk) w.i16(Math.round(s.hx * 256)).i16(Math.round(s.hy * 256));
 }
 
 export function readFighter(r, tick) {
@@ -215,6 +229,22 @@ export function readFighter(r, tick) {
   c = r.u8();
   s.tap = (c & 15) - 8;
   s.pax = (c >> 4) - 1;
+  const mask = r.u8();
+  c = mask & 1 ? r.u8() : 0;
+  s.ad = c & 3;
+  s.wj = (c >> 2) & 3;
+  s.bk = (c >> 4) & 3;
+  s.hk = (c >> 6) & 1;
+  s.gl = mask & 2 ? r.u8() : 0;
+  s.cl = mask & 4 ? r.u8() : 0;
+  s.bt = mask & 8 ? r.u8() : 0;
+  c = mask & 16 ? r.u8() : 3;
+  s.wc = (c & 7) - 3;
+  s.st = c >> 3;
+  if (s.hk) {
+    s.hx = q(r.i16() / 256);
+    s.hy = q(r.i16() / 256);
+  }
   s.act = e.act;
   s.t = e.t;
   s.face = e.face;
@@ -225,23 +255,33 @@ export function readFighter(r, tick) {
   return e;
 }
 
-// Decodes a whole snapshot body: { time, tick, phase, item, ents, slow }.
+// Decodes a whole snapshot body: { time, tick, phase, item, ents, shots, ended, slow }.
+// shots: new or changed shots (state at this tick); ended: ids that are gone.
 export function readSnapshot(r, tick, time) {
   const head = r.u8();
-  const L = { time, tick, phase: head & 3, item: null, ents: [], slow: null };
+  const L = { time, tick, phase: head & 3, item: null, ents: [], shots: [], ended: [], slow: null };
   if (head & 8) {
     const it = r.u8();
     L.item = { kind: it & 7, pad: (it >> 3) & 7, lit: (it & 64) !== 0 };
   }
-  const n = head >> 4;
+  const n = (head >> 4) & 7;
   for (let i = 0; i < n; i++) L.ents.push(readFighter(r, tick));
+  if (head & 128) {
+    const count = r.u8();
+    for (let i = 0; i < count; i++) {
+      const sh = createShot();
+      if (readShot(r, sh)) L.shots.push(sh);
+      else L.ended.push(sh.id);
+    }
+  }
   if (head & 4) {
     const left = r.u16() / 10;
     const m = r.u8();
     L.slow = { left, stage: m & 7, mode: (m >> 3) & 3, rows: [] };
     for (let i = 0; i < n; i++) {
       const a = r.u8();
-      L.slow.rows.push({ slot: a & 7, fighter: Math.min(FIGHTERS.length - 1, (a >> 3) & 7), team: a >> 6, lives: r.u8(), score: r.i8() });
+      const b = r.u8();
+      L.slow.rows.push({ slot: a & 7, team: (a >> 3) & 3, fighter: Math.min(MAX_FIGHTERS - 1, b & 15), lives: b >> 4, score: r.i8() });
     }
   }
   return L;

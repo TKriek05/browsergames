@@ -5,8 +5,9 @@
 // A hit: damage (charged, stale, hammer), the combo counter, the attacker's
 // hit confirm (opens its cancels), knockback (rage, stale, armour, bubble wrap)
 // bent by the victim's DI, and hitstun. A shield blocks attacks but not grabs;
-// a counter strikes back; armour takes the damage but not the launch.
-import { ACT, FIGHTERS, isAttack, isThrow } from '../../shared/games/brawl-fighters.js';
+// a counter strikes back; armour takes the damage but not the launch. Effects
+// (luck, burn, command grabs, self buffs): brawl-effects.js.
+import { ACT, isAttack, isThrow } from '../../shared/games/brawl-moves.js';
 import { isSafe, launch, block, confirm, holdOn, grabbed, release, countered, q } from '../../shared/physics/brawl.js';
 import {
   BRAWL, BUFF, ITEMS, STALE_N, knockback, chargeDamage, stunTicks, rage, applyDI, staleFactor,
@@ -15,6 +16,7 @@ import {
 
 export const MAX_HITS = 48; // hits waiting to be applied in one tick
 const di = { ux: 0, uy: 0 };
+const box = { w: 0, h: 0 };
 
 export const hitMethods = {
   // Is this attack touching someone, where the attacker saw them?
@@ -32,7 +34,9 @@ export const hitMethods = {
         if (o === e || !o.alive || (e.team && o.team === e.team)) continue;
         const bit = 1 << o.player.slot;
         if (e.mask & bit || !this.history.positionAt(o.player.slot + 1, view, this.seen)) continue;
-        if (this.seen.z > 0 || !circleHits(h, t, s.x, s.y, s.face, this.seen.x, this.seen.y, FIGHTERS[o.fighter])) continue;
+        box.w = this.roster[o.fighter].w;
+        box.h = this.seen.w; // the body's height then (crouching or not)
+        if (this.seen.z > 0 || !circleHits(h, t, s.x, s.y, s.face, this.seen.x, this.seen.y, box)) continue;
         if (h.grab && Math.abs(this.seen.y - s.y) > 1.3) continue; // grabs only reach who stands about level
         if (this.hitCount >= MAX_HITS) return;
         e.mask |= bit;
@@ -50,10 +54,12 @@ export const hitMethods = {
   _hit(q2) {
     const { a, v, h, m, ch, dir } = q2;
     q2.a = q2.v = null;
-    if (!v.alive || !a.alive || v.safe > 0 || isSafe(v.s) || v.buff === BUFF.STAR) return;
+    const VF = this.roster[v.fighter];
+    if (!v.alive || !a.alive || v.safe > 0 || isSafe(v.s, VF) || v.buff === BUFF.STAR) return;
     if (a.s.act === ACT.HELD) return; // grabbed first, this tick (a blow that landed still trades)
+    if (h.cmd) return this._cmdGrab(a, v, m);
     if (h.grab) return this._grab(a, v);
-    const vm = isAttack(v.s.act) ? FIGHTERS[v.fighter].moves[v.s.act] : null;
+    const vm = isAttack(v.s.act) ? VF.moves[v.s.act] : null;
     if (vm && vm.counter && !v.s.hit && v.s.t >= vm.counter[0] && v.s.t < vm.counter[1]) {
       // Caught: the counter strikes back at once, a bit harder than the blow.
       countered(v.s, vm.counter[1] + 1);
@@ -63,19 +69,24 @@ export const hitMethods = {
       this._damage(v, a, c, vm.act, 0, Math.max(c.dmg, h.dmg * 1.3), a.s.x > v.s.x ? 1 : -1);
       return;
     }
-    const sp = chargeDamage(h.dmg, ch) * staleFactor(a.recent, m.act) * (a.buff === BUFF.HAMMER ? ITEMS.HAMMER_DMG : 1);
-    if (v.s.act === ACT.SHIELD || v.s.act === ACT.BLOCK) {
+    let sp = chargeDamage(h.dmg, ch) * staleFactor(a.recent, m.act) * (a.buff === BUFF.HAMMER ? ITEMS.HAMMER_DMG : 1);
+    if ((v.s.act === ACT.SHIELD || v.s.act === ACT.BLOCK) && !h.unblock) {
       block(v.s, dir, sp * 4 * (h.sh ?? 1));
       return;
     }
-    this._damage(a, v, h, m.act, ch, sp, dir);
+    const luck = m.luck ? this._luck(a, m) : null;
+    if (luck) sp *= luck.mul ?? 1;
+    this._damage(a, v, h, m.act, ch, sp, dir, luck);
   },
 
-  // Damage, combo, knockback with DI, hitstun.
-  _damage(a, v, h, act, ch, dmg, dir) {
+  // Damage, combo, knockback with DI, hitstun. luck: the outcome the server drew (or null).
+  _damage(a, v, h, act, ch, dmg, dir, luck = null) {
     const comboOn = (v.s.act === ACT.HURT && v.s.stun > 0) || v.s.act === ACT.HELD || v.s.act === ACT.DOWN;
+    const buffed = this._buffed(a, v);
+    dmg *= buffed;
     v.combo = comboOn ? Math.min(255, v.combo + 1) : 1;
     v.pct = Math.min(BRAWL.MAX_PCT, v.pct + dmg);
+    this._burn(a, v, luck?.burn ?? h.burn);
     v.lastBy = a;
     v.lastAt = this.time;
     const stale = staleFactor(a.recent, act);
@@ -83,12 +94,17 @@ export const hitMethods = {
     a.recentAt = (a.recentAt + 1) % STALE_N;
     // Opens the cancels of the move that hit, not of one started since (more inputs per tick).
     if (a.s.act === act) confirm(a.s);
-    const mult = rage(a.pct) * (0.7 + 0.3 * stale) * (a.buff === BUFF.HAMMER ? ITEMS.HAMMER_KB : 1);
-    let speed = knockback(h, v.pct, ch, FIGHTERS[v.fighter].weight, mult);
+    const mult = rage(a.pct) * (0.7 + 0.3 * stale) * (a.buff === BUFF.HAMMER ? ITEMS.HAMMER_KB : 1) * buffed * (luck?.kb ?? 1);
+    const VF = this.roster[v.fighter];
+    let speed = knockback(h, v.pct, ch, VF.weight, mult);
     if (v.buff === BUFF.WRAP) speed *= ITEMS.WRAP_KB;
-    const vm = isAttack(v.s.act) ? FIGHTERS[v.fighter].moves[v.s.act] : null;
+    const vm = isAttack(v.s.act) ? VF.moves[v.s.act] : null;
     if (vm && vm.armor && v.s.t >= vm.armor[0] && v.s.t < vm.armor[1] && speed < BRAWL.ARMOR_KB) return; // shrugged off
     this._letGo(v);
+    if (luck?.stun) {
+      launch(v.s, 0, 0, luck.stun); // a stun instead of a launch
+      return;
+    }
     this._launch(v, h.ux * dir, h.uy, speed);
   },
 
@@ -119,6 +135,7 @@ export const hitMethods = {
     if (v.holding) {
       const o = v.holding;
       v.holding = null;
+      v.cmd = null;
       o.heldBy = null;
       if (o.s.act === ACT.HELD) release(o.s, o.s.x > v.s.x ? 1 : -1);
     }
@@ -126,7 +143,8 @@ export const hitMethods = {
       const o = v.heldBy;
       v.heldBy = null;
       o.holding = null;
-      if (o.s.act === ACT.HOLD || isThrow(o.s.act)) release(o.s, o.s.x > v.s.x ? 1 : -1);
+      if (o.cmd) o.cmd = null; // a command grab: the move just goes on
+      else if (o.s.act === ACT.HOLD || isThrow(o.s.act)) release(o.s, o.s.x > v.s.x ? 1 : -1);
     }
   },
 
@@ -135,15 +153,31 @@ export const hitMethods = {
     const v = e.holding;
     if (!v) return;
     const s = e.s;
+    const F = this.roster[e.fighter];
+    if (e.cmd) {
+      // A command grab: holds until its strike, or lets go when the move was broken off.
+      const m = e.cmd;
+      if (s.act === m.act && s.t < m.cmdHit.at) return;
+      e.holding = null;
+      e.cmd = null;
+      v.heldBy = null;
+      if (!v.alive) return;
+      if (s.act !== m.act) {
+        if (v.s.act === ACT.HELD) release(v.s, v.s.x > s.x ? 1 : -1);
+        return;
+      }
+      this._damage(e, v, m.cmdHit, m.act, 0, m.cmdHit.dmg, s.face);
+      return;
+    }
     if (isThrow(s.act)) {
-      const h = FIGHTERS[e.fighter].moves[s.act].hits[0];
+      const h = F.moves[s.act].hits[0];
       if (s.t < h.f0) return;
       e.holding = null;
       v.heldBy = null;
       if (!v.alive) return;
       const dmg = h.dmg * staleFactor(e.recent, s.act);
       const dir = s.face;
-      v.s.x = q(s.x + dir * (h.x < 0 ? -1 : 1) * (FIGHTERS[e.fighter].w + FIGHTERS[v.fighter].w + 0.2));
+      v.s.x = q(s.x + dir * (h.x < 0 ? -1 : 1) * (F.w + this.roster[v.fighter].w + 0.2));
       this._damage(e, v, h, s.act, 0, dmg, dir);
       return;
     }
@@ -160,7 +194,7 @@ export const hitMethods = {
       const v = e.holding;
       if (!v || !v.alive || v.s.act !== ACT.HELD) continue;
       const s = e.s;
-      v.s.x = q(s.x + s.face * (FIGHTERS[e.fighter].w + FIGHTERS[v.fighter].w + 0.15));
+      v.s.x = q(s.x + s.face * (this.roster[e.fighter].w + this.roster[v.fighter].w + 0.15));
       v.s.y = s.y;
       v.s.vx = v.s.vy = 0;
       v.s.plat = s.plat;

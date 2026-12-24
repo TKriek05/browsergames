@@ -7,7 +7,7 @@
 // scale: reach/power multiply the normals; slow = extra ticks on smashes,
 // heavy = extra ticks on tilts and aerials; land = change of landing lag.
 import { ACT, NORMALS, hitDir, isSmash, isAerial } from './brawl-moves.js';
-import { STAT_DEFAULTS, SHOT_DEFAULTS, SHOT_KINDS, SELF_KINDS } from './brawl-effects.js';
+import { STAT_DEFAULTS, SHOT_DEFAULTS, SHOT_KINDS, SELF_KINDS, SHOT } from './brawl-effects.js';
 
 const SCALE_DEFAULTS = { reach: 1, power: 1, slow: 0, heavy: 0, land: 0 };
 const shiftHit = (h, d) => ({ ...h, f0: Math.max(0, h.f0 + d), f1: Math.max(1, h.f1 + d) });
@@ -41,6 +41,7 @@ function seal(act, m) {
   const hits = m.hits.map((h) => Object.freeze({ ...h, ...hitDir(h) }));
   const out = { ...m, act, hits: Object.freeze(hits) };
   if (m.shot) out.shot = Object.freeze({ ...SHOT_DEFAULTS, ...m.shot, k: SHOT_KINDS.indexOf(m.shot.kind), ...hitDir({ ang: m.shot.ang ?? 0 }) });
+  if (m.hook) out.peg = Object.freeze({ ...SHOT_DEFAULTS, kind: 'hook', k: SHOT.HOOK, ux: 1, uy: 0 });
   if (m.cmdHit) out.cmdHit = Object.freeze({ ...m.cmdHit, ...hitDir(m.cmdHit) });
   if (m.buff) out.buff = Object.freeze({ ...m.buff, k: SELF_KINDS.indexOf(m.buff.kind) });
   out.reach = reachOf(hits, out.shot);
