@@ -8,6 +8,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `npm run dev` – server met auto-restart (poort 3000)
 - `npm test` – alle tests (`node --test "test/**/*.test.js"`)
 - `node tools/botclients.js [--chaos] [--rooms N] [--duration S]` – stresstest tegen een draaiende server
+- `node tools/brawl-balance.js [--games N] [--jobs 0] [--json f]` – Rammelrand-balans: bots headless tegen elkaar (zie `docs/brawl-balans.md`; alleen `tools/brawl/adapter.js` kent het roster)
 - Browsercheck: Playwright staat globaal; start de server en open twee pages (zie README "Testen").
 
 ## Harde regels
