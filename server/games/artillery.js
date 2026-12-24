@@ -2,9 +2,9 @@
 // On your turn: drive a little, aim (angle + power), pick a weapon and fire.
 // The server flies the shell (gravity + wind), sends the path for the
 // animation and applies craters and damage when it lands.
-import { createRng } from '../../shared/rng.js';
 import { ART, WEAPONS, makeTerrain, carve, flyShell, muzzle } from '../../shared/games/artillery.js';
 import { planShot } from './artillery-bots.js';
+import { secretRng } from './hide-rng.js';
 
 const INTRO_S = 2.5;
 const SETTLE_S = 1.2;
@@ -18,7 +18,7 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 class ArtilleryGame {
   constructor(room, settings) {
     this.room = room;
-    this.rng = createRng(settings.seed);
+    this.rng = secretRng(settings.seed, 5); // the terrain is public, the coming wind is not
     this.rounds = settings.rounds ?? 1;
     this.landscape = settings.landscape ?? 'mix';
     this.cannons = new Map();

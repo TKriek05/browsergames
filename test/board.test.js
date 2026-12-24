@@ -5,6 +5,7 @@ import { makeGame, runTicks, human, bot } from './board-helpers.js';
 import tictactoe from '../shared/rules/tictactoe.js';
 import ttBot from '../server/ai/tictactoe.js';
 import { createRng } from '../shared/rng.js';
+import pesten from '../shared/rules/pesten.js';
 
 test('tic-tac-toe rules: win, draw and illegal moves', () => {
   let s = tictactoe.setup({ seats: 2 });
@@ -107,4 +108,11 @@ test('bots play a full game; a perfect bot never loses', async () => {
     const res = tictactoe.result(s);
     assert.ok(res.draw || res.winners.includes(botSeat), `game ${g}`);
   }
+});
+
+test('cards are dealt from secret randomness; a test seed makes them repeatable', () => {
+  const deal = (settings) => JSON.stringify(makeGame(pesten, [human('p1', 0), human('p2', 1)], settings).game.state);
+  assert.equal(deal({ seed: 5 }), deal({ seed: 5 }));
+  assert.notEqual(deal({ seed: 5 }), deal({ seed: 6 }));
+  assert.notEqual(deal({}), deal({}));
 });

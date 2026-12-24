@@ -3,8 +3,8 @@
 // for speed, and a streak bonus. The right answer and the others' picks are
 // only sent at the reveal. Bots answer after a "thinking" delay with an
 // accuracy that depends on their level.
-import { createRng } from '../../shared/rng.js';
 import { QUESTIONS } from './quiz-questions.js';
+import { secretRng } from './hide-rng.js';
 
 const INTRO_S = 4;
 const REVEAL_S = 5;
@@ -41,7 +41,7 @@ export function pickQuestions(rng, count, category = 'alles', bank = QUESTIONS) 
 class QuizGame {
   constructor(room, settings) {
     this.room = room;
-    this.rng = createRng(settings.seed);
+    this.rng = secretRng(settings.seed, 4); // which questions come and where the right answer is
     this.duration = settings.time ?? 15;
     this.questions = pickQuestions(this.rng, settings.count ?? 10, settings.category ?? 'alles');
     this.q = -1;
