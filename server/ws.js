@@ -8,27 +8,7 @@ import { C2S, S2C, ERR, CLOSE } from '../shared/messages.js';
 import { parseJson, parseBinary, LOBBY_TYPES } from './protocol.js';
 import { Connection } from './connection.js';
 import { serverNow } from './clock.js';
-
-const IP_PATTERN = /^[0-9a-fA-F:.]{2,45}$/;
-
-// Client IP, taking Cloudflare / nginx headers into account only when the
-// request comes from a trusted proxy (by default: nginx on this machine).
-export function clientIp(req, trustProxy) {
-  const remote = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
-  const fromLoopback = remote === '127.0.0.1' || remote === '::1';
-  if (trustProxy === 'always' || (trustProxy === 'loopback' && fromLoopback)) {
-    const cf = req.headers['cf-connecting-ip'];
-    if (typeof cf === 'string' && IP_PATTERN.test(cf.trim())) return cf.trim();
-    const real = req.headers['x-real-ip'];
-    if (typeof real === 'string' && IP_PATTERN.test(real.trim()) && real.trim() !== remote) return real.trim();
-    const xff = req.headers['x-forwarded-for'];
-    if (typeof xff === 'string') {
-      const last = xff.split(',').pop().trim();
-      if (IP_PATTERN.test(last)) return last;
-    }
-  }
-  return remote || 'unknown';
-}
+import { clientIp, ipKey } from './ip.js';
 
 export function originAllowed(req, allowedOrigins) {
   const origin = req.headers.origin;
@@ -64,7 +44,7 @@ export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter }) {
       log.info('ws origin rejected', { origin: req.headers.origin ?? null });
       return reject(socket, 403, 'Forbidden');
     }
-    const ip = clientIp(req, config.trustProxy);
+    const ip = ipKey(clientIp(req, config.trustProxy)); // the key for every limit, not the full address
     if (connections.size >= config.maxConnections) return reject(socket, 503, 'Service Unavailable');
     const limited = ipLimiter.checkConnect(ip);
     if (limited) {

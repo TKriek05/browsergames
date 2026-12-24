@@ -2,6 +2,7 @@
 // joining with a room code and kicks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import WebSocket from 'ws';
 import { startTestServer, createRoom, joinRoom, sleep } from './helpers.js';
 import { Connection, MAX_QUEUED_BYTES } from '../server/connection.js';
 import { createLogger } from '../server/log.js';
@@ -42,6 +43,24 @@ test('the heartbeat only trusts pongs', async () => {
     assert.ok(room.findById(quiet.id), 'the seat is kept for a reconnect');
     quiet.close();
     good.close();
+  } finally {
+    await server.close();
+  }
+});
+
+test('addresses from one IPv6 network share their limits', async () => {
+  const server = await startTestServer({ maxConnPerIp: 2 });
+  const open = (ip) => new Promise((resolve) => {
+    const ws = new WebSocket(server.wsUrl, { origin: server.origin, headers: { 'cf-connecting-ip': ip } });
+    ws.on('open', () => resolve(101));
+    ws.on('unexpected-response', (req, res) => resolve(res.statusCode));
+    ws.on('error', () => {});
+  });
+  try {
+    assert.equal(await open('2001:db8:1:2::1'), 101);
+    assert.equal(await open('2001:db8:1:2::2'), 101);
+    assert.equal(await open('2001:db8:1:2::3'), 429);
+    assert.equal(await open('2001:db8:1:3::1'), 101, 'another network has its own limit');
   } finally {
     await server.close();
   }
