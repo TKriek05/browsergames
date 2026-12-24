@@ -43,7 +43,7 @@ export function drawCourse(ctx, W, H, h) {
   const c = h.course;
   if (!c) return;
   if (h.phase === ARCADE_PHASE.PLAY) {
-    drawText(ctx, roundLabel(c), W / 2, 24, { color: PAPER, scale: 0.72, align: 'center', shadow: INK });
+    drawText(ctx, roundLabel(c), 8, 8, { color: PAPER, scale: 0.85, shadow: INK }); // top left: the middle is for banners
     return;
   }
   if (h.phase === ARCADE_PHASE.COUNTDOWN) {
@@ -56,7 +56,7 @@ export function drawCourse(ctx, W, H, h) {
   const next = end ? null : BRAWL_STAGES[c.plan[c.round + 1]];
   const pw = next ? 330 : 220;
   const ph = Math.max(next ? 122 : 0, 34 + rows.length * 14 + 8);
-  const px = (W - pw) / 2;
+  const px = h.touch ? 10 : (W - pw) / 2; // touch: keep clear of the buttons on the right
   const py = Math.max(30, (H - 44 - ph) / 2);
   ctx.fillStyle = PAPER;
   roundRect(ctx, px, py, pw, ph, 5);

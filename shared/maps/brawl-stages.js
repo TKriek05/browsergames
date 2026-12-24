@@ -13,13 +13,15 @@ export const BRAWL_STAGES = [
   {
     id: 'zolder', name: 'Zolderplank',
     solids: [{ x0: -11, x1: 11, y: 0, b: -2.4 }],
+    // Two old books on strings at different heights, swaying gently: the high
+    // one is in reach of the lamp at the end of its swing (high ground at a price).
     plats: [
-      { x: -6.4, y: 3.2, hw: 2.5, mx: 0, my: 0, P: 0, off: 0 },
-      { x: 6.4, y: 3.2, hw: 2.5, mx: 0, my: 0, P: 0, off: 0 },
+      { x: -6.6, y: 2.6, hw: 2.4, mx: 0.8, my: 0, P: 210, off: 0 },
+      { x: 6.2, y: 4.5, hw: 2.3, mx: 0.8, my: 0, P: 210, off: 105 },
     ],
     // A hanging lamp swinging over the shelf.
     hazard: { type: HAZ.LAMP, x: 0, y: 15.5, L: 11.2, r: 0.95, amp: 0.125, P: 168, dmg: 9, base: 17, grow: 0.12 },
-    pads: [{ x: -6.4, y: 3.2 }, { x: 6.4, y: 3.2 }, { x: 0, y: 0 }],
+    pads: [{ x: -6.6, y: 2.6 }, { x: 6.2, y: 4.5 }, { x: 0, y: 0 }],
   },
   {
     id: 'werkbank', name: 'Werkbank',

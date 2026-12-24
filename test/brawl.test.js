@@ -479,19 +479,19 @@ test('recovery: from well over the edge, every fighter gets back with jumps and 
 });
 
 test('one-way platforms: up through them, stand on them, down with S', () => {
-  const s = stand(ZOLDER, KAB, -6.4);
-  run(s, ZOLDER, KAB, 1, 0, 0, BTN.X);
-  run(s, ZOLDER, KAB, 40);
+  const s = stand(VENSTER, KAB, -7.2); // under a flower pot that stands still
+  run(s, VENSTER, KAB, 1, 0, 0, BTN.X);
+  run(s, VENSTER, KAB, 40);
   assert.equal(s.plat, 1);
-  assert.equal(s.y, Math.fround(Math.round(3.2 * 256) / 256));
-  run(s, ZOLDER, KAB, 30, 0, 1);
+  assert.equal(s.y, Math.fround(Math.round(3.3 * 256) / 256));
+  run(s, VENSTER, KAB, 30, 0, 1);
   assert.equal(s.plat, 0);
-  run(s, ZOLDER, KAB, 30, 0, 1);
+  run(s, VENSTER, KAB, 30, 0, 1);
   assert.equal(s.plat, 0, 'the shelf itself is solid');
 });
 
 test('moving platforms carry you', () => {
-  for (const [S, i] of [[WERKBANK, 0], [VENSTER, 2], [KIST, 0]]) {
+  for (const [S, i] of [[WERKBANK, 0], [VENSTER, 2], [KIST, 0], [ZOLDER, 1]]) {
     const s = createFighter();
     const p = S.plats[i];
     placeFighter(s, KAB, platX(p, 0), platY(p, 0) + 0.5, 1, 0);

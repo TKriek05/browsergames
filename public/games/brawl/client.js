@@ -19,6 +19,7 @@ import { drawText } from '../../js/core/hudtext.js';
 import { createBrawlScene } from './scene.js';
 import { drawHud, drawFallback, drawCombo, drawKnock, itemText, teamPlate } from './hud.js';
 import { drawCourse, roundLabel } from './course-hud.js';
+import { followHazards } from './stage-cam.js';
 import { CARDS_UNTIL, DONE_HIT, TEAMS, pickHit, placeOther, comboTrack } from './view.js';
 import { createSteer } from './steer.js';
 
@@ -485,6 +486,7 @@ export function createGame() {
       if (scene) {
         scene.clearView();
         for (const q of shown) scene.follow(q.x, q.y);
+        if (shown.length) followHazards(scene, S, k);
         if (!scene.begin(W / H)) return;
         const sound = scene.stage(k, L.item);
         if (sound) sfx.play(sound);
