@@ -238,3 +238,43 @@ test('a kick is always completed, also when the game fails on it', async () => {
     await server.close();
   }
 });
+
+// Errors in the two places that do not run inside a tick, a snapshot or a message.
+async function failingRoom(game, sabotage) {
+  const errors = [];
+  const log = { info() {}, warn() {}, debug() {}, error: (msg, data) => errors.push(data) };
+  const server = await startTestServer({ log });
+  try {
+    const host = await createRoom(server, 'Host', game);
+    host.send('role', { role: 'spectator' });
+    host.send('fillBots', { level: 'easy' });
+    await sleep(50);
+    const room = server.rooms.rooms.get(host.code);
+    room.module = { ...room.module, create: sabotage(room.module) };
+    host.send('start');
+    assert.equal((await host.waitType('end', 4000)).reason, 'error');
+    await host.waitType('notice');
+    assert.equal(room.state, 'lobby');
+    assert.equal(room.game, null);
+    host.close();
+    return errors;
+  } finally {
+    await server.close();
+  }
+}
+
+const testError = () => { throw new Error('test error'); };
+
+test('a game that cannot be created: back to the lobby', async () => {
+  const errors = await failingRoom('tag', () => testError);
+  assert.deepEqual(errors.map((e) => e.where), ['create']);
+});
+
+test('an error in the move of a bot: back to the lobby', async () => {
+  const errors = await failingRoom('connect4', (module) => (...args) => {
+    const game = module.create(...args);
+    game.rules = { ...game.rules, apply: testError };
+    return game;
+  });
+  assert.deepEqual(errors.map((e) => e.where), ['bot move']);
+});
