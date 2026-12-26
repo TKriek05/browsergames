@@ -157,7 +157,7 @@ export class Room {
     this.benched.pop(); // a new human takes the place of a bot on the bench
     this._attach(player, conn);
     if (!this.hostId) this.hostId = player.id;
-    if (this.game && player.role === 'player') this.game.onJoin?.(player);
+    if (player.role === 'player') this._gameHook('onJoin', player);
     this.log.debug('join', { room: this.code, player: player.id, role });
     this.markDirty();
     return player;
@@ -193,7 +193,7 @@ export class Room {
     }
     this._attach(player, conn);
     this.touch();
-    if (this.game) this.game.onReconnect?.(player);
+    this._gameHook('onReconnect', player);
     this.log.debug('reattach', { room: this.code, player: player.id });
     this.markDirty();
   }
@@ -202,7 +202,11 @@ export class Room {
   resync(player) {
     if (!this.game || !player.conn) return;
     player.conn.send(S2C.START, this.startPayload());
-    this.loop.sendSnapshotTo(player.conn, player);
+    try {
+      this.loop.sendSnapshotTo(player.conn, player);
+    } catch (err) {
+      this.fail('snapshot', err);
+    }
   }
 
   // Socket dropped: keep the seat for the grace period.
@@ -230,7 +234,7 @@ export class Room {
     player.botLevel = 'normal';
     player.token = null;
     player.ready = true;
-    this.game?.onBotTakeover?.(player);
+    this._gameHook('onBotTakeover', player);
     if (player.id === this.hostId) this._migrateHost();
     this.markDirty();
   }
@@ -238,7 +242,7 @@ export class Room {
   _remove(player) {
     this._unbind(player);
     this.players = this.players.filter((p) => p !== player);
-    if (this.game && player.role === 'player') this.game.onLeave?.(player);
+    if (player.role === 'player') this._gameHook('onLeave', player);
     if (player.id === this.hostId) this._migrateHost();
     if (this.connectedHumans().length === 0 && !this.emptySince) this.emptySince = Date.now();
     if (player.vote) this._applyVotes();
@@ -324,7 +328,7 @@ export class Room {
         const bot = this.findById(msg.id);
         if (hostOnly() && bot?.isBot) {
           bot.botLevel = msg.level;
-          this.game?.onBotLevel?.(bot);
+          this._gameHook('onBotLevel', bot);
         }
         break;
       }
@@ -352,7 +356,12 @@ export class Room {
       case C2S.TO_LOBBY:
         if (hostOnly() && this.state === 'playing') {
           // Board games keep a score across rematches; show it in the lobby.
-          const results = this.game.finalResults?.() ?? null;
+          let results;
+          try {
+            results = this.game.finalResults?.() ?? null;
+          } catch (err) {
+            return this.fail('results', err);
+          }
           this.endGame(results, results ? 'finished' : 'aborted');
         }
         break;
@@ -450,11 +459,15 @@ export class Room {
   kick(target) {
     if (target.isBot) return this._remove(target);
     const conn = target.conn;
-    this.vacate(target, 'kicked'); // during a game a bot takes over the seat
-    this._bar(target.ip);
-    if (conn) {
-      conn.error(ERR.KICKED);
-      conn.close(CLOSE.KICKED, 'kicked');
+    try {
+      this.vacate(target, 'kicked'); // during a game a bot takes over the seat
+    } finally {
+      // Whatever happens above: the kicked player is out.
+      this._bar(target.ip);
+      if (conn) {
+        conn.error(ERR.KICKED);
+        conn.close(CLOSE.KICKED, 'kicked');
+      }
     }
   }
 
@@ -521,6 +534,15 @@ export class Room {
     this.log.info('game end', { room: this.code, game: this.gameId, reason });
     if (reason === 'finished' && results) this._afterPartyGame(results);
     this.markDirty();
+  }
+
+  // Tell the game that something changed for a player (onLeave, onReconnect, …).
+  _gameHook(name, player) {
+    try {
+      this.game?.[name]?.(player);
+    } catch (err) {
+      this.fail(name, err);
+    }
   }
 
   _disposeGame() {

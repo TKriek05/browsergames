@@ -56,7 +56,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - **Eenmalige acties in realtime games** (een schot): JSON `{ t:'input', data }` → `onAction(player, data)`.
   Schoten dragen hun kijktijd mee (`serverNow() - INTERP_DELAY_MS`); de server spoelt terug met
   `server/lagcomp.js` (max. `MAX_REWIND_MS`).
-- **Vangnet per kamer:** een fout in een game (`create`, `tick`, snapshot, invoer, botzet, `dispose`, sweep) gaat naar
+- **Vangnet per kamer:** een fout in een game (`create`, `tick`, snapshot, invoer, `onLeave` en de andere hooks, botzet, `dispose`, sweep) gaat naar
   `room.fail()`: loggen, alleen dat spel stoppen, kamer terug naar de lobby. Nieuwe timers of promises in een game-module
   moeten hun fouten daar ook heen sturen. Een kick tijdens een spel laat een bot de plek overnemen; bots kicken kan alleen in
   de lobby. `test/robustness.test.js` laat per game in elke fase iedereen vertrekken.

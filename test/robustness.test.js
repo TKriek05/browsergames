@@ -140,7 +140,25 @@ test('an error in one game only ends the game in that room', async () => {
   const log = { info() {}, warn() {}, debug() {}, error: (msg, data) => errors.push({ msg, ...data }) };
   const server = await startTestServer({ log });
   const broken = () => { throw new Error('test error'); };
+  const roomOf = (c) => server.rooms.rooms.get(c.code);
   const breakGame = {
+    onLeave: (c, game, guest) => {
+      game.onLeave = broken;
+      roomOf(c).meta = { ...roomOf(c).meta, bots: false }; // no bot takes over the seat
+      guest.send('leave');
+    },
+    onBotTakeover: (c, game, guest) => {
+      game.onBotTakeover = broken;
+      guest.send('leave');
+    },
+    onReconnect: (c, game, guest) => {
+      game.onReconnect = broken;
+      joinRoom(server, c.code, 'Gast', guest.token).then((again) => again.close());
+    },
+    onBotLevel: (c, game) => {
+      game.onBotLevel = broken;
+      c.send('botLevel', { id: roomOf(c).seated.find((p) => p.isBot).id, level: 'hard' });
+    },
     tick: (c, game) => { game.tick = broken; },
     snapshot: (c, game) => { game.snapshot = broken; },
     input: (c, game) => {
@@ -156,7 +174,7 @@ test('an error in one game only ends the game in that room', async () => {
       game.dispose = broken;
     },
     update: (c, game) => {
-      const room = server.rooms.rooms.get(c.code);
+      const room = roomOf(c);
       room.update = (now) => {
         delete room.update;
         return broken(now);
@@ -166,29 +184,56 @@ test('an error in one game only ends the game in that room', async () => {
   };
   const play = async () => {
     const c = await createRoom(server, 'Host');
+    const guest = await joinRoom(server, c.code, 'Gast');
+    guest.send('ready', { ready: true });
     c.send('fillBots', { level: 'easy' });
     await sleep(30);
     c.send('start');
     await c.waitType('start');
-    return c;
+    return { c, guest };
   };
   try {
-    const other = await play();
+    const { c: other, guest: otherGuest } = await play();
     for (const [where, sabotage] of Object.entries(breakGame)) {
-      const c = await play();
-      sabotage(c, server.rooms.rooms.get(c.code).game);
+      const { c, guest } = await play();
+      sabotage(c, roomOf(c).game, guest);
       const end = await c.waitType('end');
       assert.equal(end.reason, 'error', where);
       await c.waitType('notice');
       const room = await c.latestRoom(60);
       assert.equal(room.state, 'lobby', `${where}: back in the lobby`);
+      assert.ok(errors.some((e) => e.where === where || !where.startsWith('on')), `${where}: logged with its name`);
       c.close();
+      guest.close();
     }
-    assert.ok(errors.length >= 6 && errors.every((e) => /test error/.test(e.err)), 'every error is logged');
+    assert.ok(errors.length >= Object.keys(breakGame).length && errors.every((e) => /test error/.test(e.err)), 'every error is logged');
     const before = other.binary.length;
     await sleep(200);
     assert.ok(other.binary.length > before, 'the other room keeps playing');
     other.close();
+    otherGuest.close();
+  } finally {
+    await server.close();
+  }
+});
+
+test('a kick is always completed, also when the game fails on it', async () => {
+  const server = await startTestServer();
+  try {
+    const host = await createRoom(server, 'Host');
+    const guest = await joinRoom(server, host.code, 'Gast', undefined, { ip: '192.0.2.30' });
+    guest.send('ready', { ready: true });
+    await sleep(30);
+    host.send('start');
+    await host.waitType('start');
+    const room = server.rooms.rooms.get(host.code);
+    room.game.onBotTakeover = () => { throw new Error('test error'); };
+    host.send('kick', { id: guest.id });
+    assert.equal((await guest.waitType('error')).code, ERR.KICKED);
+    await guest.waitClose();
+    assert.equal(room.state, 'lobby');
+    assert.equal(room.isBarred('192.0.2.30'), true);
+    host.close();
   } finally {
     await server.close();
   }
