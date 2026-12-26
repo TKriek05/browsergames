@@ -135,3 +135,17 @@ test('bot matches finish; better bots score more', () => {
   }
   assert.ok(totals.hard > totals.easy, `hard ${totals.hard} > easy ${totals.easy}`);
 });
+
+test('the wind only repeats with a test seed', (t) => {
+  const winds = (seed) => {
+    const { g } = game({ seed, ends: 5, wind: 'normaal' });
+    return Array.from({ length: 5 }, () => {
+      const { wind } = g;
+      if (g.end < 5) g._newEnd();
+      return wind;
+    });
+  };
+  assert.deepEqual(winds(3), winds(3));
+  t.mock.method(Math, 'random', () => 0.5);
+  assert.notDeepEqual(winds(), winds());
+});

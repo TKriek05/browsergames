@@ -8,6 +8,7 @@ import {
   BOMB_COLS, BOMB_ROWS, BT, ITEM, SPAWNS, MAX_SPEED_LV, buildArena, stepWalker, tileIndex, tileAt, centre, overlapped, spiralOrder,
 } from '../../shared/games/bomber.js';
 import { BOMB_MAPS, BOMB_MAP_IDS, BOMB_MAP_MIX } from '../../shared/maps/bomber-arenas.js';
+import { secretRng } from './hide-rng.js';
 import { bomberBot } from './bomber-bots.js';
 
 const FUSE_S = 2.4;
@@ -25,6 +26,7 @@ class BomberGame extends ArcadeGame {
     this.mapSetting = BOMB_MAPS[settings.map] || settings.map === BOMB_MAP_MIX ? settings.map : 'stad';
     this.mapId = 'stad';
     this.round = 0;
+    this.itemRng = secretRng(settings.seed, 6); // the arena is public, what is under the blocks is not
     this.addPlayers();
     this._newRound();
   }
@@ -53,7 +55,7 @@ class BomberGame extends ArcadeGame {
     this.items = new Int8Array(BOMB_COLS * BOMB_ROWS).fill(-1);
     this.hidden = new Int8Array(BOMB_COLS * BOMB_ROWS).fill(-1); // items under blocks
     for (let i = 0; i < this.tiles.length; i++) {
-      if (this.tiles[i] === BT.BLOCK && this.rng() < ITEM_CHANCE) this.hidden[i] = Math.floor(this.rng() * 3);
+      if (this.tiles[i] === BT.BLOCK && this.itemRng() < ITEM_CHANCE) this.hidden[i] = Math.floor(this.itemRng() * 3);
     }
     this.roundTime = 0;
     this.sudden = 0;

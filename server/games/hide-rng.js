@@ -1,6 +1,7 @@
 // Secret randomness, for every game with hidden information (Verstoppertje,
-// the board and card games, Quizkoorts, Knalkanon). The 32-bit generator in
-// shared/rng.js is only for things everyone may know.
+// the board and card games, Quizkoorts, Knalkanon, Raak de Roos, the items under
+// the blocks in Boemstad). The 32-bit generator in shared/rng.js is only for
+// things everyone may know.
 //
 // Verstoppertje: the round seed is public (in every snapshot), so everything a seeker must NOT be able to replay (haunting,
 // where bots and AFK hiders end up) uses its own sfc32 stream with 128 bits
