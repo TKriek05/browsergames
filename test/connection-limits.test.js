@@ -33,11 +33,12 @@ test('a connection that does not read is closed', () => {
 
 test('the heartbeat only trusts the answer to its own ping', async () => {
   const server = await startTestServer({ timing: { heartbeatMs: 100 } });
+  let talk;
   try {
     const good = await createRoom(server, 'Leest');
     const quiet = await joinRoom(server, good.code, 'Leest niet');
     quiet.ws._socket.pause();
-    const talk = setInterval(() => {
+    talk = setInterval(() => {
       quiet.send('ping', { c: 1 });
       quiet.ws.pong();
       quiet.ws.pong('12345678');
@@ -45,12 +46,12 @@ test('the heartbeat only trusts the answer to its own ping', async () => {
     const room = server.rooms.rooms.get(good.code);
     const seat = room.findById(quiet.id);
     assert.ok(await until(() => !seat.connected), 'closed although it still sends');
-    clearInterval(talk);
     assert.ok(room.findById(good.id).connected, 'a client that answers stays');
     assert.ok(room.findById(quiet.id), 'the seat is kept for a reconnect');
     quiet.close();
     good.close();
   } finally {
+    clearInterval(talk);
     await server.close();
   }
 });
