@@ -9,7 +9,7 @@ import { C2S, S2C, ERR, CLOSE } from '../shared/messages.js';
 import { parseJson, parseBinary, LOBBY_TYPES } from './protocol.js';
 import { Connection } from './connection.js';
 import { serverNow } from './clock.js';
-import { clientIp, ipKey, logIp } from './ip.js';
+import { clientIp, ipKey, logIp, logOrigin } from './ip.js';
 
 export function originAllowed(req, allowedOrigins) {
   const origin = req.headers.origin;
@@ -52,7 +52,7 @@ export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter, ref
       return reject(socket, 429, 'Too Many Requests');
     }
     if (!originAllowed(req, config.allowedOrigins)) {
-      refusals.add('origin', req.headers.origin ?? 'none');
+      refusals.add('origin', logOrigin(req.headers.origin));
       return reject(socket, 403, 'Forbidden');
     }
     wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, ip));

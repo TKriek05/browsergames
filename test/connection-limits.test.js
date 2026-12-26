@@ -113,6 +113,9 @@ test('logs never contain an address', async () => {
     const c = await createRoom(server, 'Host');
     for (let i = 0; i < 60; i++) c.ws.send('{');
     await c.waitClose();
+    const refused = await new TestClient(server, { origin: 'http://127.0.0.1:1' }).open().catch((e) => e);
+    assert.equal(refused.status, 403);
+    assert.ok(lines.some((l) => l.startsWith('refused') && l.includes('"example":"ip"')));
     assert.ok(lines.some((l) => l.startsWith('room created')) && lines.some((l) => l.startsWith('closing abusive')));
     for (const l of lines.filter((x) => !x.includes('luistert'))) assert.ok(!l.includes('127.0.0.1'), l);
   } finally {

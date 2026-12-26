@@ -1,7 +1,7 @@
 // Client addresses: keys for limits and logs, and the proxy headers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clientIp, createIpHasher, ipKey, widerKey } from '../server/ip.js';
+import { clientIp, createIpHasher, ipKey, logOrigin, widerKey } from '../server/ip.js';
 
 test('ipKey: IPv4 as is, IPv6 per /64 network', () => {
   assert.equal(ipKey('192.0.2.7'), '192.0.2.7');
@@ -34,6 +34,15 @@ test('proxy headers only count when the request comes from the proxy', () => {
   assert.equal(clientIp(req('127.0.0.1', cf), 'never'), '127.0.0.1');
   assert.equal(clientIp(req('127.0.0.1', { 'cf-connecting-ip': 'nope', 'x-forwarded-for': '10.0.0.1, 192.0.2.8' }), 'loopback'), '192.0.2.8');
   assert.equal(clientIp(req('127.0.0.1', {}), 'loopback'), '127.0.0.1');
+});
+
+test('origins in the logs: only a host name', () => {
+  assert.equal(logOrigin('https://games.example:8443'), 'games.example');
+  for (const ip of ['http://192.0.2.7:3000', 'http://192.0.2.7.', 'https://3221225991', 'http://[2001:db8::1]:3000']) assert.equal(logOrigin(ip), 'ip', ip);
+  assert.equal(logOrigin(undefined), 'none');
+  assert.equal(logOrigin('null'), 'invalid');
+  assert.equal(logOrigin('192.0.2.7'), 'invalid');
+  assert.equal(logOrigin('app://192.0.2.7'), 'other');
 });
 
 test('addresses in the logs: a short hash that changes every day', () => {

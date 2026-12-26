@@ -77,3 +77,17 @@ export function createIpHasher() {
 }
 
 export const logIp = createIpHasher();
+
+// What the logs say about the page a refused connection came from: only the
+// host name, never an address.
+export function logOrigin(origin) {
+  if (typeof origin !== 'string') return 'none';
+  let url;
+  try {
+    url = new URL(origin);
+  } catch {
+    return 'invalid';
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return 'other';
+  return isIP(url.hostname.replace(/^\[|\]$/g, '')) ? 'ip' : url.hostname;
+}
