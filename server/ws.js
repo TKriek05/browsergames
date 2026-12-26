@@ -1,5 +1,6 @@
 // WebSocket side: handshake checks (path, origin, IP limits), the hello
 // handshake, message routing, heartbeat and per-connection rate limits.
+import { randomBytes } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import {
   WS_PATH, MAX_PAYLOAD_BYTES, HEARTBEAT_INTERVAL_MS, HELLO_TIMEOUT_MS, APP_VERSION, PROTOCOL_VERSION,
@@ -67,8 +68,8 @@ export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter, ref
       if (!conn.helloed) conn.close(CLOSE.HELLO_TIMEOUT, 'hello timeout');
     }, HELLO_TIMEOUT_MS);
 
-    ws.on('pong', () => {
-      conn.alive = true;
+    ws.on('pong', (data) => {
+      if (conn.pingValue?.equals(data)) conn.alive = true;
     });
 
     ws.on('message', (data, isBinary) => {
@@ -135,7 +136,8 @@ export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter, ref
 
   // Heartbeat: WS ping frames keep proxies (Cloudflare ~100 s idle limit)
   // happy and let us detect dead sockets (phone in a pocket, wifi gone).
-  // Only a pong counts as alive: it proves that the client still reads.
+  // Only a pong with the value of the latest ping counts as alive: it proves
+  // that the client still reads.
   const heartbeat = setInterval(() => {
     for (const conn of connections) {
       if (!conn.alive) {
@@ -144,7 +146,8 @@ export function attachWebSocket(httpServer, { config, log, rooms, ipLimiter, ref
       }
       conn.alive = false;
       try {
-        conn.ws.ping();
+        conn.pingValue = randomBytes(8);
+        conn.ws.ping(conn.pingValue);
       } catch {
         conn.ws.terminate();
       }

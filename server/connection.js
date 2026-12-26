@@ -18,7 +18,8 @@ export class Connection {
     this.ip = ip;
     this.log = log;
     this.limiter = createConnLimiter();
-    this.alive = true;
+    this.alive = true; // answered the latest ping (see the heartbeat in ws.js)
+    this.pingValue = null;
     this.helloed = false;
     this.room = null;
     this.player = null;
