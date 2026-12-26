@@ -1,4 +1,5 @@
 // Rate limiting: token buckets per connection and bookkeeping per IP address.
+import { widerKey } from './ip.js';
 
 // Classic token bucket: `rate` tokens per second, at most `burst` stored.
 export class TokenBucket {
@@ -49,6 +50,7 @@ export function createConnLimiter(now = Date.now()) {
 export const JOIN_LIMITS = {
   spare: 10, // wrong codes in a row without a wait, on top of one per allowed connection
   perMinute: 2,
+  wider: 5, // the /48 around an IPv6 address together gets this many times as much
   firstWaitMs: 10_000, // doubles every time …
   maxWaitMs: 15 * 60_000, // … up to this
   forgetMs: 60 * 60_000, // start again with a short wait after this long
@@ -66,14 +68,14 @@ export class IpLimiter {
     this.ips = new Map();
   }
 
-  _get(ip, now) {
+  _get(ip, now, missScale = 1) {
     let e = this.ips.get(ip);
     if (!e) {
       e = {
         conns: 0,
         rooms: 0,
         connectBucket: new TokenBucket(this.connectPerMinute / 60, this.connectPerMinute / 2, now),
-        missBucket: new TokenBucket(JOIN_LIMITS.perMinute / 60, this.missBurst, now),
+        missBucket: new TokenBucket((JOIN_LIMITS.perMinute * missScale) / 60, this.missBurst * missScale, now),
         missWaits: 0, // waits so far
         joinBlockedUntil: 0,
         roomBucket: new TokenBucket(this.roomsPerMinute / 60, Math.ceil(this.roomsPerMinute / 3), now),
@@ -107,11 +109,17 @@ export class IpLimiter {
   }
 
   joinBlocked(ip, now = Date.now()) {
-    return (this.ips.get(ip)?.joinBlockedUntil ?? 0) > now;
+    const until = (key) => this.ips.get(key)?.joinBlockedUntil ?? 0;
+    return until(ip) > now || until(widerKey(ip)) > now;
   }
 
   joinMissed(ip, now = Date.now()) {
-    const e = this._get(ip, now);
+    this._countMiss(this._get(ip, now), now);
+    const wider = widerKey(ip);
+    if (wider) this._countMiss(this._get(wider, now, JOIN_LIMITS.wider), now);
+  }
+
+  _countMiss(e, now) {
     if (now - e.joinBlockedUntil > JOIN_LIMITS.forgetMs) e.missWaits = 0;
     if (e.missBucket.take(1, now)) return;
     e.joinBlockedUntil = now + Math.min(JOIN_LIMITS.maxWaitMs, JOIN_LIMITS.firstWaitMs * 2 ** e.missWaits);

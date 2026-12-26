@@ -33,6 +33,11 @@ export function ipKey(ip) {
   return `${g.slice(0, 4).map((x) => x.toString(16)).join(':')}::/64`;
 }
 
+// The /48 network around an IPv6 key from ipKey(); null for anything else.
+export function widerKey(key) {
+  return key.endsWith('::/64') ? `${key.split(':').slice(0, 3).join(':')}::/48` : null;
+}
+
 // Client IP, taking Cloudflare / nginx headers into account only when the
 // request comes from a trusted proxy (by default: nginx on this machine).
 export function clientIp(req, trustProxy) {

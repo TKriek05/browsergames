@@ -1,7 +1,7 @@
 // Client addresses: keys for limits and logs, and the proxy headers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clientIp, createIpHasher, ipKey } from '../server/ip.js';
+import { clientIp, createIpHasher, ipKey, widerKey } from '../server/ip.js';
 
 test('ipKey: IPv4 as is, IPv6 per /64 network', () => {
   assert.equal(ipKey('192.0.2.7'), '192.0.2.7');
@@ -16,6 +16,13 @@ test('ipKey: IPv4 as is, IPv6 per /64 network', () => {
   assert.equal(ipKey('2001:db8::1'), '2001:db8:0:0::/64');
   assert.equal(ipKey('::1'), '0:0:0:0::/64');
   for (const bad of ['', null, undefined, '::::', '1.2.3', 'x'.repeat(50)]) assert.equal(ipKey(bad), 'unknown');
+});
+
+test('widerKey: the /48 network, for IPv6 only', () => {
+  assert.equal(widerKey(ipKey('2001:db8:1:2::1')), '2001:db8:1::/48');
+  assert.equal(widerKey(ipKey('2001:db8:1:ff::1')), '2001:db8:1::/48');
+  assert.equal(widerKey('192.0.2.7'), null);
+  assert.equal(widerKey('unknown'), null);
 });
 
 test('proxy headers only count when the request comes from the proxy', () => {

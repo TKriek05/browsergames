@@ -44,6 +44,9 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   invoerveld blijven werken). Raden wordt geremd in `server/ratelimit.js` (`JOIN_LIMITS`): na een reeks verkeerde codes
   wacht een adres steeds langer, en dan is het antwoord voor goede en foute codes gelijk; terugkomen met een sessietoken kan
   altijd. Alle limieten gebruiken `ipKey()` (`server/ip.js`, IPv6 per /64) en logs alleen `logIp()`, nooit een adres.
+  Verkeerde codes tellen ook per /48 (`widerKey()`, 5 keer zo ruim). Bekend restrisico: de limieten voor verbindingen en
+  kamers gelden alleen per /64, daarboven alleen de totalen van de server (`MAX_CONNECTIONS`, `MAX_ROOMS`), en netwerken
+  groter dan een /48 tellen niet samen.
   Een kick weert dat adres 5 minuten uit de kamer, behalve als er nog iemand van hetzelfde adres meedoet (zelfde huis).
 - **Realtime games:** 30 Hz simulatie, 20 Hz binaire snapshots, input via `InputQueue`
   (credits, geen speedhacks). Client: `Predictor` voor eigen entiteit, `SnapshotBuffer` (100 ms) voor de rest.

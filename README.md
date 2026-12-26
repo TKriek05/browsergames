@@ -167,7 +167,7 @@ test/              node --test
 - **Heartbeat:** WebSocket-ping elke 25 s (Cloudflare sluit stille verbindingen na ± 100 s),
   plus een app-ping elke 2 s voor de latency-indicator.
 - **Beveiliging:** origin-check, `maxPayload` 16 KB, schema-validatie van elk bericht,
-  rate limits per verbinding en per IP (IPv6: per /64), oplopende wachttijd na veel verkeerde kamercodes,
+  rate limits per verbinding en per IP (IPv6: per /64), oplopende wachttijd na veel verkeerde kamercodes (ook per /48),
   een gekickte speler kan 5 minuten niet terug in die kamer, bijnamen opgeschoond en alleen als tekst getoond,
   strikte CSP (geen inline scripts/styles).
 

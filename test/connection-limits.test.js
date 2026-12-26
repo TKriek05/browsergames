@@ -136,6 +136,19 @@ test('wrong room codes: a longer wait every time, forgotten after a while', () =
   assert.ok(!l.ips.has('a'));
 });
 
+test('wrong room codes also count for the wider IPv6 network', () => {
+  const l = new IpLimiter();
+  const now = 1_000_000;
+  const key = (n) => `2001:db8:1:${n.toString(16)}::/64`;
+  const total = l.missBurst * JOIN_LIMITS.wider;
+  for (let i = 0; i < total; i++) l.joinMissed(key(i), now);
+  assert.equal(l.joinBlocked(key(0), now), false);
+  l.joinMissed(key(total), now);
+  assert.equal(l.joinBlocked(key(total + 1), now), true, 'every address in the /48 waits');
+  assert.equal(l.joinBlocked('2001:db8:2:1::/64', now), false, 'another network does not');
+  assert.equal(l.joinBlocked('192.0.2.1', now), false);
+});
+
 test('after a restart a full group behind one address can start again', async () => {
   const maxConnPerIp = 24;
   const server = await startTestServer({ maxConnPerIp });
