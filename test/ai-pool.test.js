@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { AiPool } from '../server/ai/pool.js';
+import { chooseMove, configureAi, shutdownAi } from '../server/ai/index.js';
+import { ENGINES } from '../server/ai/engines.js';
 
 // A pool with fake workers; the test decides when a search is done.
 function fakePool(size) {
@@ -75,4 +77,21 @@ test('a stopped worker never gets another search', async () => {
   started[0].worker.emit('exit');
   assert.equal(pool.workers.length, 1);
   pool.terminate();
+});
+
+test('failed searches are counted: at most one log line per interval', async (t) => {
+  const lines = [];
+  configureAi({ workers: 1, logIntervalMs: 50, log: { warn: (msg, data) => lines.push({ msg, data }) } });
+  t.after(() => shutdownAi());
+  const [light] = Object.keys(ENGINES).filter((id) => !ENGINES[id].worker);
+  const [heavy] = Object.keys(ENGINES).filter((id) => ENGINES[id].worker);
+  t.mock.method(ENGINES[light], 'pick', () => { throw new Error('test error'); });
+  for (let i = 0; i < 3; i++) assert.equal(await chooseMove(light, {}, 0, 'easy'), null);
+  assert.deepEqual(lines, [{ msg: 'bot search failed', data: { 'engine error': 1, example: `${light}: test error` } }]);
+
+  t.mock.method(AiPool.prototype, 'run', () => Promise.reject(new Error('ai queue full')));
+  assert.equal(await chooseMove(heavy, {}, 0, 'easy'), null);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(lines.length, 2);
+  assert.deepEqual(lines[1].data, { 'engine error': 2, 'ai queue full': 1, example: `${light}: test error` });
 });

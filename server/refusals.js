@@ -1,17 +1,18 @@
-// Counts refused connections and rooms, and writes at most one log line per
-// minute about them: the first one right away, the rest as a summary.
+// Counts things that can happen very often (refused connections and rooms,
+// failed bot searches) and writes at most one log line per minute about them:
+// the first one right away, the rest as a summary.
 const INTERVAL_MS = 60_000;
 const MAX_TEXT = 100;
 
 export const clip = (text, max = MAX_TEXT) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
-export function createRefusalLog(log, intervalMs = INTERVAL_MS) {
+export function createRefusalLog(log, intervalMs = INTERVAL_MS, { message = 'refused', level = 'info' } = {}) {
   let counts = {};
   let example = null;
   let timer = null;
 
   const write = () => {
-    log.info('refused', { ...counts, ...(example === null ? {} : { example }) });
+    log[level](message, { ...counts, ...(example === null ? {} : { example }) });
     counts = {};
     example = null;
     timer = setTimeout(() => {

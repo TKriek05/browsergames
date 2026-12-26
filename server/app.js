@@ -20,7 +20,7 @@ export async function startServer(config) {
     roomsPerMinute: config.roomsPerMinute,
   });
   const refusals = createRefusalLog(log);
-  configureAi({ workers: config.aiWorkers });
+  configureAi({ workers: config.aiWorkers, log });
   const rooms = new RoomManager({ config, log, ipLimiter, registry, refusals });
 
   let ws = null;
