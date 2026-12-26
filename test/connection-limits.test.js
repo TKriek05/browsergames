@@ -119,7 +119,7 @@ test('logs never contain an address', async () => {
 test('wrong room codes: a longer wait every time, forgotten after a while', () => {
   const l = new IpLimiter();
   let now = 1_000_000;
-  for (let i = 0; i < JOIN_LIMITS.burst; i++) l.joinMissed('a', now);
+  for (let i = 0; i < l.missBurst; i++) l.joinMissed('a', now);
   assert.equal(l.joinBlocked('a', now), false, 'some typing errors are fine');
   const waits = [];
   for (let i = 0; i < 4; i++) {
@@ -136,8 +136,30 @@ test('wrong room codes: a longer wait every time, forgotten after a while', () =
   assert.ok(!l.ips.has('a'));
 });
 
+test('after a restart a full group behind one address can start again', async () => {
+  const maxConnPerIp = 24;
+  const server = await startTestServer({ maxConnPerIp });
+  const ip = '192.0.2.40';
+  try {
+    const group = await Promise.all(Array.from({ length: maxConnPerIp }, () => new TestClient(server, { ip }).open()));
+    for (const c of group) {
+      c.send('join', { code: 'KXQF', name: 'Gast', token: 'x'.repeat(24) }); // a room and token from before
+      assert.equal((await c.waitType('error')).code, ERR.ROOM_NOT_FOUND);
+    }
+    group[0].send('create', { game: 'tag', name: 'Host' });
+    const { room } = await group[0].waitType('joined');
+    group[1].send('join', { code: room.code === 'KXQF' ? 'KXQG' : 'KXQF', name: 'Gast' });
+    assert.equal((await group[1].waitType('error')).code, ERR.ROOM_NOT_FOUND, 'a typing error is still fine');
+    group[1].send('join', { code: room.code, name: 'Gast' });
+    assert.equal((await group[1].waitType('joined')).room.code, room.code);
+    for (const c of group) c.close();
+  } finally {
+    await server.close();
+  }
+});
+
 test('after many wrong codes only a session token still gets in', async () => {
-  const server = await startTestServer();
+  const server = await startTestServer({ maxConnPerIp: 2 });
   try {
     const host = await createRoom(server, 'Host');
     const ip = '192.0.2.10';
@@ -149,7 +171,7 @@ test('after many wrong codes only a session token still gets in', async () => {
       const m = await c.waitFor((x) => x.t === 'error' || x.t === 'joined');
       return m.code ?? m.t;
     };
-    for (let i = 0; i <= JOIN_LIMITS.burst; i++) assert.equal(await answer({ code: wrong }), ERR.ROOM_NOT_FOUND);
+    for (let i = 0; i <= server.rooms.ipLimiter.missBurst; i++) assert.equal(await answer({ code: wrong }), ERR.ROOM_NOT_FOUND);
     assert.equal(await answer({ code: wrong }), ERR.JOIN_LIMITED);
     assert.equal(await answer({ code: host.code }), ERR.JOIN_LIMITED, 'the same answer for a right code');
     assert.equal(await answer({ code: host.code, token: guest.token }), 'joined');

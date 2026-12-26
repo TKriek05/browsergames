@@ -17,6 +17,10 @@ export class TokenBucket {
     this.tokens -= n;
     return true;
   }
+
+  isFull(now = Date.now()) {
+    return this.tokens + ((now - this.last) / 1000) * this.rate >= this.burst;
+  }
 }
 
 // Per-connection limits (messages per second).
@@ -40,9 +44,10 @@ export function createConnLimiter(now = Date.now()) {
 
 // Wrong room codes per address. Typing errors are fine; after a series of them
 // every next one costs a longer wait. Reconnecting with a session token is
-// never blocked (see RoomManager.join).
+// never blocked (see RoomManager.join). After a restart every open page asks for
+// its old room once, so a whole group behind one address has to fit.
 export const JOIN_LIMITS = {
-  burst: 10, // wrong codes in a row without a wait
+  spare: 10, // wrong codes in a row without a wait, on top of one per allowed connection
   perMinute: 2,
   firstWaitMs: 10_000, // doubles every time …
   maxWaitMs: 15 * 60_000, // … up to this
@@ -57,6 +62,7 @@ export class IpLimiter {
     this.maxRoomsPerIp = maxRoomsPerIp;
     this.connectPerMinute = connectPerMinute;
     this.roomsPerMinute = roomsPerMinute;
+    this.missBurst = maxConnPerIp + JOIN_LIMITS.spare;
     this.ips = new Map();
   }
 
@@ -67,7 +73,7 @@ export class IpLimiter {
         conns: 0,
         rooms: 0,
         connectBucket: new TokenBucket(this.connectPerMinute / 60, this.connectPerMinute / 2, now),
-        missBucket: new TokenBucket(JOIN_LIMITS.perMinute / 60, JOIN_LIMITS.burst, now),
+        missBucket: new TokenBucket(JOIN_LIMITS.perMinute / 60, this.missBurst, now),
         missWaits: 0, // waits so far
         joinBlockedUntil: 0,
         roomBucket: new TokenBucket(this.roomsPerMinute / 60, Math.ceil(this.roomsPerMinute / 3), now),
@@ -121,7 +127,7 @@ export class IpLimiter {
   // Forget IPs without connections or rooms that have been quiet for a while.
   sweep(now = Date.now(), idleMs = 10 * 60_000) {
     for (const [ip, e] of this.ips) {
-      const waiting = e.missWaits > 0 && now - e.joinBlockedUntil <= JOIN_LIMITS.forgetMs;
+      const waiting = !e.missBucket.isFull(now) || (e.missWaits > 0 && now - e.joinBlockedUntil <= JOIN_LIMITS.forgetMs);
       if (e.conns === 0 && e.rooms === 0 && !waiting && now - e.lastSeen > idleMs) this.ips.delete(ip);
     }
   }
