@@ -7,7 +7,7 @@ import { C2S, S2C, BIN, CLOSE } from '../../../shared/messages.js';
 import { ByteReader, PAD_BYTES } from '../../../shared/binary.js';
 
 // Close codes after which reconnecting makes no sense.
-const FATAL_CLOSES = new Set([CLOSE.VERSION, CLOSE.KICKED, CLOSE.REPLACED]);
+const FATAL_CLOSES = new Set([CLOSE.VERSION, CLOSE.KICKED, CLOSE.REPLACED, CLOSE.PAD_ENDED]);
 
 export class Net {
   constructor(url = defaultUrl()) {

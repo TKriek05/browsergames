@@ -16,6 +16,7 @@ import { rgb } from '../../js/gl/mesh.js';
 import { drawText } from '../../js/core/hudtext.js';
 import { createTumbleScene } from './scene.js';
 import { drawHud, drawFallback } from './hud.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480,
@@ -24,7 +25,7 @@ export const meta = {
   gl: true,
   step: TB.DT,
   keys: { ...DEFAULT_KEYS, B: ['ShiftLeft', 'ShiftRight', 'KeyK'] },
-  touchButtons: [{ label: 'SPRING', bit: BTN.A }, { label: 'DUW', bit: BTN.B }],
+  touchButtons: PADS.tumble.buttons,
 };
 
 const KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'fx', 'fy', 'k', 'stun', 'cool', 'air', 'jb', 'plat', 'cp', 'bits', 'lane'];

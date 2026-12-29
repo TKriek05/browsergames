@@ -5,8 +5,9 @@ import { createArcadeCore, ARCADE_PHASE, isConnected } from '../common/arcade.js
 import { drawText } from '../../js/core/hudtext.js';
 import { createFx } from '../../js/core/fx.js';
 import { createSharpLayer } from '../../js/core/canvas.js';
+import { PADS } from '../../../shared/pads.js';
 
-export const meta = { width: 320, height: 180, pixelated: false, step: 1 / 30, touchButtons: [] };
+export const meta = { width: 320, height: 180, pixelated: false, step: 1 / 30, touchButtons: PADS.snake.buttons };
 
 const SHADOW = '#14240f';
 

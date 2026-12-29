@@ -20,6 +20,7 @@ import { createPaintScene } from './scene.js';
 import { createPaintHud, createFallback2D } from './hud.js';
 import { createControls } from './controls.js';
 import { drawPowerHud } from './powers.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480,
@@ -27,9 +28,7 @@ export const meta = {
   pixelated: false,
   gl: true,
   step: PB_PHYS.DT,
-  touchButtons: [
-    { label: 'BUK', bit: BTN.Y }, { label: 'LAAD', bit: BTN.B }, { label: 'SPRING', bit: BTN.X }, { label: 'VUUR', bit: BTN.A },
-  ],
+  touchButtons: PADS.paintball.buttons,
   keys: {
     up: ['KeyW', 'ArrowUp'],
     down: ['KeyS', 'ArrowDown'],

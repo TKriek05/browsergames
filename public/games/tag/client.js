@@ -8,13 +8,14 @@ import { ByteWriter, encodeInput, quantizeAxis } from '../../../shared/binary.js
 import { SnapshotBuffer, lerp } from '../../js/core/interp.js';
 import { Predictor } from '../../js/core/predict.js';
 import { createRenderer } from './render.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 320,
   height: 180,
   pixelated: true,
   step: TAG_PHYS.DT, // same fixed step as the server simulation
-  touchButtons: [], // joystick only
+  touchButtons: PADS.tag.buttons, // joystick only
 };
 
 const PHASE = { COUNTDOWN: 0, PLAY: 1, END: 2 };

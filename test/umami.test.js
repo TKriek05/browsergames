@@ -127,3 +127,18 @@ test('the HTML ETag differs with and without config; assets stay the same', asyn
   const js = await fetch(`${on.base}/js/hub.js`);
   assert.equal(js.headers.get('content-security-policy'), null);
 });
+
+test('the phone controller page /pad: strict CSP, no Umami even with config, no inline code', async () => {
+  const res = await fetch(`${on.base}/pad`);
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.ok(!html.includes('stats.example.test') && !html.includes('data-website-id'), 'no statistics on /pad');
+  assert.ok(html.includes('/v/umamion/public/js/pad.js'), 'build id injected');
+  assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(html), 'no inline script');
+  assert.ok(!/\sstyle=/.test(html), 'no inline style');
+  const policy = csp(res);
+  assert.deepEqual(policy['style-src'], ["'self'"]);
+  assert.deepEqual(policy['script-src'], ["'self'"], 'the Umami host is not even allowed here');
+  assert.ok(!policy['connect-src'].includes(URL_));
+  assert.equal(res.headers.get('referrer-policy'), 'same-origin');
+});

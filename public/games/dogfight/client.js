@@ -22,6 +22,7 @@ import { createDogHud, createDogFallback } from './hud.js';
 import { drawOverlay } from './overlay.js';
 import { createBullets } from './bullets.js';
 import { createMouseStick } from './controls.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480,
@@ -38,7 +39,7 @@ export const meta = {
     B: ['ShiftLeft', 'ShiftRight', 'KeyK'],
     X: ['KeyE', 'KeyL', 'KeyR'],
   },
-  touchButtons: [{ label: 'VUUR', bit: BTN.A }, { label: 'ROL', bit: BTN.B }, { label: 'RAKET', bit: BTN.X }],
+  touchButtons: PADS.dogfight.buttons,
 };
 
 const FEED_S = 5;
