@@ -1,0 +1,86 @@
+// Umami statistics on the server side: off without config (no script tag, no
+// CSP change), on with config (one script tag, the one Umami host in the CSP).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startTestServer } from './helpers.js';
+import { umamiConfig } from '../server/config.js';
+import { securityHeaders, umamiTag } from '../server/http.js';
+
+const ID = '0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b';
+const URL_ = 'https://stats.example.test';
+
+let off;
+let on;
+before(async () => {
+  off = await startTestServer({ buildId: 'umamioff', umami: null });
+  on = await startTestServer({ buildId: 'umamion', umami: umamiConfig(URL_, ID) });
+});
+after(() => {
+  off.close();
+  on.close();
+});
+
+const csp = (res) => Object.fromEntries(res.headers.get('content-security-policy').split('; ').map((d) => {
+  const [name, ...rest] = d.split(' ');
+  return [name, rest];
+}));
+
+test('umamiConfig needs both a valid URL and a website id', () => {
+  assert.equal(umamiConfig('', ''), null);
+  assert.equal(umamiConfig(URL_, ''), null);
+  assert.equal(umamiConfig('', ID), null);
+  assert.equal(umamiConfig(URL_, 'not-a-uuid'), null);
+  assert.equal(umamiConfig('javascript:alert(1)', ID), null);
+  assert.equal(umamiConfig('stats.example.test', ID), null);
+  assert.equal(umamiConfig('https://user:pw@stats.example.test', ID), null);
+  assert.deepEqual(umamiConfig(`${URL_}/`, ID.toUpperCase()), { origin: URL_, script: `${URL_}/script.js`, websiteId: ID });
+  assert.deepEqual(umamiConfig(`${URL_}/umami/`, ID), { origin: URL_, script: `${URL_}/umami/script.js`, websiteId: ID });
+});
+
+test('without config: no script tag and the CSP is unchanged', async () => {
+  const res = await fetch(`${off.base}/`);
+  const html = await res.text();
+  assert.ok(!html.includes('<!--umami-->'), 'placeholder is removed');
+  assert.ok(!/data-website-id|script\.js/.test(html));
+  assert.equal(html.match(/<script\b/g).length, 1, 'only the hub module');
+  const c = csp(res);
+  assert.deepEqual(c['script-src'], ["'self'"]);
+  assert.ok(!c['connect-src'].some((s) => s.includes('example.test')));
+  assert.equal(umamiTag({ umami: null }), '');
+});
+
+test('with config: one external script tag with the right attributes', async () => {
+  const html = await (await fetch(`${on.base}/`)).text();
+  const tags = html.match(/<script\b[^>]*>/g);
+  assert.equal(tags.length, 2);
+  const tag = tags.find((t) => t.includes('data-website-id'));
+  assert.ok(tag.startsWith('<script defer '));
+  assert.ok(tag.includes(`src="${URL_}/script.js"`));
+  assert.ok(tag.includes(`data-website-id="${ID}"`));
+  for (const attr of ['data-auto-track', 'data-do-not-track', 'data-exclude-search', 'data-exclude-hash']) {
+    assert.ok(tag.includes(`${attr}="true"`), attr);
+  }
+  // No inline code: the tag is empty and the hub module is still there.
+  assert.ok(html.includes(`${tag}</script>`));
+  assert.ok(html.includes('/v/umamion/public/js/hub.js'));
+});
+
+test('with config: only that Umami host is added to script-src and connect-src', async () => {
+  const res = await fetch(`${on.base}/`);
+  const c = csp(res);
+  assert.deepEqual(c['script-src'], ["'self'", URL_]);
+  assert.equal(c['connect-src'].at(-1), URL_);
+  assert.equal(c['connect-src'].filter((s) => s.includes('example.test')).length, 1);
+  for (const d of ['default-src', 'style-src', 'img-src']) assert.ok(!c[d].includes(URL_), d);
+  // Same helper, same result.
+  const headers = securityHeaders({ headers: { host: 'x' } }, { allowedOrigins: [], umami: umamiConfig(URL_, ID) });
+  assert.match(headers['Content-Security-Policy'], /script-src 'self' https:\/\/stats\.example\.test;/);
+});
+
+test('the HTML ETag differs with and without config; assets stay the same', async () => {
+  const a = await fetch(`${off.base}/`);
+  const b = await fetch(`${on.base}/`);
+  assert.notEqual(a.headers.get('etag').replace('umamioff', ''), b.headers.get('etag').replace('umamion', ''));
+  const js = await fetch(`${on.base}/js/hub.js`);
+  assert.equal(js.headers.get('content-security-policy'), null);
+});

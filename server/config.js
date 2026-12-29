@@ -56,6 +56,18 @@ function buildId() {
   return `${prefix}-${contentHash()}`;
 }
 
+// Cookieless Umami statistics: only when both UMAMI_URL and UMAMI_WEBSITE_ID
+// are set and valid, otherwise null (no script, no CSP change). The URL may
+// carry a path prefix; the script is <url>/script.js.
+export function umamiConfig(url, websiteId) {
+  if (!url || !websiteId) return null;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(websiteId)) return null;
+  const parsed = URL.parse(url);
+  if (!parsed || !['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) return null;
+  const base = parsed.origin + parsed.pathname.replace(/\/+$/, '');
+  return { origin: parsed.origin, script: `${base}/script.js`, websiteId: websiteId.toLowerCase() };
+}
+
 export function loadConfig(overrides = {}) {
   return {
     port: int(env.PORT, 3000),
@@ -78,6 +90,8 @@ export function loadConfig(overrides = {}) {
     // request comes from 127.0.0.1 (nginx on the same machine).
     trustProxy: ['always', 'never', 'loopback'].includes(env.TRUST_PROXY) ? env.TRUST_PROXY : 'loopback',
     logLevel: env.LOG_LEVEL || 'info',
+    // { origin, script, websiteId } or null = no statistics at all.
+    umami: umamiConfig(env.UMAMI_URL, env.UMAMI_WEBSITE_ID),
     buildId: buildId(),
     // Long-lived caching of /v/<build>/ assets. Off in development: there the
     // build id is computed once at start, while public/ files keep changing.
