@@ -54,6 +54,8 @@ test('parseJson reports version mismatches separately', () => {
 test('parseBinary only accepts input frames of the right version', () => {
   assert.equal(parseBinary(Buffer.from([1, PROTOCOL_VERSION, 0, 0])).ok, true);
   assert.equal(parseBinary(Buffer.from([2, PROTOCOL_VERSION, 0, 0])).ok, false, 'clients may not send snapshots');
+  assert.equal(parseBinary(Buffer.from([3, PROTOCOL_VERSION, 0, 0, 0, 0, 0])).ok, true, 'phone controller state');
+  assert.equal(parseBinary(Buffer.from([4, PROTOCOL_VERSION, 0, 0, 0, 0, 0])).ok, false, 'clients may not send PAD_OUT');
   assert.equal(parseBinary(Buffer.from([1, 99])).reason, 'version');
   assert.equal(parseBinary(Buffer.alloc(1000)).ok, false);
 });

@@ -44,6 +44,7 @@ function isPlainData(v, depth) {
 
 const playerId = () => pattern(/^p\d{1,6}$/);
 const token = () => pattern(/^[A-Za-z0-9_-]{24}$/);
+const padToken = () => pattern(/^[A-Za-z0-9_-]{22}$/);
 const gameId = () => pattern(/^[a-z0-9]{2,16}$/);
 
 // --- Schemas per message type ---------------------------------------------------
@@ -77,6 +78,10 @@ const SCHEMAS = {
   [C2S.INPUT]: { data: data() },
   [C2S.REACT]: { r: int(0, REACTIONS.length - 1) },
   [C2S.PING]: { c: num() },
+  [C2S.PAD_TOKEN]: {},
+  [C2S.PAD_PAIR]: { token: optional(padToken()), resume: optional(token()) },
+  [C2S.PAD_UNPAIR]: {},
+  [C2S.PAD_LEAVE]: {},
 };
 
 // Lobby actions share a stricter rate limit bucket.
@@ -84,6 +89,7 @@ export const LOBBY_TYPES = new Set([
   C2S.CREATE, C2S.JOIN, C2S.READY, C2S.NAME, C2S.COLOR, C2S.ROLE, C2S.SETTINGS,
   C2S.ADD_BOT, C2S.REMOVE_BOT, C2S.BOT_LEVEL, C2S.FILL_BOTS, C2S.KICK, C2S.START, C2S.TO_LOBBY,
   C2S.GAME, C2S.PARTY, C2S.DRAW, C2S.VOTE,
+  C2S.PAD_TOKEN, C2S.PAD_PAIR, C2S.PAD_UNPAIR, C2S.PAD_LEAVE,
 ]);
 
 // Result: { ok: true, msg } | { ok: false, reason, version? }
@@ -109,7 +115,8 @@ export function parseJson(raw) {
   return { ok: true, msg };
 }
 
-// Binary frames: only realtime input is accepted from clients.
+// Binary frames: only realtime input (laptop) and controller state (phone) are
+// accepted from clients; RoomManager.handleBinary checks who may send which.
 // Result: { ok: true, type, reader } with the header consumed.
 export function parseBinary(buf) {
   if (buf.length < 2 || buf.length > 256) return { ok: false, reason: 'bad size' };
@@ -117,7 +124,7 @@ export function parseBinary(buf) {
   const type = reader.u8();
   const version = reader.u8();
   if (version !== PROTOCOL_VERSION) return { ok: false, reason: 'version', version };
-  if (type !== BIN.INPUT) return { ok: false, reason: 'unknown binary type' };
+  if (type !== BIN.INPUT && type !== BIN.PAD_IN) return { ok: false, reason: 'unknown binary type' };
   return { ok: true, type, reader };
 }
 

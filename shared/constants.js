@@ -6,7 +6,7 @@ export const APP_VERSION = '0.1.0';
 
 // Bump whenever the wire format changes. A client with another version gets
 // a friendly "please refresh" message instead of weird bugs.
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 
 // ---------------------------------------------------------------------------
 // Rooms
@@ -33,6 +33,13 @@ export const HEARTBEAT_INTERVAL_MS = 25_000; // WS ping frames (Cloudflare drops
 export const CLIENT_PING_INTERVAL_MS = 2_000; // app-level ping for the latency indicator + clock sync
 export const RECONNECT_BACKOFF_MS = [300, 800, 1500, 2500, 4000, 5000];
 export const RECONNECT_GIVE_UP_MS = 90_000;
+
+// Phone as controller: the phone is an extra input source of the laptop.
+export const PAD_TOKEN_TTL_MS = 120_000; // a pairing token (QR) is valid this long, once
+export const PAD_TOKEN_REFRESH_MS = 100_000; // the laptop asks for a fresh one while the QR is open
+export const PAD_HEARTBEAT_MS = 500; // the phone repeats its state this often
+export const PAD_STALE_MS = 1_500; // the laptop drops the phone state after this long without news
+export const PAD_SEND_MIN_MS = 25; // the phone sends at most 40 states per second (conn limit is 60/s)
 
 // ---------------------------------------------------------------------------
 // Simulation

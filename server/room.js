@@ -13,14 +13,16 @@ import { encode } from './protocol.js';
 import { serverNow } from './clock.js';
 import { GameLoop } from './gameloop.js';
 import { partyMethods } from './room-party.js';
+import { padMethods } from './room-pad.js';
 
 const KICK_BAR_MS = 5 * 60_000; // a kicked player cannot rejoin this room for this long
 
 const newToken = () => randomBytes(18).toString('base64url'); // 24 chars
 
 export class Room {
-  constructor({ code, gameId, registry, creatorIp, timing, log, onEmptyTick }) {
+  constructor({ code, gameId, registry, creatorIp, timing, log, onEmptyTick, pads = null }) {
     this.code = code;
+    this.pads = pads; // PadRegistry (phone as controller, room-pad.js)
     this.registry = registry;
     this.gameId = null;
     this.meta = null;
@@ -230,6 +232,7 @@ export class Room {
 
   _botTakeover(player) {
     this._unbind(player);
+    this.padRelease(player, 'left');
     player.isBot = true;
     player.botLevel = 'normal';
     player.token = null;
@@ -241,6 +244,7 @@ export class Room {
 
   _remove(player) {
     this._unbind(player);
+    this.padRelease(player, 'left');
     this.players = this.players.filter((p) => p !== player);
     if (player.role === 'player') this._gameHook('onLeave', player);
     if (player.id === this.hostId) this._migrateHost();
@@ -272,6 +276,7 @@ export class Room {
     if (host && !host.connected && this.hostLostAt && now - this.hostLostAt > hostMigrateDelayMs) {
       if (this.connectedHumans().length > 0) this._migrateHost();
     }
+    this.padUpdate(now);
     if (this.emptySince && now - this.emptySince > emptyRoomTtlMs) return true;
     if (now - this.lastActivity > idleRoomTtlMs) return true;
     return false;
@@ -596,7 +601,9 @@ export class Room {
     this.roomUpdateQueued = true;
     setImmediate(() => {
       this.roomUpdateQueued = false;
-      if (this.state !== 'closed') this.broadcast(S2C.ROOM, { room: this.publicState() });
+      if (this.state === 'closed') return;
+      this.broadcast(S2C.ROOM, { room: this.publicState() });
+      this.padInfoAll(); // the phones only get their own small summary
     });
   }
 
@@ -636,6 +643,7 @@ export class Room {
     this.loop.stop();
     this._disposeGame();
     this.state = 'closed';
+    for (const p of this.players) this.padRelease(p, 'closed');
     for (const p of this.players) {
       const conn = p.conn;
       this._unbind(p);
@@ -646,3 +654,4 @@ export class Room {
 }
 
 Object.defineProperties(Room.prototype, Object.getOwnPropertyDescriptors(partyMethods));
+Object.defineProperties(Room.prototype, Object.getOwnPropertyDescriptors(padMethods));

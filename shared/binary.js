@@ -98,6 +98,36 @@ export function decodeInput(reader, out) {
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// Phone controller packet (7 bytes), phone -> server (PAD_IN) and passed on
+// unchanged to the laptop (PAD_OUT):
+// [u8 type][u8 version][u8 seq][u16 buttons][i8 ax][i8 ay]
+// ---------------------------------------------------------------------------
+export const PAD_BYTES = 7;
+export const PAD_BUTTON_MASK = 0x7f; // BTN.A … BTN.START
+
+export function encodePad(w, type, seq, buttons, ax, ay) {
+  w.reset();
+  w.u8(type).u8(PROTOCOL_VERSION).u8(seq & 0xff).u16(buttons & PAD_BUTTON_MASK);
+  w.i8(axisToI8(ax)).i8(axisToI8(ay));
+  return w.toBytes();
+}
+
+// Header already consumed. Returns false if the packet is malformed.
+export function decodePad(reader, out) {
+  if (reader.remaining !== PAD_BYTES - 2) return false;
+  out.seq = reader.u8();
+  out.buttons = reader.u16() & PAD_BUTTON_MASK;
+  out.ax = i8ToAxis(reader.i8());
+  out.ay = i8ToAxis(reader.i8());
+  return true;
+}
+
+// u8 sequence numbers (phone packets) wrap too.
+export function seq8Newer(a, b) {
+  return ((a - b + 0x80) & 0xff) - 0x80 > 0;
+}
+
 // Quantize an axis exactly like the wire does, so prediction uses the same value.
 export function quantizeAxis(v) {
   return i8ToAxis(axisToI8(v));
