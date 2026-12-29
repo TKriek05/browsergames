@@ -102,8 +102,9 @@ export function gameEnded(session, end) {
   }
 }
 
-// The host's party mode, once per room and on every change. The room code is
-// only kept here to notice another room; it is never sent.
+// The host's party mode, once per room and on every change, counted per page
+// load (a reload reports it again). The room code is only kept here to notice
+// another room; it is never sent.
 let lastMode = null;
 let lastRoom = null;
 export function partyMode(session) {

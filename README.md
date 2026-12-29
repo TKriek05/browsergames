@@ -174,7 +174,8 @@ test/              node --test
 - **Statistieken (optioneel):** met `UMAMI_URL` en `UMAMI_WEBSITE_ID` laadt de pagina het script van de eigen
   [Umami](https://umami.is) (cookieloos, respecteert Do Not Track, zonder `?room=` en `#` in de URL). Alleen die host
   komt erbij in de CSP. Naast paginaweergaven stuurt de host anonieme events: `game_start` (game, spelers, bots,
-  party-modus), `game_end` (game, spelers, duur in seconden, afgemaakt ja/nee) en `party_mode`. Nooit namen,
+  party-modus), `game_end` (game, spelers, duur in seconden, afgemaakt ja/nee) en `party_mode` (per
+  paginalading: na herladen door de host telt dezelfde modus opnieuw). Nooit namen,
   kamercodes, tokens, chat of spelinhoud (`public/js/core/stats.js`, getest in `test/stats.test.js`).
 
 ### Een bordspel toevoegen

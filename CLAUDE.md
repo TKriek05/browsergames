@@ -82,7 +82,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - Events alleen via `public/js/core/stats.js` (`track`, `gameStarted`, `gameEnded`, `partyMode`, aangeroepen in
   `hub.js`): `game_start { game, players, bots, mode }`, `game_end { game, players, duur, afgemaakt }`,
   `party_mode { mode }`. Een vaste lijst velden per event, alleen korte id's, kleine getallen en `ja`/`nee`. Alleen de
-  host meldt een spel (één keer per potje). Doet niets zonder `window.umami` en gooit nooit.
+  host meldt een spel (één keer per potje).
+  `party_mode` telt per paginalading: één keer per kamer en bij elke wijziging, dus opnieuw als de host herlaadt. Doet niets zonder `window.umami` en gooit nooit.
 - **Nooit** namen, kamercodes, sessietokens, chat, instellingen of spelinhoud meesturen. Nieuw event of veld = eerst in
   `EVENTS` in `stats.js` en in `test/stats.test.js`.
 
