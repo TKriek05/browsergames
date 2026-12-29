@@ -317,7 +317,8 @@ De app kan cookieloze statistieken naar de eigen Umami sturen. Standaard staat d
    UMAMI_URL=https://stats.kriekies.online
    UMAMI_WEBSITE_ID=<website-id>
    ```
-3. `pm2 reload timons-arcade`.
+3. `pm2 reload timons-arcade`: de app leest `.env` zelf in bij het starten, dus dit is genoeg. Draai je hem met het
+   systemd-voorbeeld in plaats van pm2, dan `systemctl restart timons-arcade` (als root).
 4. Controleer: `curl -sI https://games.tkriek.dev | grep -i content-security` toont de Umami-host in `script-src`
    en `connect-src`, en de pagina bevat `<script defer src="https://stats.kriekies.online/script.js" …>`.
 

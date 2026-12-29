@@ -73,8 +73,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 ## Statistieken (Umami)
 
 - Alleen met `UMAMI_URL` én `UMAMI_WEBSITE_ID` in `.env` (`umamiConfig` in `server/config.js`, ongeldig = uit; alleen
-  `https:`, `http:` mag alleen voor localhost/127.0.0.1/[::1]). Zonder beide: geen script, geen CSP-wijziging, geen verzending (dev en tests dus nooit). Half ingevuld of
-  afgewezen: één waarschuwing bij het starten (`umamiWarning`), nooit met de waarde erin.
+  `https:`, `http:` mag alleen voor localhost/127.0.0.1/[::1]). Zonder beide: geen script, geen CSP-wijziging, geen
+  verzending (dev en tests dus nooit). Half ingevuld of afgewezen: één waarschuwing bij het starten (`umamiWarning`), nooit met de waarde erin.
 - `server/http.js` vervangt `<!--umami-->` in `index.html` door één extern `<script defer>` (`umamiTag`) met
   `data-website-id`, `data-auto-track`, `data-do-not-track`, `data-exclude-search` en `data-exclude-hash` (de URL bevat
   `?room=<code>`: die mag nooit mee). Alleen die ene Umami-origin komt in `script-src` en `connect-src`. De HTML-ETag
@@ -83,7 +83,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   `hub.js`): `game_start { game, players, bots, mode }`, `game_end { game, players, duur, afgemaakt }`,
   `party_mode { mode }`. Een vaste lijst velden per event, alleen korte id's, kleine getallen en `ja`/`nee`. Alleen de
   host meldt een spel (één keer per potje).
-  `party_mode` telt per paginalading: één keer per kamer en bij elke wijziging, dus opnieuw als de host herlaadt. Doet niets zonder `window.umami` en gooit nooit.
+  `party_mode` telt per paginalading: één keer per kamer en bij elke wijziging, dus opnieuw als de host herlaadt.
+  Doet niets zonder `window.umami` en gooit nooit.
 - **Nooit** namen, kamercodes, sessietokens, chat, instellingen of spelinhoud meesturen. Nieuw event of veld = eerst in
   `EVENTS` in `stats.js` en in `test/stats.test.js`.
 
@@ -341,8 +342,8 @@ clientmodule, tests. Ingewikkelder besturing: een entry in `shared/controls.js`.
 
 - Na elke wijziging: `npm test`. Bij netcode-wijzigingen ook `botclients.js --chaos`.
 - Browser: geen console-errors/warnings in Chrome, Firefox, Safari (ook iOS). Enige uitzondering: de netwerkfout die de
-  browser zelf logt als een adblocker het Umami-script of `/api/send` blokkeert (of Umami daar geen CORS geeft). Toetsenbord moet overal werken,
-  focus zichtbaar, `prefers-reduced-motion` respecteren (geen shake, minder deeltjes).
+  browser zelf logt als een adblocker het Umami-script of `/api/send` blokkeert (of Umami daar geen CORS geeft).
+  Toetsenbord moet overal werken, focus zichtbaar, `prefers-reduced-motion` respecteren (geen shake, minder deeltjes).
 - Performance: geen allocaties in hot loops, pools voor deeltjes/kogels, offscreen canvas voor vaste lagen.
   Server logt elke minuut de tick-duur.
 - Werk fase voor fase en commit per fase met een duidelijke boodschap.
