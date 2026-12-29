@@ -317,6 +317,7 @@ function speedAfter(C, i, n) {
 
 test('course tour and header: the course index fits, box ids fit a byte, tour draws 3 different, alles plays all', () => {
   assert.ok(TUMBLE_COURSES.length <= 16, 'four bits in the phase byte');
+  assert.ok(TUMBLE_COURSES.length <= 7, "'alles': num and total have three bits each");
   const w = new ByteWriter(16);
   for (let i = 0; i < 16; i++) {
     for (const ph of [ARCADE_PHASE.COUNTDOWN, ARCADE_PHASE.END]) {
