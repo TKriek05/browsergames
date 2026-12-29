@@ -1,0 +1,32 @@
+/* Phone as controller on the laptop: the pairing block (lobby + in-game
+   overlay) and the HUD button. Warm yellow on purpose, so it never looks
+   like the cyan/white invite QR for friends. */
+.padlink {
+  display: grid; justify-items: start; gap: 8px; max-width: 420px;
+  padding: 12px 14px; border: 2px dashed var(--yellow); border-radius: var(--radius-sm);
+  background: rgba(255, 225, 77, 0.06);
+}
+.padlink__title { margin: 0; font-size: 1rem; color: var(--yellow); }
+.padlink__status { margin: 0; }
+.padlink__status[data-state="on"]::before { content: '● '; color: var(--green); }
+.padlink__status[data-state="lost"]::before { content: '● '; color: var(--yellow); }
+.padlink__warn { margin: 0; font-weight: 600; font-size: 0.9rem; }
+.qr--pad { border: 4px solid var(--yellow); }
+.lobby__qr-title { margin: 0; font-size: 1rem; }
+
+.btn--pad[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
+
+.pad-toggle { position: relative; }
+.pad-toggle[data-pad="on"]::after,
+.pad-toggle[data-pad="lost"]::after {
+  content: ''; position: absolute; right: 3px; top: 3px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green);
+}
+.pad-toggle[data-pad="lost"]::after { background: var(--yellow); }
+
+.pad-overlay { width: min(340px, calc(100% - 24px)); padding-top: 12px; }
+.pad-overlay .padlink { border: 0; padding: 0; background: none; }
+.pad-overlay__close { position: absolute; right: 10px; top: 10px; }
+
+/* A touch laptop with a paired phone: the phone is the controller. */
+.view--game[data-pad="on"] .touch { display: none; }

@@ -12,6 +12,7 @@ export class Session {
     this.pending = null; // { resolve, reject } for create/join
     this.handlers = new Map();
     this.lastStart = null;
+    this.pad = { paired: false, connected: false }; // phone controller of this player
   }
 
   on(type, fn) {
@@ -90,6 +91,14 @@ export class Session {
     net.on(S2C.END, (msg) => this.emit('end', msg));
     net.on(S2C.REACT, (msg) => this.emit('react', msg));
     net.on(S2C.NOTICE, (msg) => this.emit('notice', msg));
+    // Phone as controller: pairing state, QR tokens and the phone's input.
+    net.on(S2C.PAD_STATE, (msg) => {
+      const prev = this.pad;
+      this.pad = { paired: !!msg.paired, connected: !!msg.connected };
+      this.emit('padState', { ...this.pad, prev, replaced: !!msg.replaced });
+    });
+    net.on(S2C.PAD_TOKEN, (msg) => this.emit('padToken', msg));
+    net.on('pad', (state) => this.emit('pad', state));
     net.on('status', ({ status, code }) => {
       if (status === 'failed' && code === CLOSE.KICKED) this._forget();
     });
@@ -136,6 +145,10 @@ export class Session {
     this.room = null;
     this.me = null;
     this.lastStart = null;
+    if (this.pad.paired) {
+      this.pad = { paired: false, connected: false };
+      this.emit('padState', { ...this.pad, prev: { paired: true }, replaced: false });
+    }
   }
 
   send(type, payload) {

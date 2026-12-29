@@ -1,7 +1,9 @@
-// Unified input: keyboard, gamepad and on-screen touch controls produce one
+// Unified input: keyboard, gamepad, on-screen touch controls and a paired
+// phone (setRemote, see docs/plan-telefooncontroller.md) produce one
 // state object { ax, ay, buttons, aim, rx, ry } that games sample every fixed
 // tick. rx/ry is the gamepad's right stick (aiming); it is not sent as is.
 import { BTN } from '../../../shared/messages.js';
+import { PAD_STALE_MS } from '../../../shared/constants.js';
 
 // Default mapping (event.code = physical key, so it works on AZERTY too).
 export const DEFAULT_KEYS = {
@@ -23,6 +25,9 @@ export class Input {
     this.down = new Set();
     this.tapped = new Set(); // keys pressed since the last sample (a quick tap between two ticks still counts)
     this.touch = { ax: 0, ay: 0, buttons: 0 };
+    // Phone controller: latest state, buttons that were on since the last
+    // sample (a quick tap between two ticks still counts) and when it came.
+    this.remote = { ax: 0, ay: 0, buttons: 0, tapped: 0, at: 0 };
     this.state = { ax: 0, ay: 0, buttons: 0, aim: 0, rx: 0, ry: 0 };
     this.lastSource = 'keyboard';
 
@@ -67,6 +72,17 @@ export class Input {
     this.touch.ay = ay;
     this.touch.buttons = buttons;
     this.lastSource = 'touch';
+  }
+
+  // Called with every state the paired phone sends (via the server).
+  setRemote(ax, ay, buttons) {
+    const r = this.remote;
+    r.ax = ax;
+    r.ay = ay;
+    r.buttons = buttons;
+    r.tapped |= buttons;
+    r.at = performance.now();
+    if (buttons || ax || ay) this.lastSource = 'phone';
   }
 
   // Sample all sources. Returns the same (reused) object every call.
@@ -120,6 +136,20 @@ export class Input {
       ay = this.touch.ay;
     }
     buttons |= this.touch.buttons;
+
+    // Phone: buttons OR'd in, its stick wins when it is off centre. No news
+    // for a while (phone gone without a goodbye): treat it as released.
+    const r = this.remote;
+    if (r.at && performance.now() - r.at > PAD_STALE_MS) {
+      r.ax = r.ay = r.buttons = r.tapped = 0;
+      r.at = 0;
+    }
+    if (r.ax || r.ay) {
+      ax = r.ax;
+      ay = r.ay;
+    }
+    buttons |= r.buttons | r.tapped;
+    r.tapped = 0;
 
     // Keep diagonal speed equal to straight speed.
     const len = Math.hypot(ax, ay);
