@@ -81,6 +81,7 @@ export function scenery(m, C, theme) {
       }
     }
   } else if (C.id === 'ijs') glacier(m, C, theme, rnd);
+  else if (C.id === 'jungle') jungle(m, C, theme, rnd);
 }
 
 // Snow banks along the icy water, snow-capped peaks, pines, an igloo and drifting floes.
@@ -112,4 +113,39 @@ function glacier(m, C, theme, rnd) {
     const s = rnd() < 0.5 ? -1 : 1;
     m.color('#f4fbff').orientedBox(s * (9 + rnd() * 6), theme.pitZ - 0.2, -rnd() * len, 2 + rnd() * 3, 0.5, 1.5 + rnd() * 2, rnd() * 3);
   }
+}
+
+// Jungle banks with trees and ferns, ruined columns, a stepped temple at the end.
+function jungle(m, C, theme, rnd) {
+  const len = C.length;
+  m.color(theme.ground).box(-60, -7, -len / 2, 88, 4.5, len + 160, { top: '#5f9a42' }).box(60, -7, -len / 2, 88, 4.5, len + 160, { top: '#5f9a42' });
+  for (let i = 0; i < 60; i++) {
+    const s = rnd() < 0.5 ? -1 : 1;
+    const x = s * (18 + rnd() * 40);
+    const y = rnd() * (len + 50) - 10;
+    const h = 7 + rnd() * 9;
+    m.color('#7a5a3a').cylinder(x, -2.5, -y, 0.5 + rnd() * 0.3, h, 6);
+    const g = rnd() < 0.5 ? '#2f7a3a' : '#3f8f3f';
+    m.color(g).sphere(x, h - 2.5, -y, 2.4 + rnd() * 1.4, 7, 4);
+    if (rnd() < 0.5) m.color('#4f9a42').sphere(x + 1.2, h - 3.6, -y + 0.8, 1.6, 6, 4);
+  }
+  for (let i = 0; i < 40; i++) {
+    const s = rnd() < 0.5 ? -1 : 1;
+    m.color('#5aa848').cone(s * (13.5 + rnd() * 6), -2.5, -rnd() * len, 1.2 + rnd(), 1.2 + rnd() * 1.4, 5);
+  }
+  // Broken columns among the trees.
+  for (let i = 0; i < 14; i++) {
+    const s = i % 2 ? -1 : 1;
+    const x = s * (15 + rnd() * 10);
+    const y = rnd() * len;
+    const h = 2 + rnd() * 7;
+    m.color('#b8a888').cylinder(x, -2.5, -y, 1.1, h, 8, { top: '#9a8a6a' });
+    if (rnd() < 0.4) m.color('#a89878').orientedBox(x + 2, -2.5, -y + 1, 1.6, 1.6, 4, rnd() * 3);
+  }
+  // A stepped temple behind the finish.
+  const zt = -(len + 34);
+  for (let i = 0; i < 5; i++) m.color(i % 2 ? '#b8a888' : '#a89878').box(0, -3 + i * 4, zt, 54 - i * 10, 4, 30 - i * 5, { top: '#9a8a6a' });
+  m.color('#3a2f24').box(0, -3, zt + 15.1, 6, 8, 0.2);
+  m.color('#4f9a42');
+  for (let i = 0; i < 10; i++) m.box(-20 + rnd() * 40, 2 + rnd() * 14, zt + 15.2 - rnd() * 2, 0.3, 2 + rnd() * 4, 0.3);
 }

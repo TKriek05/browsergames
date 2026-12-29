@@ -345,3 +345,13 @@ test('Glibbergletsjer: ice has little grip', () => {
   assert.equal(speedAfter(F, F.boxes.findIndex((b) => b.look === 'metal'), 6), TB.RUN);
   assert.ok(speedAfter(I, I.boxes.findIndex((b) => b.ice && !b.P), 6) < TB.RUN * 0.25, 'ice: slow to get going');
 });
+
+test('Junglerunie: the river drags you sideways', () => {
+  const J = buildCourse('jungle', 2);
+  const ri = J.boxes.findIndex((b) => b.cvx);
+  const rb = J.boxes[ri];
+  const s = createRunner(0);
+  Object.assign(s, { x: rb.cx, y: rb.cy, z: rb.z, plat: ri, k: 0 });
+  for (let t = 0; t < 30; t++) stepRunner(s, J, 0, 0, 0);
+  assert.ok(Math.abs(s.x - rb.cvx) < 0.05 && Math.abs(s.x) > 3, `drifted to ${s.x}`);
+});

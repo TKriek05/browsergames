@@ -501,6 +501,7 @@ const entries = [
           { value: 'kasteel', label: 'Kasteel Kantelburcht' },
           { value: 'wolken', label: 'Wolkenparcours' },
           { value: 'ijs', label: 'Glibbergletsjer' },
+          { value: 'jungle', label: 'Junglerunie' },
         ],
         default: 'tour',
       },

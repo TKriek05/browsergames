@@ -53,5 +53,19 @@ export const THEMES = {
     },
     bars: { plough: '#e8423f', icicle: '#bfe9ff', snowmill: '#ffffff', hammer: '#bfe9ff', sweeper: '#e8423f', post: '#4a6a8a' },
   },
+  jungle: {
+    sky: ['#79bfd9', '#f2efc6'], fog: ['#d9e6c2', 70, 220],
+    light: { dir: [-0.5, -1, -0.25], color: '#fff2d0', ambient: '#8fa088' },
+    sun: { dir: [-0.4, 0.45, -0.8], radius: 0.05, top: '#fffbe0', bottom: '#ffd98a' },
+    clouds: { count: 10, color: '#ffffff', shade: '#e4e6cc', seed: 8 },
+    pit: '#3f7f68', pitDeep: '#2b5e4c', pitZ: -6.5, ground: '#4f8a3a',
+    looks: {
+      start: ['#c8a060', '#8a6a3a'], checkpoint: ['#e07b39', '#a4541f'], finish: ['#ffd23e', '#9a7028'],
+      floor: ['#c2b08a', '#8f7d5c'], rope: ['#b08a52', '#6e5230'], river: ['#5aa9a2', '#2f7370'], reed: ['#5f8f3a', '#3f6a28'],
+      mossy: ['#7aa05a', '#5c6a50'], templestep: ['#b8a888', '#8a7a5e'], temple: ['#c2b08a', '#8f7d5c'],
+      ruinwall: ['#a89878', '#7a6a52'], pillar: ['#bcae8e', '#7f6f55'], rail: ['#a89878', '#7a6a52'],
+    },
+    bars: { log: '#7a5232', stonewheel: '#9a9080', totem: '#c0502e', hammer: '#7a5232', sweeper: '#c0502e', windmill: '#9a9080', post: '#5e3c23' },
+  },
 };
 export const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa'];

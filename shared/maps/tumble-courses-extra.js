@@ -46,3 +46,64 @@ export function ijs(B) {
   B.route(0, C.y - 1);
   B.finish(14, { z: 2, look: 'finish' });
 }
+
+// --- Junglerunie: swinging logs, a river that drags you to the edge, temple stairs and totems ---
+export function jungle(B) {
+  const { C } = B;
+  B.checkpoint(14, { look: 'start' });
+  // A narrow rope bridge under three swinging logs.
+  const brY = C.y;
+  B.floor(26, { w: 7, look: 'rope' });
+  const lP = B.period(3.2);
+  const lOff = B.offset(lP);
+  for (let i = 0; i < 3; i++) {
+    B.hazard({ type: HZ.HAMMER, cy: brY + 5 + i * 8, cz: 9.8, L: 8.4, r: 0.8, w: 1.3, amp: 0.15, P: lP, off: lOff + Math.round((i * lP) / 3), look: 'log' });
+  }
+  B.route(0, C.y - 1);
+  B.checkpoint(8, { w: 12 });
+  // A shallow river: the current drags you sideways towards the open edge.
+  const rvY = C.y;
+  const flow = B.sign();
+  B.floor(20, { w: 12, look: 'river', cvx: 3.4 * flow });
+  // Reed only on the upstream bank: downstream the river runs off the edge.
+  B.box({ cx: -flow * 6.35, cy: rvY + 10, hx: 0.35, hy: 10, z: 1.3, th: 2.6, look: 'reed' });
+  B.route(-flow * 2.5, rvY + 10);
+  B.route(-flow * 1.5, C.y - 1);
+  // Stepping stones bobbing in the deeper water.
+  const sP = B.period(2.6);
+  const sOff = B.offset(sP);
+  for (let i = 0; i < 3; i++) {
+    const x = i % 2 ? 2 : -2;
+    B.gap(1.6);
+    B.box({ cx: x, cy: C.y + 1.8, hx: 2, hy: 1.8, z: 0.3, mz: 0.8, P: sP, off: sOff + Math.round((i * sP) / 3), look: 'mossy' });
+    B.route(x, C.y + 1.8);
+    C.y += 3.6;
+  }
+  B.gap(1.6);
+  B.checkpoint(8, { w: 12 });
+  // Temple stairs and a stone wheel rolling over the landing.
+  for (let i = 1; i <= 4; i++) B.floor(2.5, { w: 12, z: i * 0.5, look: 'templestep' });
+  const tY = C.y;
+  B.floor(18, { w: 12, z: 2, look: 'temple' });
+  B.rails(tY, 18, 12, 2, 'ruinwall');
+  B.hazard({ type: HZ.WHEEL, cy: tY + 9, cz: 7.4, L: 5, r: 0.8, w: 0.8, arms: 1, P: B.period(3.2), dir: B.sign(), off: B.offset(96), look: 'stonewheel' });
+  B.route(0, C.y - 1);
+  B.checkpoint(6, { w: 12, z: 2 });
+  // Broken pillars: jump from top to top.
+  for (let i = 0; i < 3; i++) {
+    B.gap(2.2);
+    B.floor(4, { w: 4.6, cx: i === 1 ? 1.5 : -1.5, z: 2, look: 'pillar' });
+    B.route(i === 1 ? 1.5 : -1.5, C.y - 2);
+  }
+  B.gap(2.2);
+  // The temple court with two spinning totems.
+  const cY = C.y;
+  B.floor(22, { w: 14, z: 2, look: 'temple' });
+  B.hazard({ cy: cY + 7, L: 5.6, z0: 2.1, arms: 2, P: B.period(3.8), dir: B.sign(), off: B.offset(114), look: 'totem' });
+  B.hazard({ cy: cY + 16, L: 5.6, z0: 2.1, P: B.period(2.8), dir: B.sign(), off: B.offset(84), look: 'totem' });
+  // Around the totem poles, not into them.
+  B.route(-3.5, cY + 7);
+  B.route(3.5, cY + 16);
+  B.route(0, C.y - 1);
+  B.finish(14, { z: 2, look: 'finish' });
+}

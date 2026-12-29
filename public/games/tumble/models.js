@@ -80,7 +80,7 @@ export function addBox(m, b, theme, ox, oy, oz) {
   }
 }
 
-// Details of the looks of Glibbergletsjer.
+// Details of the looks of Glibbergletsjer and Junglerunie.
 function addBoxExtra(m, b, top, side, ox, oy, oz, w, d, th) {
   const rnd = createRng(Math.round((b.cx + 50) * 17 + b.cy * 5 + b.z * 3));
   if (b.look === 'ice' || b.look === 'icestep' || b.look === 'floe') {
@@ -95,7 +95,35 @@ function addBoxExtra(m, b, top, side, ox, oy, oz, w, d, th) {
   } else if (b.look === 'plank') {
     m.color('#5a3a22');
     for (let z = -b.hy + 0.5; z < b.hy; z += 1) m.box(ox, oy, oz + z, w, 0.03, 0.08);
+  } else if (b.look === 'rope') {
+    m.color('#5a4024');
+    for (let z = -b.hy + 0.5; z < b.hy; z += 1) m.box(ox, oy, oz + z, w, 0.03, 0.08);
+    // Hand ropes on posts along both sides (low, never in the way).
+    m.color('#d8c08a').box(ox - b.hx - 0.1, oy + 0.9, oz, 0.08, 0.08, d).box(ox + b.hx + 0.1, oy + 0.9, oz, 0.08, 0.08, d);
+    m.color('#6e5230');
+    for (let z = -b.hy; z <= b.hy; z += 4) m.box(ox - b.hx - 0.1, oy - 0.2, oz + z, 0.2, 1.2, 0.2).box(ox + b.hx + 0.1, oy - 0.2, oz + z, 0.2, 1.2, 0.2);
+  } else if (b.look === 'reed') {
+    m.color('#7fae4a');
+    for (let z = -b.hy + 0.4; z < b.hy; z += 0.9) m.cone(ox + (rnd() - 0.5) * 0.5, oy, oz + z, 0.25, 0.8 + rnd() * 0.9, 4);
+  } else if (b.look === 'mossy' || b.look === 'pillar') {
+    m.color('#6f9a45').box(ox + (rnd() - 0.5) * w * 0.4, oy, oz + (rnd() - 0.5) * d * 0.4, w * 0.5, 0.05, d * 0.4);
+  } else if (b.look === 'temple' || b.look === 'templestep' || b.look === 'ruinwall') {
+    m.color(side);
+    for (let z = -b.hy + 1.5; z < b.hy; z += 3) m.box(ox, oy, oz + z, w * 0.98, 0.02, 0.1);
+    if (b.look === 'temple') m.color('#c0502e').box(ox, oy, oz, Math.min(w, d) * 0.3, 0.03, Math.min(w, d) * 0.3);
   }
+}
+
+// Ripples on a river floor that flows sideways (scrolled by the scene along x).
+export function riverRipples(b) {
+  const m = new MeshBuilder().color('#d8f2ee', { emissive: 0.2 });
+  const rnd = createRng(Math.round(b.cy * 13));
+  for (let i = 0; i < Math.round(b.hx * b.hy * 0.5); i++) {
+    const x = (rnd() - 0.5) * (b.hx * 2 - 2.4);
+    const z = (rnd() - 0.5) * (b.hy * 2 - 0.6);
+    m.box(x, 0.03, z, 0.8 + rnd() * 0.8, 0.02, 0.1);
+  }
+  return m.build();
 }
 
 // Belt stripes (scrolled by the scene).
@@ -111,6 +139,7 @@ export function beltStripes(b) {
 // Pendulum arms per look: [colour, thickness] (default: a metal rod).
 const ARMS = {
   icicle: ['#9fc6e0', 0.12],
+  log: ['#c9a66b', 0.12],
 };
 
 // The moving part of a hazard in local space (pivot at the origin).
@@ -121,8 +150,14 @@ export function hazardMesh(h, theme) {
     for (let a = 0; a < h.arms; a++) {
       const yaw = (a / (2 * h.arms)) * Math.PI * 2;
       m.color(col).orientedBox(0, 0, 0, h.L * 2, h.zh, h.r * 2, yaw);
-      m.color('#ffffff').orientedBox(0, h.zh * 0.35, 0, h.L * 2 + 0.02, h.zh * 0.3, h.r * 2 + 0.02, yaw);
+      m.color(h.look === 'totem' ? '#f2d35a' : '#ffffff').orientedBox(0, h.zh * 0.35, 0, h.L * 2 + 0.02, h.zh * 0.3, h.r * 2 + 0.02, yaw);
     }
+    if (h.look === 'totem') {
+      // A carved pole: stacked heads.
+      for (let i = 0; i < 3; i++) m.color(i % 2 ? '#c0502e' : '#3f8a6a').box(0, 0.9 + i * 0.9, 0, 1.5, 0.9, 1.5);
+      m.color('#f2d35a').box(0, 1.25, 0.76, 0.9, 0.2, 0.02).box(0, 2.15, 0.76, 0.9, 0.2, 0.02);
+    }
+    m.color(theme.bars.post).cylinder(0, -0.2, 0, 0.6, h.post - h.z0 + 0.2, 10, { top: col });
   } else if (h.type === HZ.WHEEL) {
     for (let a = 0; a < h.arms; a++) {
       const ang = (a / (2 * h.arms)) * Math.PI * 2;
@@ -156,6 +191,9 @@ export function hazardMesh(h, theme) {
       m.color(col).octa(0, -h.L, 0, h.r * 1.05, h.r * 1.2);
       m.color('#e8f7ff');
       for (const dz of [-0.5, 0, 0.5]) m.cone(dz * 0.8, -h.L - h.r * 0.6, dz, 0.3, -1.2, 5);
+    } else if (h.look === 'log') {
+      m.color(col).wheel(0, -h.L, 0, h.r, h.w * 2, 10, '#c9a066');
+      m.color('#5a3a22').wheel(0, -h.L, 0, h.r + 0.04, 0.25, 10);
     } else {
       m.color(col).wheel(0, -h.L, 0, h.r, h.w * 2, 10, '#ffffff');
       m.color('#ffffff').wheel(0, -h.L, 0, h.r + 0.05, 0.3, 10);
