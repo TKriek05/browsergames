@@ -3,7 +3,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startTestServer } from './helpers.js';
-import { umamiConfig } from '../server/config.js';
+import { umamiConfig, umamiWarning } from '../server/config.js';
+import { createLogger } from '../server/log.js';
 import { securityHeaders, umamiTag } from '../server/http.js';
 
 const ID = '0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b';
@@ -44,6 +45,28 @@ test('umamiConfig allows http only for this machine', () => {
   for (const url of ['http://localhost:3001', 'http://127.0.0.1:3001', 'http://[::1]:3001']) {
     assert.equal(umamiConfig(url, ID)?.origin, url);
   }
+});
+
+test('spaces and line ends around the values are ignored', () => {
+  assert.deepEqual(umamiConfig(` ${URL_}\r\n`, `\t${ID} \r`), umamiConfig(URL_, ID));
+  assert.equal(umamiConfig('  ', ' '), null);
+});
+
+test('a half or rejected config gives one warning at startup, without the values', async () => {
+  for (const [url, id] of [[undefined, undefined], ['', ' '], [URL_, ID], [` ${URL_} `, `${ID}\r`]]) {
+    assert.equal(umamiWarning(url, id), null);
+  }
+  for (const [url, id] of [[URL_, ''], [undefined, ID], [URL_, 'geheim-id'], ['http://stats.example.test', ID]]) {
+    const text = umamiWarning(url, id);
+    assert.match(text, /^Statistieken uit: /);
+    for (const value of [url, id]) if (value) assert.ok(!text.includes(value), text);
+  }
+  const warnings = [];
+  const log = { ...createLogger('silent'), warn: (msg) => warnings.push(msg) };
+  const text = umamiWarning(URL_, '');
+  const app = await startTestServer({ umami: null, umamiWarning: text, log });
+  await app.close();
+  assert.deepEqual(warnings, [text]);
 });
 
 test('without config: no script tag and the CSP is unchanged', async () => {

@@ -323,8 +323,9 @@ De app kan cookieloze statistieken naar de eigen Umami sturen. Standaard staat d
 
 Wat er gaat: paginaweergaven zonder `?room=` en `#`, en de events `game_start`, `game_end` en `party_mode` (alleen
 game-id, aantallen, duur, ja/nee). Browsers met Do Not Track sturen niets. Umami zelf moet CORS toestaan voor
-`/api/send` (standaard: `Access-Control-Allow-Origin: *`). Ontbreekt één van de twee variabelen of klopt de id niet,
-dan staat het hele script uit.
+`/api/send` (standaard: `Access-Control-Allow-Origin: *`). Ontbreekt één van de twee variabelen of is een waarde
+ongeldig, dan staat het hele script uit en zet de app bij het starten één regel `Statistieken uit: …` in
+`logs/error.log` (zonder de waarde).
 
 ## Niet in zoekmachines (noindex)
 

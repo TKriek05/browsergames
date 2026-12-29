@@ -39,6 +39,7 @@ export async function startServer(config) {
   });
   const port = server.address().port;
   log.info(`Timon's Arcade luistert op http://${config.host}:${port}`, { build: config.buildId });
+  if (config.umamiWarning) log.warn(config.umamiWarning);
 
   let closing = null;
   function close() {

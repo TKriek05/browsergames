@@ -62,7 +62,9 @@ function buildId() {
 // block an http script on an https page), except on this machine itself.
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
-export function umamiConfig(url, websiteId) {
+export function umamiConfig(rawUrl, rawId) {
+  const url = (rawUrl ?? '').trim();
+  const websiteId = (rawId ?? '').trim();
   if (!url || !websiteId) return null;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(websiteId)) return null;
   const parsed = URL.parse(url);
@@ -71,6 +73,18 @@ export function umamiConfig(url, websiteId) {
   if (!secure) return null;
   const base = parsed.origin + parsed.pathname.replace(/\/+$/, '');
   return { origin: parsed.origin, script: `${base}/script.js`, websiteId: websiteId.toLowerCase() };
+}
+
+// Why statistics are off although something was filled in, for one log line at
+// startup; null = nothing to report. Names the variables, never their values.
+export function umamiWarning(rawUrl, rawId) {
+  const url = (rawUrl ?? '').trim();
+  const websiteId = (rawId ?? '').trim();
+  if (!url && !websiteId) return null;
+  if (!websiteId) return 'Statistieken uit: UMAMI_URL is ingevuld, maar UMAMI_WEBSITE_ID niet';
+  if (!url) return 'Statistieken uit: UMAMI_WEBSITE_ID is ingevuld, maar UMAMI_URL niet';
+  if (!umamiConfig(url, websiteId)) return 'Statistieken uit: UMAMI_URL (https://…) of UMAMI_WEBSITE_ID (UUID) is ongeldig';
+  return null;
 }
 
 export function loadConfig(overrides = {}) {
@@ -97,6 +111,7 @@ export function loadConfig(overrides = {}) {
     logLevel: env.LOG_LEVEL || 'info',
     // { origin, script, websiteId } or null = no statistics at all.
     umami: umamiConfig(env.UMAMI_URL, env.UMAMI_WEBSITE_ID),
+    umamiWarning: umamiWarning(env.UMAMI_URL, env.UMAMI_WEBSITE_ID),
     buildId: buildId(),
     // Long-lived caching of /v/<build>/ assets. Off in development: there the
     // build id is computed once at start, while public/ files keep changing.
