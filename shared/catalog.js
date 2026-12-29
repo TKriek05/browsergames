@@ -495,7 +495,8 @@ const entries = [
       {
         key: 'course', label: 'Banen', type: 'select',
         options: [
-          { value: 'tour', label: 'Alle drie na elkaar' },
+          { value: 'tour', label: 'Drie willekeurige na elkaar' },
+          { value: 'alles', label: 'Alle banen na elkaar' },
           { value: 'fabriek', label: 'Speelgoedfabriek' },
           { value: 'kasteel', label: 'Kasteel Kantelburcht' },
           { value: 'wolken', label: 'Wolkenparcours' },

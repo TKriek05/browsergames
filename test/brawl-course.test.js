@@ -346,5 +346,5 @@ test('the motor on a course: shots, mines, a peg and burning do not come along t
 });
 
 test('PROTOCOL_VERSION: motor and Parcours share one wire format', () => {
-  assert.equal(PROTOCOL_VERSION, 14);
+  assert.equal(PROTOCOL_VERSION, 15); // 15: Tuimelrace course index moved into the phase byte (6 courses)
 });

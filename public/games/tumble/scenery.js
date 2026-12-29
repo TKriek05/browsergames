@@ -1,0 +1,84 @@
+// Tuimelrace: the scenery around each course (static, built once per course).
+// Game (x, y, z) → 3D (x, z, -y).
+import { createRng } from '../../../shared/rng.js';
+import { RAINBOW } from './themes.js';
+
+export function scenery(m, C, theme) {
+  const rnd = createRng(C.seed * 7 + C.id.length);
+  const len = C.length;
+  if (C.id === 'fabriek') {
+    // Factory halls, chimneys, giant toy blocks and gears beside the course.
+    for (let y = -20; y < len + 40; y += 24) {
+      for (const s of [-1, 1]) {
+        const x = s * (34 + rnd() * 10);
+        m.color('#c9b8a0').box(x, -7, -y, 16, 14 + rnd() * 8, 20, { top: '#8c7a66' });
+        if (rnd() < 0.6) m.color('#9a3b32').cylinder(x + s * 4, 0, -y - 4, 1.6, 26 + rnd() * 10, 10, { top: '#3a3a44' });
+      }
+    }
+    const toys = ['#e8423f', '#3e7bff', '#ffd23e', '#5dd46a', '#ff9a3e', '#b77dff'];
+    for (let i = 0; i < 40; i++) {
+      const s = rnd() < 0.5 ? -1 : 1;
+      const x = s * (12 + rnd() * 14);
+      const y = rnd() * len;
+      const size = 1.5 + rnd() * 3;
+      m.color(toys[i % toys.length]).orientedBox(x, -7, -y, size, size + 7, size, rnd() * 3);
+      if (rnd() < 0.4) m.color(toys[(i + 2) % toys.length]).sphere(x, size, -y, size * 0.45, 8, 5);
+    }
+    for (let i = 0; i < 10; i++) {
+      const s = i % 2 ? -1 : 1;
+      m.color('#9fb0c4').wheel(s * (20 + rnd() * 6), 4 + rnd() * 8, -rnd() * len, 3 + rnd() * 2, 0.8, 12, '#6f8096');
+    }
+  } else if (C.id === 'kasteel') {
+    // Grass banks, towers with pointed roofs, the castle at the end.
+    m.color(theme.ground).box(-62, -7, -len / 2, 90, 4, len + 160).box(62, -7, -len / 2, 90, 4, len + 160);
+    for (let y = -10; y < len + 30; y += 18) {
+      for (const s of [-1, 1]) {
+        const x = s * (22 + rnd() * 8);
+        const h = 13 + rnd() * 10;
+        m.color('#a29b8e').cylinder(x, -3, -y, 3.2, h, 10, { top: '#8c8576' });
+        m.color('#b83a3a').cone(x, h - 3, -y, 3.8, 5 + rnd() * 3, 10);
+      }
+    }
+    for (let i = 0; i < 50; i++) {
+      const s = rnd() < 0.5 ? -1 : 1;
+      const x = s * (19 + rnd() * 40);
+      const y = rnd() * (len + 40);
+      m.color('#3f7a35').cone(x, -3, -y, 1.6 + rnd(), 4 + rnd() * 3, 6);
+    }
+    m.color('#a29b8e').box(0, 0, -(len + 30), 60, 22, 14, { top: '#8c8576' });
+    for (let x = -28; x <= 28; x += 4) m.color('#a29b8e').box(x, 22, -(len + 30) + 6, 2, 2, 2);
+  } else if (C.id === 'wolken') {
+    // A sea of clouds below, puffs and floating islands around.
+    m.color('#ffffff');
+    for (let i = 0; i < 90; i++) {
+      const x = (rnd() - 0.5) * 220;
+      const y = rnd() * (len + 120) - 40;
+      const r = 3 + rnd() * 5;
+      const base = Math.abs(x) < 12 + r ? -24 : -18; // deeper right under the course
+      m.color(rnd() < 0.3 ? '#f4ecff' : '#ffffff').sphere(x, base - r * 0.3 + rnd() * 3, -y, r, 8, 5);
+    }
+    for (let i = 0; i < 12; i++) {
+      const s = i % 2 ? -1 : 1;
+      const x = s * (26 + rnd() * 30);
+      const y = rnd() * len;
+      const z = 6 + rnd() * 18;
+      const r = 3 + rnd() * 3;
+      m.color('#7bbf4a').cylinder(x, z, -y, r, 1, 8, { top: '#8ed35a' });
+      m.color('#9a7a5a').cone(x, z, -y, r, -r * 1.6, 8);
+      m.color('#3f7a35').cone(x, z + 1, -y, 1.2, 3, 6);
+    }
+    // A rainbow arc behind the finish.
+    const zf = -(len + 50);
+    for (let i = 0; i < RAINBOW.length; i++) {
+      const R = 40 - i * 1.6;
+      const r = R - 1.6;
+      m.color(RAINBOW[i], { emissive: 0.4 });
+      for (let a = 0; a < 24; a++) {
+        const t0 = (a / 24) * Math.PI;
+        const t1 = ((a + 1) / 24) * Math.PI;
+        const p = (t, rr) => [Math.cos(t) * rr, Math.sin(t) * rr - 8, zf];
+        m.face([p(t0, R), p(t1, R), p(t1, r), p(t0, r)], [0, 0, 1]);
+      }
+    }
+  }
+}

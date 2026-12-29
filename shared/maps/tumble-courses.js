@@ -35,7 +35,7 @@ function builder(seed) {
     box(o) {
       const b = {
         cx: 0, cy: 0, z: 0, hx: 7, hy: 2, th: 1.2, mx: 0, my: 0, mz: 0, tilt: 0, P: 0, off: 0, cvx: 0, cvy: 0,
-        cp: -1, finish: false, look: 'floor', ...o,
+        cp: -1, finish: false, ice: false, bounce: 0, look: 'floor', ...o,
       };
       C.boxes.push(b);
       return C.boxes.length - 1;

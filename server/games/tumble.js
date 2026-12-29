@@ -23,13 +23,14 @@ class TumbleGame extends ArcadeGame {
     this.limit = Number.isFinite(limit) ? Math.min(TUMBLE.LIMIT_MAX_S, Math.max(TUMBLE.LIMIT_MIN_S, limit)) : TUMBLE.LIMIT_S;
     const ids = TUMBLE_COURSES.map((c) => c.id);
     const pick = typeof settings.course === 'string' ? settings.course : 'tour';
-    if (pick === 'tour') {
-      // All courses, in a random order.
+    if (pick === 'tour' || pick === 'alles') {
+      // A random order: 'tour' plays TOUR_LENGTH different courses, 'alles' all of them.
       this.order = ids.slice();
       for (let i = this.order.length - 1; i > 0; i--) {
         const j = Math.floor(this.rng() * (i + 1));
         [this.order[i], this.order[j]] = [this.order[j], this.order[i]];
       }
+      if (pick === 'tour') this.order.length = Math.min(this.order.length, TUMBLE.TOUR_LENGTH);
     } else this.order = [ids.includes(pick) ? pick : ids[0]];
     this.num = -1;
     this.course = null;
