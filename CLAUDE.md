@@ -17,7 +17,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   Enige uitzondering: **three.js** voor 3D, vendored in `public/vendor/three/` (MIT, zie README daar); alleen
   `public/js/gl/renderer.js` importeert het.
 - **Backend:** Node.js LTS, enige dependency `ws`. Geen Express/Socket.IO. Ook geen devDependencies.
-- Geen database, geen accounts, geen cookies, geen tracking, geen externe CDN's/fonts/assets.
+- Geen database, geen accounts, geen cookies, geen externe CDN's/fonts/assets. Geen tracking, met één uitzondering:
+  **cookieloze statistieken van de eigen Umami** (zie "Statistieken" hieronder), alleen als de server ervoor is ingesteld.
 - Geen auteursrechtelijk materiaal: eigen namen, eigen pixel art (procedureel of eigen SVG), eigen WebAudio-geluiden.
 - **Comments in het Engels, UI-teksten in het Nederlands.**
 - Nooit `innerHTML` met (speler)data. Gebruik `h()` uit `public/js/core/ui.js` (textContent).
@@ -68,6 +69,21 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   `eachInput`, `endRound`, `finish`, `rows`) + client `public/games/common/arcade.js` (`createArcadeCore`).
 - **Zware bot-berekeningen in realtime games** (Minigolf): als generator met een tijdsbudget per tick,
   nooit in één keer in `tick()`.
+
+## Statistieken (Umami)
+
+- Alleen met `UMAMI_URL` én `UMAMI_WEBSITE_ID` in `.env` (`umamiConfig` in `server/config.js`, ongeldig = uit). Zonder
+  beide: geen script, geen CSP-wijziging, geen verzending (dev en tests dus nooit).
+- `server/http.js` vervangt `<!--umami-->` in `index.html` door één extern `<script defer>` (`umamiTag`) met
+  `data-website-id`, `data-auto-track`, `data-do-not-track`, `data-exclude-search` en `data-exclude-hash` (de URL bevat
+  `?room=<code>`: die mag nooit mee). Alleen die ene Umami-origin komt in `script-src` en `connect-src`. De HTML-ETag
+  en cache-sleutel hangen ook van de Umami-config af.
+- Events alleen via `public/js/core/stats.js` (`track`, `gameStarted`, `gameEnded`, `partyMode`, aangeroepen in
+  `hub.js`): `game_start { game, players, bots, mode }`, `game_end { game, players, duur, afgemaakt }`,
+  `party_mode { mode }`. Een vaste lijst velden per event, alleen korte id's, kleine getallen en `ja`/`nee`. Alleen de
+  host meldt een spel (één keer per potje). Doet niets zonder `window.umami` en gooit nooit.
+- **Nooit** namen, kamercodes, sessietokens, chat, instellingen of spelinhoud meesturen. Nieuw event of veld = eerst in
+  `EVENTS` in `stats.js` en in `test/stats.test.js`.
 
 ## Party-lobby
 

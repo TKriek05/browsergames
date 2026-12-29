@@ -213,7 +213,7 @@ In **Cloudflare**:
 | Network | **WebSockets aan** | Staat standaard aan; zonder werkt multiplayer niet |
 | Speed → Optimization | **Rocket Loader uit** | Breekt ES modules |
 | Scrape Shield | **Email Address Obfuscation uit** | Voegt een script toe dat de CSP blokkeert |
-| Analytics → Web Analytics | automatisch injecteren **uit** | Zelfde reden (en: geen tracking) |
+| Analytics → Web Analytics | automatisch injecteren **uit** | Zelfde reden; statistieken komen alleen van de eigen Umami |
 | Caching → Configuration | Browser Cache TTL: **Respect Existing Headers** | De app bepaalt zelf wat gecachet wordt |
 
 ## Stap 8 – Testen
@@ -300,10 +300,31 @@ TRUST_PROXY=loopback                       # CF-Connecting-IP alleen via nginx v
 MAX_CONN_PER_IP=24                         # verhogen voor een klas achter één IP
 MAX_ROOMS_PER_IP=8
 # HEALTH_TOKEN=…                          # optioneel: cijfers in /healthz
+# UMAMI_URL=https://stats.kriekies.online  # optioneel: statistieken, samen met:
+# UMAMI_WEBSITE_ID=…                       # website-id (UUID) uit Umami
 ```
 
 Poort wijzigen? Pas zowel `PORT` in `.env` aan als de **App Port** in CloudPanel
 (*Sites → games.tkriek.dev → Settings*), en reload.
+
+## Statistieken (Umami, optioneel)
+
+De app kan cookieloze statistieken naar de eigen Umami sturen. Standaard staat dat uit.
+
+1. Maak in Umami (*Settings → Websites → Add website*) een site aan, domein `games.tkriek.dev`.
+2. Kopieer de **Website ID** (een UUID) en zet in `.env`:
+   ```ini
+   UMAMI_URL=https://stats.kriekies.online
+   UMAMI_WEBSITE_ID=<website-id>
+   ```
+3. `pm2 reload timons-arcade`.
+4. Controleer: `curl -sI https://games.tkriek.dev | grep -i content-security` toont de Umami-host in `script-src`
+   en `connect-src`, en de pagina bevat `<script defer src="https://stats.kriekies.online/script.js" …>`.
+
+Wat er gaat: paginaweergaven zonder `?room=` en `#`, en de events `game_start`, `game_end` en `party_mode` (alleen
+game-id, aantallen, duur, ja/nee). Browsers met Do Not Track sturen niets. Umami zelf moet CORS toestaan voor
+`/api/send` (standaard: `Access-Control-Allow-Origin: *`). Ontbreekt één van de twee variabelen of klopt de id niet,
+dan staat het hele script uit.
 
 ## Niet in zoekmachines (noindex)
 

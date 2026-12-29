@@ -2,7 +2,8 @@
 
 Multiplayer browsergames voor **2 t/m 6 spelers** met een simpele kamercode.
 Eén Node.js-app serveert de frontend én de WebSockets. Geen framework, geen
-build-stap, geen database, geen accounts, geen tracking.
+build-stap, geen database, geen accounts, geen cookies. Alleen anonieme, cookieloze statistieken via de eigen
+Umami als je die instelt (standaard uit).
 
 - **Frontend:** vanilla JavaScript (ES modules), HTML, CSS, Canvas; 3D met [three.js](https://threejs.org) (lokaal meegeleverd, geen CDN)
 - **Backend:** Node.js (LTS, ≥ 22) met precies één dependency: [`ws`](https://github.com/websockets/ws)
@@ -170,6 +171,11 @@ test/              node --test
   rate limits per verbinding en per IP (IPv6: per /64), oplopende wachttijd na veel verkeerde kamercodes (ook per /48),
   een gekickte speler kan 5 minuten niet terug in die kamer, bijnamen opgeschoond en alleen als tekst getoond,
   strikte CSP (geen inline scripts/styles).
+- **Statistieken (optioneel):** met `UMAMI_URL` en `UMAMI_WEBSITE_ID` laadt de pagina het script van de eigen
+  [Umami](https://umami.is) (cookieloos, respecteert Do Not Track, zonder `?room=` en `#` in de URL). Alleen die host
+  komt erbij in de CSP. Naast paginaweergaven stuurt de host anonieme events: `game_start` (game, spelers, bots,
+  party-modus), `game_end` (game, spelers, duur in seconden, afgemaakt ja/nee) en `party_mode`. Nooit namen,
+  kamercodes, tokens, chat of spelinhoud (`public/js/core/stats.js`, getest in `test/stats.test.js`).
 
 ### Een bordspel toevoegen
 
@@ -241,6 +247,8 @@ Liever systemd zonder pm2? Zie het voorbeeld in [`deploy/timons-arcade.service`]
 | `MAX_CONN_PER_IP` | `24` | Gelijktijdige verbindingen per IP |
 | `MAX_ROOMS_PER_IP` | `8` | Open kamers per IP |
 | `AI_WORKERS` | `1` (productie), `2` | Rekenthreads voor sterke bots in bordspellen |
+| `UMAMI_URL` | *(leeg)* | Eigen Umami, bijv. `https://stats.kriekies.online`. Alleen samen met `UMAMI_WEBSITE_ID` |
+| `UMAMI_WEBSITE_ID` | *(leeg)* | Website-id (UUID) uit Umami. Beide leeg = geen statistieken |
 | `TRUST_PROXY` | `loopback` | `CF-Connecting-IP`/`X-Forwarded-For` alleen vertrouwen als het verzoek van 127.0.0.1 komt |
 
 Op de server staan ze in `.env` (gemaakt door het setup-script, niet in git). Zie ook
