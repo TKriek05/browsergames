@@ -5,7 +5,7 @@ import { join, normalize, sep, extname } from 'node:path';
 import { gzip } from 'node:zlib';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { ROOT_DIR } from './config.js';
+import { ROOT_DIR, parseUrl } from './config.js';
 import { clip } from './refusals.js';
 import { APP_VERSION, PROTOCOL_VERSION, WS_PATH } from '../shared/constants.js';
 
@@ -214,7 +214,7 @@ export function createHttpHandler({ config, log, getStats }) {
         res.setHeader('Allow', 'GET, HEAD');
         return res.end();
       }
-      const url = URL.parse(req.url, 'http://localhost');
+      const url = parseUrl(req.url, 'http://localhost');
       if (!url) {
         res.statusCode = 400;
         return res.end();

@@ -56,6 +56,15 @@ function buildId() {
   return `${prefix}-${contentHash()}`;
 }
 
+// URL.parse() needs Node 22.1; this works on every Node 22. null = invalid.
+export function parseUrl(url, base) {
+  try {
+    return new URL(url, base);
+  } catch {
+    return null;
+  }
+}
+
 // Cookieless Umami statistics: only when both UMAMI_URL and UMAMI_WEBSITE_ID
 // are set and valid, otherwise null (no script, no CSP change). The URL may
 // carry a path prefix; the script is <url>/script.js. Only https (browsers
@@ -67,7 +76,7 @@ export function umamiConfig(rawUrl, rawId) {
   const websiteId = (rawId ?? '').trim();
   if (!url || !websiteId) return null;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(websiteId)) return null;
-  const parsed = URL.parse(url);
+  const parsed = parseUrl(url);
   if (!parsed || parsed.username || parsed.password) return null;
   const secure = parsed.protocol === 'https:' || (parsed.protocol === 'http:' && LOCAL_HOSTS.includes(parsed.hostname));
   if (!secure) return null;
