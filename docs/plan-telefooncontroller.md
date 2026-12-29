@@ -1,7 +1,38 @@
 # Plan: telefoon als controller
 
-Status: ontwerp, nog niet gebouwd (2026-12-29). Wens van Timon: je speelt op de laptop, je telefoon is de besturing.
-De laptop toont een QR-code, je scant hem en de telefoon stuurt **dezelfde speler** aan (zelfde plek, naam en kleur).
+Status: **MVP gebouwd** (2026-12-29, stappen 1 t/m 4 hieronder). Wens van Timon: je speelt op de laptop, je telefoon
+is de besturing. De laptop toont een QR-code, je scant hem en de telefoon stuurt **dezelfde speler** aan (zelfde plek,
+naam en kleur).
+
+**Besluiten van Timon** (alle aanbevelingen uit §5): toetsenbord en telefoon tegelijk, samengevoegd; een tweede telefoon
+vervangt de eerste (melding op de laptop); de telefoon doet in de lobby niets ("kijk naar het scherm"); Quizkoorts is fase 2;
+officieel alleen via https, lokaal werkt het zonder wake lock en met een melding bij `localhost`.
+
+**Zo is het gebouwd** (afwijkingen van het ontwerp hieronder):
+
+- Server: `server/pads.js` (`PadRegistry`: tokens en resume-tokens, sleutel sha256), `server/room-pad.js` (mixin op `Room`),
+  routing in `server/rooms.js`. `PAD_OUT` gebruikt geen vaste buffer per speler maar een nieuwe kopie van 7 bytes per
+  bericht: `ws` kan een buffer nog vasthouden na `send()`, dus hergebruik zou berichten in de wachtrij overschrijven.
+- De telefoon stuurt **hooguit 40** toestanden per seconde (`PAD_SEND_MIN_MS` = 25 ms) in plaats van 60: de limiet per
+  verbinding is 60 berichten/s en de hartslag en `PING` tellen mee.
+- Laptop: `Input.setRemote` (`core/input.js`), koppelblok `public/js/pad-link.js`, HUD-overlay `public/js/pad-overlay.js`.
+  Het koppelblok staat in de lobby onder de knop "📱 Telefoon als controller" (geel, gestreepte rand, "niet doorsturen").
+- Telefoon: `public/pad.html`, `public/js/pad.js`, `public/js/pad-sender.js`, `public/css/pad.css`; knoppen uit
+  `shared/pads.js` (ook de bron voor `touchButtons` van alle games). Ruimtegolf (`invaders`) doet ook mee (stick + VUUR);
+  Tank Tumult, Spetterveld, Verstoppertje en Stenenbreker hebben `phone: false` (fase 2 / buiten scope).
+- `/pad` krijgt een CSP zonder de Umami-host, ook als Umami aan staat.
+- Controle: `test/pad.test.js`, `test/pads-layout.test.js`, `test/input-remote.test.js`, `node tools/botclients.js --pad --chaos`,
+  `node tools/pad-browsercheck.js` (laptop- en telefoon-page, Turbo Kart GP en Tuimelrace). Screenshots in `docs/img/pad-*.png`.
+- **Nog te doen op een echte telefoon** (kan niet headless): iPhone Safari en Android Chrome via https: koppelen met de
+  camera, wake lock, trillen (alleen Android), liggend/staand, volledig scherm + liggend vastzetten (alleen Android),
+  scherm uit en weer aan (resume), latency in Rammelrand en Turbo Kart GP op wifi.
+
+![Telefoon: lobby](img/pad-telefoon-lobby.png) ![Telefoon: knoppen](img/pad-telefoon-knoppen.png)
+![Laptop met gekoppelde telefoon](img/pad-laptop-spel.png)
+
+---
+
+Hieronder het oorspronkelijke ontwerp.
 
 ## 0. Kernbesluit: de telefoon is een invoerbron van de laptop
 
