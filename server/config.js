@@ -59,7 +59,10 @@ function buildId() {
 export function loadConfig(overrides = {}) {
   return {
     port: int(env.PORT, 3000),
-    host: env.HOST || '0.0.0.0',
+    // In production only nginx on the same machine may connect. Elsewhere all
+    // interfaces, so a phone on the same wifi can join.
+    host: env.HOST || (env.NODE_ENV === 'production' ? '127.0.0.1' : '0.0.0.0'),
+    healthToken: env.HEALTH_TOKEN || '', // empty = /healthz never shows the numbers
     // Exact origins, e.g. "https://games.tkriek.dev". Empty = same host only.
     allowedOrigins: list(env.ALLOWED_ORIGINS),
     maxRooms: int(env.MAX_ROOMS, 500),
@@ -68,6 +71,9 @@ export function loadConfig(overrides = {}) {
     maxRoomsPerIp: int(env.MAX_ROOMS_PER_IP, 8),
     connectsPerMinute: int(env.CONNECTS_PER_MINUTE, 60),
     roomsPerMinute: int(env.ROOMS_PER_MINUTE, 12),
+    // Worker threads for strong board game bots. One on a (shared) server;
+    // waiting searches take turns, see ai/pool.js.
+    aiWorkers: Math.min(8, Math.max(1, int(env.AI_WORKERS, env.NODE_ENV === 'production' ? 1 : 2))),
     // 'loopback' = trust CF-Connecting-IP / X-Forwarded-For only when the
     // request comes from 127.0.0.1 (nginx on the same machine).
     trustProxy: ['always', 'never', 'loopback'].includes(env.TRUST_PROXY) ? env.TRUST_PROXY : 'loopback',

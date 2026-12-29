@@ -43,10 +43,10 @@ const order = (moves) => [...moves].sort((a, b) => WEIGHTS[b.sq] - WEIGHTS[a.sq]
 export default {
   worker: true,
   budgetMs: { easy: LEVELS.easy.timeMs, normal: LEVELS.normal.timeMs, hard: LEVELS.hard.timeMs },
-  pick(state, seat, level, rng) {
+  pick(state, seat, level, rng, timeScale = 1) {
     const cfg = LEVELS[level] ?? LEVELS.normal;
     const legal = rules.legalMoves(state, seat);
-    const best = searchBestMove(rules, state, seat, { maxDepth: cfg.depth, timeMs: cfg.timeMs, evaluate, order });
+    const best = searchBestMove(rules, state, seat, { maxDepth: cfg.depth, timeMs: cfg.timeMs * timeScale, evaluate, order });
     return pickWithLevel(best, legal, rng, cfg.blunder);
   },
 };

@@ -3,8 +3,8 @@
 // the distance grows every end and the wind changes. The client sends the
 // aim (yaw, pitch, draw and when it let go); the server flies the arrow and
 // scores it. Optionally the targets slide from side to side.
-import { createRng } from '../../shared/rng.js';
 import { ARC, WIND_MAX, endDistances, flyArrow, ringScore, targetOffset } from '../../shared/games/archery.js';
+import { secretRng } from './hide-rng.js';
 import { planArrow, BOT_THINK_S } from './archery-bots.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -13,7 +13,7 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 class ArcheryGame {
   constructor(room, settings) {
     this.room = room;
-    this.rng = createRng(settings.seed);
+    this.rng = secretRng(settings.seed, 7); // the coming wind is a surprise
     this.ends = settings.ends ?? 5;
     this.windMax = WIND_MAX[settings.wind] ?? WIND_MAX.normaal;
     this.movingSetting = settings.moving ?? 'laatste';

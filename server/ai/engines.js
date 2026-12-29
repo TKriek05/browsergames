@@ -1,4 +1,5 @@
-// Bot engines per game. pick(state, seat, level, rng) → move.
+// Bot engines per game. pick(state, seat, level, rng, timeScale) → move.
+// timeScale < 1 shortens the thinking time (busy server); worker engines only.
 // `worker: true` engines run in a worker thread (see pool.js).
 import tictactoe from './tictactoe.js';
 import connect4 from './connect4.js';

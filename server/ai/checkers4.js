@@ -42,7 +42,7 @@ export default {
   worker: true,
   budgetMs: { easy: LEVELS.easy.timeMs, normal: LEVELS.normal.timeMs, hard: LEVELS.hard.timeMs },
 
-  pick(state, seat, level, rng) {
+  pick(state, seat, level, rng, timeScale = 1) {
     const cfg = LEVELS[level] ?? LEVELS.normal;
     const arms = state.arms;
     const out = new Set(state.out);
@@ -50,7 +50,7 @@ export default {
     const moves = generateMoves(state.board, myArm);
     if (moves.length <= 1) return moves[0] ?? null;
     if (rng() < cfg.blunder) return moves[Math.floor(rng() * moves.length)];
-    const deadline = performance.now() + cfg.timeMs;
+    const deadline = performance.now() + cfg.timeMs * timeScale;
     let nodes = 0;
 
     const nextSeat = (s) => {

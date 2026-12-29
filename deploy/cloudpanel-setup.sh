@@ -4,14 +4,15 @@
 # =============================================================================
 # Run as the SITE USER (never as root). Safe to run again: it then updates.
 #
-#   On the server, no local copy of the repo needed (public repo):
-#     curl -fsSL https://raw.githubusercontent.com/TKriek05/browsergames/HEAD/deploy/cloudpanel-setup.sh \
-#       | bash -s -- --domain games.tkriek.dev --port 3000
+#   First time, on the server, no local copy of the repo needed (public repo):
+#     curl -fsSLo ~/arcade-setup.sh https://raw.githubusercontent.com/TKriek05/browsergames/HEAD/deploy/cloudpanel-setup.sh
+#     less ~/arcade-setup.sh        # read it before you run it
+#     bash ~/arcade-setup.sh --domain games.tkriek.dev --port 3000
 #
 #   From your own computer (repo checked out):
 #     ssh tkriek-games@<IP> 'bash -s -- --domain games.tkriek.dev' < deploy/cloudpanel-setup.sh
 #
-#   Or on the server, when the code is already there:
+#   Updating, on the server (the code is already there):
 #     bash ~/htdocs/games.tkriek.dev/deploy/cloudpanel-setup.sh --domain games.tkriek.dev
 #
 # Options:
@@ -42,7 +43,11 @@ BRANCH=""
 USE_GIT=1
 NODE_MAJOR=22
 NVM_VERSION="v0.40.3"
+PM2_VERSION="6.0.14" # keep equal to deploy/deploy.sh; update on purpose, not by accident
 PM2_APP="timons-arcade"
+# GitHub's public SSH key, fingerprint SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU
+# (https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)
+GITHUB_HOST_KEY="github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
 
 say()  { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
 ok()   { printf '  \033[1;32m✓\033[0m %s\n' "$*"; }
@@ -75,7 +80,7 @@ parse_args() {
       --branch) BRANCH="${2:-}"; shift 2 ;;
       --no-git) USE_GIT=0; shift ;;
       --node) NODE_MAJOR="${2:-}"; shift 2 ;;
-      -h|--help) sed -n '2,35p' "$0" 2>/dev/null || true; exit 0 ;;
+      -h|--help) sed -n '2,36p' "$0" 2>/dev/null || true; exit 0 ;;
       *) die "Onbekende optie: $1 (zie --help)" ;;
     esac
   done
@@ -84,7 +89,7 @@ parse_args() {
 main() {
   parse_args "$@"
   # When run as `ssh … 'bash -s' < script`, stdin IS this script: make sure no
-  # child process (npm, git, curl | bash) reads from it.
+  # child process (npm, git, nvm) reads from it.
   exec </dev/null
 
   # --- 0. Checks ------------------------------------------------------------------
@@ -108,7 +113,12 @@ main() {
   if [ "$(node_major)" -lt "$NODE_MAJOR" ]; then
     if ! command -v nvm >/dev/null 2>&1; then
       warn "nvm niet gevonden: installeren ($NVM_VERSION)"
-      curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh" | bash
+      # First the whole file, then run it: never half a script after a lost connection.
+      local nvm_setup
+      nvm_setup="$(mktemp)"
+      curl -fsSLo "$nvm_setup" "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh"
+      bash "$nvm_setup"
+      rm -f "$nvm_setup"
       load_nvm
     fi
     set +eu
@@ -127,7 +137,7 @@ main() {
     export GIT_TERMINAL_PROMPT=0 # never hang on a password prompt
     if [[ "$REPO" == git@* ]]; then
       mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
-      grep -qs '^github.com ' "$HOME/.ssh/known_hosts" || ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null
+      grep -qs '^github.com ' "$HOME/.ssh/known_hosts" || echo "$GITHUB_HOST_KEY" >> "$HOME/.ssh/known_hosts"
       if [ ! -f "$HOME/.ssh/id_ed25519" ]; then
         ssh-keygen -q -t ed25519 -N '' -C "deploy@$DOMAIN" -f "$HOME/.ssh/id_ed25519"
         printf '\nVoeg deze publieke sleutel toe als *Deploy key* (alleen lezen):\nGitHub → repo → Settings → Deploy keys → Add deploy key\n\n'
@@ -193,8 +203,11 @@ EOF
   # --- 5. pm2 ------------------------------------------------------------------------------------
   say "App starten met pm2"
   if ! command -v pm2 >/dev/null 2>&1; then
-    npm install -g pm2 --no-audit --no-fund || die "pm2 installeren mislukt (npm install -g pm2)."
+    npm install -g "pm2@$PM2_VERSION" --no-audit --no-fund || die "pm2 installeren mislukt (npm install -g pm2@$PM2_VERSION)."
   fi
+  local pm2_now
+  pm2_now="$(pm2 --version 2>/dev/null | tail -n 1 || true)"
+  [ "$pm2_now" = "$PM2_VERSION" ] || warn "pm2 is versie ${pm2_now:-onbekend}, het script gaat uit van $PM2_VERSION (zie docs/CLOUDPANEL.md, pm2 bijwerken)."
   mkdir -p logs
   pm2 startOrReload deploy/ecosystem.config.cjs --update-env
   pm2 save

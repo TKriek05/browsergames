@@ -167,7 +167,8 @@ test/              node --test
 - **Heartbeat:** WebSocket-ping elke 25 s (Cloudflare sluit stille verbindingen na ± 100 s),
   plus een app-ping elke 2 s voor de latency-indicator.
 - **Beveiliging:** origin-check, `maxPayload` 16 KB, schema-validatie van elk bericht,
-  rate limits per verbinding en per IP, bijnamen opgeschoond en alleen als tekst getoond,
+  rate limits per verbinding en per IP (IPv6: per /64), oplopende wachttijd na veel verkeerde kamercodes (ook per /48),
+  een gekickte speler kan 5 minuten niet terug in die kamer, bijnamen opgeschoond en alleen als tekst getoond,
   strikte CSP (geen inline scripts/styles).
 
 ### Een bordspel toevoegen
@@ -205,18 +206,22 @@ Het volledige stappenplan staat in **[docs/CLOUDPANEL.md](docs/CLOUDPANEL.md)**.
    van je VPS + `su - tkriek-games`. De repo hoeft niet op je eigen computer te staan.
 4. **Setup-script** op de server. Het regelt Node, code, `.env`, `npm ci`, pm2 en herstart na een reboot:
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/TKriek05/browsergames/HEAD/deploy/cloudpanel-setup.sh | bash -s -- --domain games.tkriek.dev --port 3000
+   curl -fsSLo ~/arcade-setup.sh https://raw.githubusercontent.com/TKriek05/browsergames/HEAD/deploy/cloudpanel-setup.sh
+   less ~/arcade-setup.sh    # eerst even lezen
+   bash ~/arcade-setup.sh --domain games.tkriek.dev --port 3000
    ```
 5. **Vhost:** vervang `location /` door `~/arcade-vhost-snippet.conf` (het script zet hem klaar).
 6. **SSL:** Let's Encrypt in CloudPanel, daarna Cloudflare op *Full (strict)*.
 7. **Beveiliging:** *Allow traffic from Cloudflare only*; Rocket Loader, Email Obfuscation en Web Analytics uit.
 
-**Updaten:** hetzelfde setup-commando opnieuw draaien (git op de server), of `./deploy/deploy.sh`
+**Updaten:** het setup-script draaien dat al op de server staat
+(`bash ~/htdocs/games.tkriek.dev/deploy/cloudpanel-setup.sh --domain games.tkriek.dev`), of `./deploy/deploy.sh`
 (rsync vanaf je computer). Spelers met een oude pagina zien *"Er is een nieuwe versie – Ververs"*.
 Let op: kamers staan in het geheugen. **Een deploy of herstart beëindigt lopende potjes.**
 
 **Logs:** `pm2 logs timons-arcade`. Elke minuut logt de server de tick-duur (`tick stats`) als er
-gespeeld wordt; boven 10 ms wordt het een waarschuwing.
+gespeeld wordt; boven 10 ms wordt het een waarschuwing. In de logs staan geen IP-adressen, alleen een code die
+elke dag wisselt. Logrotatie (14 dagen): [`deploy/logrotate.conf`](deploy/logrotate.conf), zie CLOUDPANEL.md.
 
 **Zoekmachines:** de site is *noindex*. Elke response heeft `X-Robots-Tag: noindex, nofollow, noarchive`
 en de pagina een robots-meta-tag. Bewust geen `robots.txt`-blokkade, anders zien crawlers de noindex niet.
@@ -228,12 +233,14 @@ Liever systemd zonder pm2? Zie het voorbeeld in [`deploy/timons-arcade.service`]
 | Variabele | Standaard | Uitleg |
 |---|---|---|
 | `PORT` | `3000` | Poort van de app (= App Port in CloudPanel) |
-| `HOST` | `0.0.0.0` | Gebruik `127.0.0.1` in productie |
+| `HOST` | `127.0.0.1` (productie), `0.0.0.0` | Productie = `NODE_ENV=production`: alleen bereikbaar via nginx |
+| `HEALTH_TOKEN` | *(leeg)* | Geheim waarmee `/healthz` ook kamers, spelers en tickduur toont; zonder token alleen status en build |
 | `ALLOWED_ORIGINS` | *(leeg)* | Komma-gescheiden, bijv. `https://games.tkriek.dev`. Leeg = alleen dezelfde host |
 | `MAX_ROOMS` | `500` | Max. kamers tegelijk |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug` |
 | `MAX_CONN_PER_IP` | `24` | Gelijktijdige verbindingen per IP |
 | `MAX_ROOMS_PER_IP` | `8` | Open kamers per IP |
+| `AI_WORKERS` | `1` (productie), `2` | Rekenthreads voor sterke bots in bordspellen |
 | `TRUST_PROXY` | `loopback` | `CF-Connecting-IP`/`X-Forwarded-For` alleen vertrouwen als het verzoek van 127.0.0.1 komt |
 
 Op de server staan ze in `.env` (gemaakt door het setup-script, niet in git). Zie ook
@@ -272,9 +279,9 @@ Op de server staan ze in `.env` (gemaakt door het setup-script, niet in git). Zi
 **Spelers komen van hetzelfde IP en worden geweigerd**
 - Verhoog `MAX_CONN_PER_IP` / `MAX_ROOMS_PER_IP` in `ecosystem.config.cjs` en deploy opnieuw.
 
-**IP-adressen in de logs zijn van Cloudflare**
-- De app vertrouwt `CF-Connecting-IP` alleen van nginx op dezelfde machine. Wie je origin-IP kent, kan
-  nginx rechtstreeks aanspreken en die header vervalsen. Beperk poort 80/443 in de CloudPanel-firewall
+**nginx-logs tonen IP-adressen van Cloudflare**
+- De app vertrouwt `CF-Connecting-IP` alleen van nginx op dezelfde machine. De nginx-snippet neemt die header alleen
+  over van Cloudflare zelf (`set_real_ip_from`). Beperk daarnaast poort 80/443 in de CloudPanel-firewall
   (of Hetzner Cloud Firewall) tot de [Cloudflare IP-ranges](https://www.cloudflare.com/ips/).
 
 ---

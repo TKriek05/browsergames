@@ -87,6 +87,7 @@ export const ERR = Object.freeze({
   CANNOT_START: 'CANNOT_START',
   NO_SEAT: 'NO_SEAT',
   RATE_LIMITED: 'RATE_LIMITED',
+  JOIN_LIMITED: 'JOIN_LIMITED', // too many wrong room codes from this address
   BAD_REQUEST: 'BAD_REQUEST',
   KICKED: 'KICKED',
 });
@@ -106,6 +107,7 @@ export const ERROR_TEXT = Object.freeze({
   CANNOT_START: 'Het spel kan nog niet starten.',
   NO_SEAT: 'Er is geen vrije speelplek.',
   RATE_LIMITED: 'Rustig aan! Je stuurt te veel berichten.',
+  JOIN_LIMITED: 'Te vaak een verkeerde kamercode. Wacht even, controleer de code en probeer het opnieuw.',
   BAD_REQUEST: 'Ongeldig verzoek.',
   KICKED: 'Je bent door de host uit de kamer verwijderd.',
 });

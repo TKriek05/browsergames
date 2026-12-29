@@ -15,6 +15,7 @@ SSH_PORT="22"
 REMOTE_DIR="/home/tkriek-games/htdocs/games.tkriek.dev"
 PUBLIC_URL="https://games.tkriek.dev"
 PM2_APP="timons-arcade"
+PM2_VERSION="6.0.14"                          # keep equal to cloudpanel-setup.sh
 # ---------------------------------------------------------------------------------
 
 cd "$(dirname "$0")/.."
@@ -35,11 +36,12 @@ echo "▶ Build: $BUILD_ID"
 echo "▶ Bestanden synchroniseren…"
 # Leading slash = only at the project root. Excluded paths are also
 # protected from --delete on the server (.env, logs/, .build-id).
-# deploy/ is excluded except the pm2 config, which the server needs.
+# deploy/ is excluded except the pm2 and logrotate config, which the server needs.
 rsync -avz --delete \
   -e "ssh -p $SSH_PORT" \
   --include '/deploy/' \
   --include '/deploy/ecosystem.config.cjs' \
+  --include '/deploy/logrotate.conf' \
   --exclude '/deploy/*' \
   --exclude '/.git' \
   --exclude '/.github' \
@@ -55,9 +57,9 @@ rsync -avz --delete \
   ./ "$SSH_USER@$SSH_HOST:$REMOTE_DIR/"
 
 echo "▶ Installeren en herladen op de server…"
-ssh -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" bash -s -- "$REMOTE_DIR" "$BUILD_ID" "$PM2_APP" <<'REMOTE'
+ssh -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" bash -s -- "$REMOTE_DIR" "$BUILD_ID" "$PM2_APP" "$PM2_VERSION" <<'REMOTE'
 set -euo pipefail
-REMOTE_DIR="$1"; BUILD_ID="$2"; PM2_APP="$3"
+REMOTE_DIR="$1"; BUILD_ID="$2"; PM2_APP="$3"; PM2_VERSION="$4"
 # CloudPanel installs Node per site user with nvm; non-interactive SSH does not load it.
 # nvm does not like `set -u`, so relax it while loading.
 export NVM_DIR="$HOME/.nvm"
@@ -69,7 +71,7 @@ cd "$REMOTE_DIR"
 mkdir -p logs
 echo "$BUILD_ID" > .build-id
 npm ci --omit=dev --no-audit --no-fund
-if ! command -v pm2 >/dev/null; then npm install -g pm2; fi
+if ! command -v pm2 >/dev/null; then npm install -g "pm2@$PM2_VERSION"; fi
 # startOrReload: starts the first time, reloads afterwards (graceful SIGTERM).
 pm2 startOrReload deploy/ecosystem.config.cjs --update-env
 pm2 save

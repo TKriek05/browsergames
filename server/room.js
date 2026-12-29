@@ -14,6 +14,8 @@ import { serverNow } from './clock.js';
 import { GameLoop } from './gameloop.js';
 import { partyMethods } from './room-party.js';
 
+const KICK_BAR_MS = 5 * 60_000; // a kicked player cannot rejoin this room for this long
+
 const newToken = () => randomBytes(18).toString('base64url'); // 24 chars
 
 export class Room {
@@ -36,6 +38,7 @@ export class Room {
     this.settings = {};
     this.lastResults = null;
     this.nextPlayerNum = 1;
+    this.barred = new Map(); // address key → until when it cannot join (after a kick)
     // Party lobby: the host picks games (free), everyone votes (vote), the
     // server draws them (random) or a series of games is played for the most
     // wins (tournament). Methods in room-party.js.
@@ -154,7 +157,7 @@ export class Room {
     this.benched.pop(); // a new human takes the place of a bot on the bench
     this._attach(player, conn);
     if (!this.hostId) this.hostId = player.id;
-    if (this.game && player.role === 'player') this.game.onJoin?.(player);
+    if (player.role === 'player') this._gameHook('onJoin', player);
     this.log.debug('join', { room: this.code, player: player.id, role });
     this.markDirty();
     return player;
@@ -162,6 +165,7 @@ export class Room {
 
   _attach(player, conn) {
     player.conn = conn;
+    player.ip = conn.ip; // never part of publicState()
     player.connected = true;
     player.disconnectedAt = 0;
     conn.room = this;
@@ -189,7 +193,7 @@ export class Room {
     }
     this._attach(player, conn);
     this.touch();
-    if (this.game) this.game.onReconnect?.(player);
+    this._gameHook('onReconnect', player);
     this.log.debug('reattach', { room: this.code, player: player.id });
     this.markDirty();
   }
@@ -198,7 +202,11 @@ export class Room {
   resync(player) {
     if (!this.game || !player.conn) return;
     player.conn.send(S2C.START, this.startPayload());
-    this.loop.sendSnapshotTo(player.conn, player);
+    try {
+      this.loop.sendSnapshotTo(player.conn, player);
+    } catch (err) {
+      this.fail('snapshot', err);
+    }
   }
 
   // Socket dropped: keep the seat for the grace period.
@@ -226,7 +234,7 @@ export class Room {
     player.botLevel = 'normal';
     player.token = null;
     player.ready = true;
-    this.game?.onBotTakeover?.(player);
+    this._gameHook('onBotTakeover', player);
     if (player.id === this.hostId) this._migrateHost();
     this.markDirty();
   }
@@ -234,7 +242,7 @@ export class Room {
   _remove(player) {
     this._unbind(player);
     this.players = this.players.filter((p) => p !== player);
-    if (this.game && player.role === 'player') this.game.onLeave?.(player);
+    if (player.role === 'player') this._gameHook('onLeave', player);
     if (player.id === this.hostId) this._migrateHost();
     if (this.connectedHumans().length === 0 && !this.emptySince) this.emptySince = Date.now();
     if (player.vote) this._applyVotes();
@@ -320,13 +328,14 @@ export class Room {
         const bot = this.findById(msg.id);
         if (hostOnly() && bot?.isBot) {
           bot.botLevel = msg.level;
-          this.game?.onBotLevel?.(bot);
+          this._gameHook('onBotLevel', bot);
         }
         break;
       }
       case C2S.KICK: {
         const target = this.findById(msg.id);
-        if (hostOnly() && target && target !== player) this.kick(target);
+        // During a game bots stay (same rule as REMOVE_BOT): games count on their seats.
+        if (hostOnly() && target && target !== player && !(target.isBot && this.state !== 'lobby')) this.kick(target);
         break;
       }
       case C2S.GAME:
@@ -347,7 +356,12 @@ export class Room {
       case C2S.TO_LOBBY:
         if (hostOnly() && this.state === 'playing') {
           // Board games keep a score across rematches; show it in the lobby.
-          const results = this.game.finalResults?.() ?? null;
+          let results;
+          try {
+            results = this.game.finalResults?.() ?? null;
+          } catch (err) {
+            return this.fail('results', err);
+          }
           this.endGame(results, results ? 'finished' : 'aborted');
         }
         break;
@@ -358,8 +372,12 @@ export class Room {
         // Board games: a move. Realtime games: a one-off action (e.g. a shot
         // with its view time); continuous input arrives as binary instead.
         if (this.game && player.role === 'player' && !player.isBot) {
-          if (this.module.realtime) this.game.onAction?.(player, msg.data);
-          else this.game.onInput?.(player, msg.data);
+          try {
+            if (this.module.realtime) this.game.onAction?.(player, msg.data);
+            else this.game.onInput?.(player, msg.data);
+          } catch (err) {
+            this.fail('input', err);
+          }
         }
         return;
       default:
@@ -373,7 +391,11 @@ export class Room {
     if (!decodeInput(reader, this.inputScratch)) return false;
     if (!this.game || player.role !== 'player' || player.isBot) return true;
     this.lastActivity = Date.now();
-    this.game.onInput?.(player, this.inputScratch);
+    try {
+      this.game.onInput?.(player, this.inputScratch);
+    } catch (err) {
+      this.fail('input', err);
+    }
     return true;
   }
 
@@ -437,11 +459,29 @@ export class Room {
   kick(target) {
     if (target.isBot) return this._remove(target);
     const conn = target.conn;
-    this._remove(target);
-    if (conn) {
-      conn.error(ERR.KICKED);
-      conn.close(CLOSE.KICKED, 'kicked');
+    try {
+      this.vacate(target, 'kicked'); // during a game a bot takes over the seat
+    } finally {
+      // Whatever happens above: the kicked player is out.
+      this._bar(target.ip);
+      if (conn) {
+        conn.error(ERR.KICKED);
+        conn.close(CLOSE.KICKED, 'kicked');
+      }
     }
+  }
+
+  // Players on one home connection share an address: as long as someone else
+  // from there is in the room, a kick does not shut the others out.
+  _bar(ip) {
+    const now = Date.now();
+    for (const [key, until] of this.barred) if (until <= now) this.barred.delete(key);
+    if (!ip || this.connectedHumans().some((p) => p.ip === ip)) return;
+    this.barred.set(ip, now + KICK_BAR_MS);
+  }
+
+  isBarred(ip, now = Date.now()) {
+    return (this.barred.get(ip) ?? 0) > now;
   }
 
   // ---------------------------------------------------------------------------
@@ -454,7 +494,11 @@ export class Room {
     this.state = 'playing';
     this.lastResults = null;
     this._clearVotes(); // a fresh vote for the game after this one
-    this.game = this.module.create(this, { ...this.settings });
+    try {
+      this.game = this.module.create(this, { ...this.settings });
+    } catch (err) {
+      return this.fail('create', err);
+    }
     this.loop.start();
     this.broadcast(S2C.START, this.startPayload());
     this.loop.sendSnapshot();
@@ -476,8 +520,7 @@ export class Room {
   endGame(results, reason = 'finished') {
     if (this.state !== 'playing') return;
     this.loop.stop();
-    this.game?.dispose?.();
-    this.game = null;
+    this._disposeGame();
     this.state = 'lobby';
     this.lastResults = results ? { ...results, game: this.gameId } : null;
     for (const p of this.players) {
@@ -491,6 +534,34 @@ export class Room {
     this.log.info('game end', { room: this.code, game: this.gameId, reason });
     if (reason === 'finished' && results) this._afterPartyGame(results);
     this.markDirty();
+  }
+
+  // Tell the game that something changed for a player (onLeave, onReconnect, …).
+  _gameHook(name, player) {
+    try {
+      this.game?.[name]?.(player);
+    } catch (err) {
+      this.fail(name, err);
+    }
+  }
+
+  _disposeGame() {
+    const game = this.game;
+    this.game = null;
+    try {
+      game?.dispose?.();
+    } catch (err) {
+      this.log.error('game dispose failed', { room: this.code, game: this.gameId, err: err?.stack ?? String(err) });
+    }
+  }
+
+  // Safety net: an error in a game ends the game in this room only. The room
+  // goes back to the lobby; every other room keeps playing.
+  fail(where, err) {
+    this.log.error('game failed', { room: this.code, game: this.gameId, where, err: err?.stack ?? String(err) });
+    if (this.state !== 'playing') return;
+    this.endGame(null, 'error');
+    this.notice('Er ging iets mis in het spel. Jullie zijn terug in de lobby.');
   }
 
   takeTickStats() {
@@ -563,8 +634,7 @@ export class Room {
   close(reason) {
     if (this.state === 'closed') return;
     this.loop.stop();
-    this.game?.dispose?.();
-    this.game = null;
+    this._disposeGame();
     this.state = 'closed';
     for (const p of this.players) {
       const conn = p.conn;

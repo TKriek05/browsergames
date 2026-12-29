@@ -40,6 +40,14 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   Wijzig je het wire-formaat → verhoog `PROTOCOL_VERSION` in `shared/constants.js`.
 - **Validatie** (`server/protocol.js`): elk C2S-type heeft een schema; alleen bekende velden worden
   gekopieerd. Nieuw berichttype = schema toevoegen (en eventueel aan `LOBBY_TYPES`).
+- **Kamercodes en limieten:** een code blijft 4 letters (besluit december 2026: bestaande links, QR-codes en het
+  invoerveld blijven werken). Raden wordt geremd in `server/ratelimit.js` (`JOIN_LIMITS`): na een reeks verkeerde codes
+  wacht een adres steeds langer, en dan is het antwoord voor goede en foute codes gelijk; terugkomen met een sessietoken kan
+  altijd. Alle limieten gebruiken `ipKey()` (`server/ip.js`, IPv6 per /64) en logs alleen `logIp()`, nooit een adres.
+  Verkeerde codes tellen ook per /48 (`widerKey()`, 5 keer zo ruim). Bekend restrisico: de limieten voor verbindingen en
+  kamers gelden alleen per /64, daarboven alleen de totalen van de server (`MAX_CONNECTIONS`, `MAX_ROOMS`), en netwerken
+  groter dan een /48 tellen niet samen.
+  Een kick weert dat adres 5 minuten uit de kamer, behalve als er nog iemand van hetzelfde adres meedoet (zelfde huis).
 - **Realtime games:** 30 Hz simulatie, 20 Hz binaire snapshots, input via `InputQueue`
   (credits, geen speedhacks). Client: `Predictor` voor eigen entiteit, `SnapshotBuffer` (100 ms) voor de rest.
   Gedeelde fysica moet deterministisch zijn: alleen `+ - * /` en `Math.sqrt`, resultaat door `Math.fround`
@@ -51,6 +59,10 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - **Eenmalige acties in realtime games** (een schot): JSON `{ t:'input', data }` → `onAction(player, data)`.
   Schoten dragen hun kijktijd mee (`serverNow() - INTERP_DELAY_MS`); de server spoelt terug met
   `server/lagcomp.js` (max. `MAX_REWIND_MS`).
+- **Vangnet per kamer:** een fout in een game (`create`, `tick`, snapshot, invoer, `onLeave` en de andere hooks, botzet, `dispose`, sweep) gaat naar
+  `room.fail()`: loggen, alleen dat spel stoppen, kamer terug naar de lobby. Nieuwe timers of promises in een game-module
+  moeten hun fouten daar ook heen sturen. Een kick tijdens een spel laat een bot de plek overnemen; bots kicken kan alleen in
+  de lobby. `test/robustness.test.js` laat per game in elke fase iedereen vertrekken.
 - **Resultaten** voor de lobby: `{ title, columns, rows: [{ id, name, color, rank, values }] }`.
 - **Arcade-basis (fase 5):** `server/games/arcade.js` (`ArcadeGame`: fases COUNTDOWN/PLAY/ROUND_END/END,
   `eachInput`, `endRound`, `finish`, `rows`) + client `public/games/common/arcade.js` (`createArcadeCore`).
@@ -82,8 +94,12 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - Regels: `shared/rules/<id>.js`, puur en onveranderlijk (`apply` geeft een nieuwe state terug).
   `info` uit `apply` is publiek; alles wat geheim is (Zeeslag-vloot) alleen via `view(state, seat)`.
 - Dobbelstenen en ander toeval alleen via de `rng` die de server meegeeft (tests gebruiken een vaste rng).
+  Spellen met geheime informatie krijgen `secretRng()` (`server/games/hide-rng.js`), nooit `createRng()`: die is te klein om
+  iets geheim te houden. Tests zetten `settings.seed`.
 - Schaken: `shared/chess/position.js` (0x88, make/unmake). Perft-tests nooit laten verslechteren.
-- Bots: `server/ai/<id>.js` → `pick(state, seat, level, rng)`; `worker: true` = draait in `server/ai/pool.js`.
+- Bots: `server/ai/<id>.js` → `pick(state, seat, level, rng, timeScale)`; `worker: true` = draait in `server/ai/pool.js`:
+  `AI_WORKERS` threads (1 in productie), één zoekopdracht tegelijk per adres, om de beurt, en alleen bij een wachtrij een
+  kortere denktijd (`timeScale`).
   Bots mogen alleen zien wat hun seat mag zien (gebruik `rules.view`).
 - Client: `createBoardModule(spec)` uit `public/games/board/kit.js`; houd lokale UI-state in `f.local`.
 - `simultaneous: true` in de regels = iedereen tegelijk (geen beurten, bv. Mijnenveger); `botPace` = seconden per botzet.

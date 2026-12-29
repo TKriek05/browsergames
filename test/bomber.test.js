@@ -148,3 +148,12 @@ test('maps: well-formed layouts, open spawns, every open tile reachable, a map p
   const fixed = bomber.create(fakeRoom([human('p1', 0)]), { wins: 1, seed: 4, map: 'haven' });
   assert.equal(fixed.mapId, 'haven');
 });
+
+test('what is under the blocks does not follow from the arena', (t) => {
+  const make = (seed) => bomber.create(fakeRoom([human('p1', 0), human('p2', 1)]), { wins: 2, seed });
+  assert.deepEqual(make(3).hidden, make(3).hidden, 'a test seed gives the same items');
+  t.mock.method(Math, 'random', () => 0.5); // the same public arena twice
+  const [a, b] = [make(), make()];
+  assert.deepEqual(a.tiles, b.tiles);
+  assert.notDeepEqual(a.hidden, b.hidden);
+});

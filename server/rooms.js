@@ -8,16 +8,18 @@ import { C2S, S2C, ERR } from '../shared/messages.js';
 import { getGame } from '../shared/catalog.js';
 import { availableGameIds, drawGame } from '../shared/party.js';
 import { Room } from './room.js';
+import { logIp } from './ip.js';
 
 // Codes we never hand out (the alphabet has no I/L/O, so the list stays short).
 const BLOCKED_CODES = new Set(['FUCK', 'SHIT', 'CUNT', 'DICK', 'KUTT', 'HOER', 'PENS', 'NAZI', 'SEKS', 'ANUS', 'TYFS', 'TERG']);
 
 export class RoomManager {
-  constructor({ config, log, ipLimiter, registry }) {
+  constructor({ config, log, ipLimiter, registry, refusals }) {
     this.config = config;
     this.log = log;
     this.ipLimiter = ipLimiter;
     this.registry = registry;
+    this.refusals = refusals;
     this.rooms = new Map();
     this.timing = {
       reconnectGraceMs: RECONNECT_GRACE_MS,
@@ -74,7 +76,7 @@ export class RoomManager {
     if (this.rooms.size >= this.config.maxRooms) return conn.error(ERR.SERVER_FULL);
     const limited = this.ipLimiter.checkCreateRoom(conn.ip);
     if (limited) {
-      this.log.info('room create refused', { ip: conn.ip, reason: limited });
+      this.refusals.add(limited);
       return conn.error(ERR.TOO_MANY_ROOMS);
     }
     const code = this.newCode();
@@ -95,28 +97,35 @@ export class RoomManager {
     const player = room.addHuman(conn, name);
     if (solo) room.fillBots('normal');
     if (mode && mode !== 'free') room.setParty({ mode });
-    this.log.info('room created', { room: code, game: room.gameId, party: room.party.mode, ip: conn.ip });
+    this.log.info('room created', { room: code, game: room.gameId, party: room.party.mode, ip: logIp(conn.ip) });
     conn.send(S2C.JOINED, { room: room.publicState(), you: { id: player.id, token: player.token } });
   }
 
   join(conn, { code, name, token }) {
     const room = this.rooms.get(code);
-    if (!room) return conn.error(ERR.ROOM_NOT_FOUND, { room: code });
+    const existing = token && room ? room.findByToken(token) : null;
+    const inside = !!room && conn.room === room && !!conn.player;
+    if (!existing && !inside) {
+      // The same answer for right and wrong codes while this address has to wait.
+      if (this.ipLimiter.joinBlocked(conn.ip)) return conn.error(ERR.JOIN_LIMITED, { room: code });
+      if (!room) {
+        this.ipLimiter.joinMissed(conn.ip);
+        return conn.error(ERR.ROOM_NOT_FOUND, { room: code });
+      }
+    }
     if (room.state === 'closed') return conn.error(ERR.ROOM_CLOSED, { room: code });
 
     // Reconnect: same seat, same token.
-    if (token) {
-      const existing = room.findByToken(token);
-      if (existing) {
-        if (conn.room && conn.room !== room) this.leave(conn, true);
-        room.reattach(existing, conn);
-        conn.send(S2C.JOINED, { room: room.publicState(), you: { id: existing.id, token: existing.token } });
-        return room.resync(existing);
-      }
+    if (existing) {
+      if (conn.room && conn.room !== room) this.leave(conn, true);
+      room.reattach(existing, conn);
+      conn.send(S2C.JOINED, { room: room.publicState(), you: { id: existing.id, token: existing.token } });
+      return room.resync(existing);
     }
-    if (conn.room === room && conn.player) {
+    if (inside) {
       return conn.send(S2C.JOINED, { room: room.publicState(), you: { id: conn.player.id, token: conn.player.token } });
     }
+    if (room.isBarred(conn.ip)) return conn.error(ERR.KICKED, { room: code });
     if (conn.room) this.leave(conn, true);
 
     const player = room.addHuman(conn, name);
@@ -144,7 +153,16 @@ export class RoomManager {
   sweep() {
     const now = Date.now();
     for (const room of this.rooms.values()) {
-      if (room.update(now)) this.closeRoom(room, 'inactive');
+      try {
+        if (room.update(now)) this.closeRoom(room, 'inactive');
+      } catch (err) {
+        // One broken room must not stop the cleanup of the others.
+        if (room.state === 'playing') room.fail('sweep', err);
+        else {
+          this.log.error('room update failed', { room: room.code, err: err?.stack ?? String(err) });
+          this.closeRoom(room, 'error');
+        }
+      }
     }
     this.ipLimiter.sweep(now);
   }

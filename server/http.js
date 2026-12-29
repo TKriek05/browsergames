@@ -3,8 +3,10 @@
 import { stat, readFile } from 'node:fs/promises';
 import { join, normalize, sep, extname } from 'node:path';
 import { gzip } from 'node:zlib';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { ROOT_DIR } from './config.js';
+import { clip } from './refusals.js';
 import { APP_VERSION, PROTOCOL_VERSION, WS_PATH } from '../shared/constants.js';
 
 const PUBLIC_DIR = join(ROOT_DIR, 'public');
@@ -93,6 +95,12 @@ export function securityHeaders(req, config) {
   };
 }
 
+function isHealthToken(header, token) {
+  if (!token || typeof header !== 'string') return false;
+  const digest = (text) => createHash('sha256').update(text).digest();
+  return timingSafeEqual(digest(header), digest(`Bearer ${token}`));
+}
+
 export function createHttpHandler({ config, log, getStats }) {
   const startedAt = Date.now();
 
@@ -127,7 +135,6 @@ export function createHttpHandler({ config, log, getStats }) {
     res.setHeader('Cache-Control', !isHtml && current ? 'public, max-age=31536000, immutable' : 'no-cache');
     res.setHeader('ETag', entry.etag);
     if (isHtml) for (const [k, v] of Object.entries(securityHeaders(req, config))) res.setHeader(k, v);
-    else res.setHeader('X-Content-Type-Options', 'nosniff');
 
     const compressible = COMPRESSIBLE.has(ext) && entry.body.length >= GZIP_MIN;
     if (compressible) res.setHeader('Vary', 'Accept-Encoding');
@@ -153,38 +160,45 @@ export function createHttpHandler({ config, log, getStats }) {
     res.end('Niet gevonden');
   }
 
-  function health(res) {
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-store');
-    res.end(
-      JSON.stringify({
-        status: 'ok',
+  // Everyone: is it up, and which build. The numbers (rooms, players, tick
+  // time) only with `Authorization: Bearer <HEALTH_TOKEN>`.
+  function health(req, res) {
+    const body = { status: 'ok', build: config.buildId };
+    if (isHealthToken(req.headers.authorization, config.healthToken)) {
+      Object.assign(body, {
         version: APP_VERSION,
         protocol: PROTOCOL_VERSION,
-        build: config.buildId,
         uptimeS: Math.round((Date.now() - startedAt) / 1000),
         ...getStats(),
-      }),
-    );
+      });
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(req.method === 'HEAD' ? undefined : JSON.stringify(body));
   }
 
   return async function handle(req, res) {
     try {
       res.setHeader('X-Robots-Tag', ROBOTS_TAG);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.statusCode = 405;
         res.setHeader('Allow', 'GET, HEAD');
         return res.end();
       }
-      const url = new URL(req.url, 'http://localhost');
-      if (url.pathname === '/healthz') return health(res);
+      const url = URL.parse(req.url, 'http://localhost');
+      if (!url) {
+        res.statusCode = 400;
+        return res.end();
+      }
+      if (url.pathname === '/healthz') return health(req, res);
       if (url.pathname === WS_PATH) {
         res.statusCode = 426;
         return res.end('Upgrade Required');
       }
       await serveFile(req, res, url);
     } catch (err) {
-      log.error('http error', { url: req.url, err: err.message });
+      log.error('http error', { url: clip(req.url), err: clip(err.message, 300) });
       if (!res.headersSent) res.statusCode = 500;
       res.end();
     }
