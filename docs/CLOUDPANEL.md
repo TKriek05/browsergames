@@ -327,6 +327,9 @@ game-id, aantallen, duur, ja/nee). Browsers met Do Not Track sturen niets. Umami
 ongeldig, dan staat het hele script uit en zet de app bij het starten één regel `Statistieken uit: …` in
 `logs/error.log` (zonder de waarde).
 
+Blokkeert een adblocker het script, dan werkt de site gewoon door. De browser zet dan wel zelf een melding in de
+console (`net::ERR_BLOCKED_BY_CLIENT`); dat is niet te voorkomen en geen fout van de app.
+
 ## Niet in zoekmachines (noindex)
 
 De site staat standaard **niet** in Google en andere zoekmachines:

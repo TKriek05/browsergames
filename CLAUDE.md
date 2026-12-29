@@ -339,7 +339,8 @@ clientmodule, tests. Ingewikkelder besturing: een entry in `shared/controls.js`.
 ## Kwaliteit
 
 - Na elke wijziging: `npm test`. Bij netcode-wijzigingen ook `botclients.js --chaos`.
-- Browser: geen console-errors/warnings in Chrome, Firefox, Safari (ook iOS). Toetsenbord moet overal werken,
+- Browser: geen console-errors/warnings in Chrome, Firefox, Safari (ook iOS). Enige uitzondering: de netwerkfout die de
+  browser zelf logt als een adblocker het Umami-script of `/api/send` blokkeert (of Umami daar geen CORS geeft). Toetsenbord moet overal werken,
   focus zichtbaar, `prefers-reduced-motion` respecteren (geen shake, minder deeltjes).
 - Performance: geen allocaties in hot loops, pools voor deeltjes/kogels, offscreen canvas voor vaste lagen.
   Server logt elke minuut de tick-duur.
