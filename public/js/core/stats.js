@@ -114,6 +114,9 @@ export function partyMode(session) {
       lastMode = null;
       running = null;
     }
+    // Back in the lobby without S2C.END (missed while reconnecting): forget the
+    // game, or it would block the next game_start and give a wrong game_end.
+    if (room?.state !== 'playing') running = null;
     const mode = room?.party?.mode ?? null;
     if (session?.isHost && mode && mode !== lastMode) track('party_mode', { mode });
     lastMode = mode;

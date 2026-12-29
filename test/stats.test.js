@@ -118,6 +118,26 @@ test('host flow: party mode, start with counts, end with duration', () => {
   assert.deepEqual(sent[3].data, { mode: 'vote' });
 });
 
+test('a missed END does not block or distort the next game', () => {
+  const sent = fakeUmami();
+  const s = session(room({ code: 'MNPQ' }));
+  partyMode(s);
+  gameStarted(s, { game: 'chess' });
+  s.room = room({ code: 'MNPQ', state: 'playing' });
+  partyMode(s);
+  gameStarted(s, { game: 'chess' }); // reconnect during the game: still the same one
+  s.room = room({ code: 'MNPQ' }); // the game ended while the host was offline: no END
+  partyMode(s);
+  gameStarted(s, { game: 'reversi' });
+  s.room = room({ code: 'MNPQ', state: 'playing' });
+  partyMode(s);
+  gameEnded(s, { reason: 'finished' });
+  assertClean(sent);
+  assert.deepEqual(sent.map((e) => [e.name, e.data.game]), [
+    ['party_mode', undefined], ['game_start', 'chess'], ['game_start', 'reversi'], ['game_end', 'reversi'],
+  ]);
+});
+
 test('only the host reports, and a rejoin into a running game is not a start', () => {
   const sent = fakeUmami();
   const guest = session(room({ code: 'ABCD' }), 'p2');
