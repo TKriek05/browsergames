@@ -74,6 +74,17 @@ test('with config: one external script tag with the right attributes', async () 
   assert.ok(html.includes('/v/umamion/public/js/hub.js'));
 });
 
+test('a $ in the Umami path ends up in the tag literally', async () => {
+  const app = await startTestServer({ buildId: 'umamidollar', umami: umamiConfig(`${URL_}/a$&b$$c`, ID) });
+  try {
+    const html = await (await fetch(`${app.base}/`)).text();
+    assert.ok(html.includes(`src="${URL_}/a$&amp;b$$c/script.js"`));
+    assert.ok(!html.includes('<!--umami-->'));
+  } finally {
+    await app.close();
+  }
+});
+
 test('with config: only that Umami host is added to script-src and connect-src', async () => {
   const res = await fetch(`${on.base}/`);
   const c = csp(res);

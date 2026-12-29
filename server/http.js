@@ -148,8 +148,9 @@ export function createHttpHandler({ config, log, getStats }) {
     if (!entry || entry.mtimeMs !== info.mtimeMs || entry.size !== info.size) {
       let body = await readFile(full);
       // Inject the build id so the page links its assets under /v/<build>/.
-      // Same for the statistics script tag (empty without Umami config).
-      if (isHtml) body = Buffer.from(body.toString('utf8').replaceAll('__BUILD__', config.buildId).replace('<!--umami-->', umamiTag(config)));
+      // Same for the statistics script tag (empty without Umami config); a
+      // function, because a string would expand `$&` and friends.
+      if (isHtml) body = Buffer.from(body.toString('utf8').replaceAll('__BUILD__', config.buildId).replace('<!--umami-->', () => umamiTag(config)));
       entry = { mtimeMs: info.mtimeMs, size: info.size, body, etag: `W/"${info.size.toString(36)}-${Math.floor(info.mtimeMs).toString(36)}-${config.buildId}${variant}"` };
       if (info.size <= MAX_CACHED_FILE) cache.set(key, entry);
     }
