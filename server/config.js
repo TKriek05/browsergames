@@ -58,12 +58,17 @@ function buildId() {
 
 // Cookieless Umami statistics: only when both UMAMI_URL and UMAMI_WEBSITE_ID
 // are set and valid, otherwise null (no script, no CSP change). The URL may
-// carry a path prefix; the script is <url>/script.js.
+// carry a path prefix; the script is <url>/script.js. Only https (browsers
+// block an http script on an https page), except on this machine itself.
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
 export function umamiConfig(url, websiteId) {
   if (!url || !websiteId) return null;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(websiteId)) return null;
   const parsed = URL.parse(url);
-  if (!parsed || !['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) return null;
+  if (!parsed || parsed.username || parsed.password) return null;
+  const secure = parsed.protocol === 'https:' || (parsed.protocol === 'http:' && LOCAL_HOSTS.includes(parsed.hostname));
+  if (!secure) return null;
   const base = parsed.origin + parsed.pathname.replace(/\/+$/, '');
   return { origin: parsed.origin, script: `${base}/script.js`, websiteId: websiteId.toLowerCase() };
 }

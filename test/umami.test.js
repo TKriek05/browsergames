@@ -37,6 +37,15 @@ test('umamiConfig needs both a valid URL and a website id', () => {
   assert.deepEqual(umamiConfig(`${URL_}/umami/`, ID), { origin: URL_, script: `${URL_}/umami/script.js`, websiteId: ID });
 });
 
+test('umamiConfig allows http only for this machine', () => {
+  for (const url of ['http://stats.example.test', 'http://localhost.example.test', 'http://127.0.0.1.example.test', 'http://192.168.1.10:3001']) {
+    assert.equal(umamiConfig(url, ID), null, url);
+  }
+  for (const url of ['http://localhost:3001', 'http://127.0.0.1:3001', 'http://[::1]:3001']) {
+    assert.equal(umamiConfig(url, ID)?.origin, url);
+  }
+});
+
 test('without config: no script tag and the CSP is unchanged', async () => {
   const res = await fetch(`${off.base}/`);
   const html = await res.text();

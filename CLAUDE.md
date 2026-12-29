@@ -72,8 +72,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 
 ## Statistieken (Umami)
 
-- Alleen met `UMAMI_URL` én `UMAMI_WEBSITE_ID` in `.env` (`umamiConfig` in `server/config.js`, ongeldig = uit). Zonder
-  beide: geen script, geen CSP-wijziging, geen verzending (dev en tests dus nooit).
+- Alleen met `UMAMI_URL` én `UMAMI_WEBSITE_ID` in `.env` (`umamiConfig` in `server/config.js`, ongeldig = uit; alleen
+  `https:`, `http:` mag alleen voor localhost/127.0.0.1/[::1]). Zonder beide: geen script, geen CSP-wijziging, geen verzending (dev en tests dus nooit).
 - `server/http.js` vervangt `<!--umami-->` in `index.html` door één extern `<script defer>` (`umamiTag`) met
   `data-website-id`, `data-auto-track`, `data-do-not-track`, `data-exclude-search` en `data-exclude-hash` (de URL bevat
   `?room=<code>`: die mag nooit mee). Alleen die ene Umami-origin komt in `script-src` en `connect-src`. De HTML-ETag
