@@ -80,5 +80,36 @@ export function scenery(m, C, theme) {
         m.face([p(t0, R), p(t1, R), p(t1, r), p(t0, r)], [0, 0, 1]);
       }
     }
+  } else if (C.id === 'ijs') glacier(m, C, theme, rnd);
+}
+
+// Snow banks along the icy water, snow-capped peaks, pines, an igloo and drifting floes.
+function glacier(m, C, theme, rnd) {
+  const len = C.length;
+  m.color(theme.ground).box(-60, -7, -len / 2, 86, 4.5, len + 160, { top: '#ffffff' }).box(60, -7, -len / 2, 86, 4.5, len + 160, { top: '#ffffff' });
+  for (let i = 0; i < 14; i++) {
+    const s = i % 2 ? -1 : 1;
+    const x = s * (60 + rnd() * 40);
+    const y = rnd() * (len + 120) - 20;
+    const r = 14 + rnd() * 12;
+    const h = 26 + rnd() * 22;
+    m.color('#8a9cb4').cone(x, -3, -y, r, h, 7);
+    m.color('#ffffff').cone(x, -3 + h * 0.62, -y, r * 0.38, h * 0.38, 7);
+  }
+  for (let i = 0; i < 46; i++) {
+    const s = rnd() < 0.5 ? -1 : 1;
+    const x = s * (19 + rnd() * 34);
+    const y = rnd() * (len + 40);
+    const h = 4 + rnd() * 4;
+    m.color('#2f5e4a').cone(x, -2.5, -y, 1.6 + rnd() * 0.6, h, 6);
+    m.color('#ffffff').cone(x, -2.5 + h * 0.55, -y, 0.9, h * 0.45, 6);
+  }
+  // Igloo by the start.
+  m.color('#ffffff').sphere(-24, -3, 4, 4, 10, 5);
+  m.color('#cfe2ee').box(-21, -3, 4, 2.2, 2.2, 2.4);
+  // Floes in the water.
+  for (let i = 0; i < 24; i++) {
+    const s = rnd() < 0.5 ? -1 : 1;
+    m.color('#f4fbff').orientedBox(s * (9 + rnd() * 6), theme.pitZ - 0.2, -rnd() * len, 2 + rnd() * 3, 0.5, 1.5 + rnd() * 2, rnd() * 3);
   }
 }

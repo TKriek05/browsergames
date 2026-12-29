@@ -40,5 +40,18 @@ export const THEMES = {
     },
     bars: { sweeper: '#ff9ad5', sweeperHigh: '#8fd1ff', windmill: '#ffd23e', hammer: '#b78cff', ball: '#b78cff', post: '#ffffff' },
   },
+  ijs: {
+    sky: ['#8cc8ee', '#eef6fb'], fog: ['#e6f0f6', 90, 260],
+    light: { dir: [-0.4, -1, -0.35], color: '#f4f8ff', ambient: '#9fb0c8' },
+    sun: { dir: [0.45, 0.32, -0.8], radius: 0.045, top: '#ffffff', bottom: '#fff2d6' },
+    clouds: { count: 8, color: '#ffffff', shade: '#d8e4ee', seed: 31 },
+    pit: '#2c6f9e', pitDeep: '#1f557c', pitZ: -6.5, ground: '#f4f8fb',
+    looks: {
+      start: ['#e8423f', '#a92d2b'], checkpoint: ['#ffb53e', '#c9811a'], finish: ['#ffffff', '#3a3a4a'],
+      floor: ['#86c4e2', '#5f9bbc'], ice: ['#86c4e2', '#5f9bbc'], icestep: ['#8fcbe8', '#629cbc'], floe: ['#d8f1fb', '#a9d3e8'],
+      snowbank: ['#ffffff', '#d6e2ec'], plank: ['#a8794a', '#6e4a2a'], rail: ['#ffffff', '#d6e2ec'],
+    },
+    bars: { plough: '#e8423f', icicle: '#bfe9ff', snowmill: '#ffffff', hammer: '#bfe9ff', sweeper: '#e8423f', post: '#4a6a8a' },
+  },
 };
 export const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa'];

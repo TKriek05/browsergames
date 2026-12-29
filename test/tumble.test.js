@@ -338,3 +338,10 @@ test('course tour and header: the course index fits, box ids fit a byte, tour dr
   assert.equal(seen.size, IDS.length, 'a tour can draw every course');
   for (const course of ['alles', ...IDS]) assert.equal(normalizeSettings('tumble', { course }).course, course);
 });
+
+test('Glibbergletsjer: ice has little grip', () => {
+  const I = buildCourse('ijs', 2);
+  const F = buildCourse('fabriek', 2);
+  assert.equal(speedAfter(F, F.boxes.findIndex((b) => b.look === 'metal'), 6), TB.RUN);
+  assert.ok(speedAfter(I, I.boxes.findIndex((b) => b.ice && !b.P), 6) < TB.RUN * 0.25, 'ice: slow to get going');
+});

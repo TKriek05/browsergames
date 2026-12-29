@@ -75,6 +75,26 @@ export function addBox(m, b, theme, ox, oy, oz) {
   } else if (b.look === 'stone') {
     m.color('#7bbf4a').box(ox, oy, oz, w * 0.94, 0.06, d * 0.94);
     m.color(side).cone(ox, oy - th, oz, Math.min(w, d) * 0.45, -2.2, 5);
+  } else {
+    addBoxExtra(m, b, top, side, ox, oy, oz, w, d, th);
+  }
+}
+
+// Details of the looks of Glibbergletsjer.
+function addBoxExtra(m, b, top, side, ox, oy, oz, w, d, th) {
+  const rnd = createRng(Math.round((b.cx + 50) * 17 + b.cy * 5 + b.z * 3));
+  if (b.look === 'ice' || b.look === 'icestep' || b.look === 'floe') {
+    // Shiny streaks on the ice.
+    m.color('#ffffff', { emissive: 0.25 });
+    const n = Math.max(2, Math.round((w * d) / 14));
+    for (let i = 0; i < n; i++) m.orientedBox(ox + (rnd() - 0.5) * w * 0.8, oy, oz + (rnd() - 0.5) * d * 0.8, 0.9 + rnd() * 1.6, 0.02, 0.1, rnd() * 3);
+    if (b.look === 'floe') m.color('#ffffff').box(ox, oy - th - 0.6, oz, w * 0.9, 0.6, d * 0.9);
+  } else if (b.look === 'snowbank') {
+    m.color('#ffffff');
+    for (let z = -b.hy + 0.6; z < b.hy; z += 1.6) m.sphere(ox, oy - 0.1, oz + z, 0.55 + rnd() * 0.2, 6, 3);
+  } else if (b.look === 'plank') {
+    m.color('#5a3a22');
+    for (let z = -b.hy + 0.5; z < b.hy; z += 1) m.box(ox, oy, oz + z, w, 0.03, 0.08);
   }
 }
 
@@ -87,6 +107,11 @@ export function beltStripes(b) {
   }
   return m.build();
 }
+
+// Pendulum arms per look: [colour, thickness] (default: a metal rod).
+const ARMS = {
+  icicle: ['#9fc6e0', 0.12],
+};
 
 // The moving part of a hazard in local space (pivot at the origin).
 export function hazardMesh(h, theme) {
@@ -123,9 +148,15 @@ export function hazardMesh(h, theme) {
     m.color('#ffffff').wheel(0, 0, 0, 0.9, h.w * 2 + 0.4, 10, theme.bars.post);
   } else {
     // Hammer/ball on an arm hanging down from the pivot.
-    m.color('#4a4d55').box(0, -h.L, 0, 0.25, h.L, 0.25);
+    const [armColor, armW] = ARMS[h.look] ?? ['#4a4d55', 0.25];
+    m.color(armColor).box(0, -h.L, 0, armW, h.L, armW);
     if (h.look === 'ball') m.color(col).sphere(0, -h.L, 0, h.r, 10, 7);
-    else {
+    else if (h.look === 'icicle') {
+      // A block of ice with icicles hanging from it.
+      m.color(col).octa(0, -h.L, 0, h.r * 1.05, h.r * 1.2);
+      m.color('#e8f7ff');
+      for (const dz of [-0.5, 0, 0.5]) m.cone(dz * 0.8, -h.L - h.r * 0.6, dz, 0.3, -1.2, 5);
+    } else {
       m.color(col).wheel(0, -h.L, 0, h.r, h.w * 2, 10, '#ffffff');
       m.color('#ffffff').wheel(0, -h.L, 0, h.r + 0.05, 0.3, 10);
     }

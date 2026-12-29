@@ -500,6 +500,7 @@ const entries = [
           { value: 'fabriek', label: 'Speelgoedfabriek' },
           { value: 'kasteel', label: 'Kasteel Kantelburcht' },
           { value: 'wolken', label: 'Wolkenparcours' },
+          { value: 'ijs', label: 'Glibbergletsjer' },
         ],
         default: 'tour',
       },
