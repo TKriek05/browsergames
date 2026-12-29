@@ -355,3 +355,33 @@ test('Junglerunie: the river drags you sideways', () => {
   for (let t = 0; t < 30; t++) stepRunner(s, J, 0, 0, 0);
   assert.ok(Math.abs(s.x - rb.cvx) < 0.05 && Math.abs(s.x) > 3, `drifted to ${s.x}`);
 });
+
+test('Sterrenstation: trampolines launch you, a jump press adds height, low gravity', () => {
+  const R = buildCourse('ruimte', 2);
+  assert.ok(R.g < TB.G && R.g > 0);
+  const tb = R.boxes.find((b) => b.bounce);
+  const launch = (btn) => {
+    const r = createRunner(0);
+    Object.assign(r, { x: tb.cx, y: tb.cy, z: tb.z + 0.3, vz: -6, plat: NONE, air: 10, k: 0 });
+    let ev = 0;
+    for (let t = 0; t < 10 && !(ev & EV.BOUNCE); t++) ev = stepRunner(r, R, 0, 0, t === 0 ? btn : 0);
+    assert.ok(ev & EV.BOUNCE, 'bounced');
+    assert.equal(r.plat, NONE);
+    return r.vz;
+  };
+  assert.equal(launch(0), tb.bounce);
+  assert.equal(launch(1), tb.bounce + TB.BOUNCE_BOOST);
+  const peak = (C) => {
+    const r = createRunner(2);
+    placeRunner(r, C, 0, 0);
+    const z0 = r.z;
+    let top = z0;
+    for (let t = 0; t < 60; t++) {
+      stepRunner(r, C, 0, 0, t === 0 ? 1 : 0);
+      top = Math.max(top, r.z);
+    }
+    return top - z0;
+  };
+  const F = buildCourse('fabriek', 2);
+  assert.ok(peak(R) > peak(F) * 1.4, `space jump ${peak(R)} vs ${peak(F)}`);
+});

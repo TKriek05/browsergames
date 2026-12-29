@@ -80,7 +80,7 @@ export function addBox(m, b, theme, ox, oy, oz) {
   }
 }
 
-// Details of the looks of Glibbergletsjer and Junglerunie.
+// Details of the looks of Glibbergletsjer, Junglerunie and Sterrenstation.
 function addBoxExtra(m, b, top, side, ox, oy, oz, w, d, th) {
   const rnd = createRng(Math.round((b.cx + 50) * 17 + b.cy * 5 + b.z * 3));
   if (b.look === 'ice' || b.look === 'icestep' || b.look === 'floe') {
@@ -111,6 +111,19 @@ function addBoxExtra(m, b, top, side, ox, oy, oz, w, d, th) {
     m.color(side);
     for (let z = -b.hy + 1.5; z < b.hy; z += 3) m.box(ox, oy, oz + z, w * 0.98, 0.02, 0.1);
     if (b.look === 'temple') m.color('#c0502e').box(ox, oy, oz, Math.min(w, d) * 0.3, 0.03, Math.min(w, d) * 0.3);
+  } else if (b.look === 'deck' || b.look === 'panel') {
+    m.color('#5d6577');
+    for (let z = -b.hy + 2; z < b.hy; z += 4) m.box(ox, oy, oz + z, w * 0.98, 0.02, 0.08);
+    m.color('#5ad1ff', { emissive: 0.8 }).box(ox - b.hx + 0.2, oy, oz, 0.12, 0.03, d * 0.96).box(ox + b.hx - 0.2, oy, oz, 0.12, 0.03, d * 0.96);
+  } else if (b.look === 'pad') {
+    m.color('#ffffff', { emissive: 0.6 }).box(ox, oy, oz, w * 0.7, 0.03, 0.18).box(ox, oy, oz, 0.18, 0.03, d * 0.7);
+    m.color('#5ad1ff', { emissive: 0.9 }).cylinder(ox, oy - th - 0.5, oz, Math.min(w, d) * 0.3, 0.5, 8);
+  } else if (b.look === 'tramp') {
+    // A springy mat in a frame, springs underneath.
+    m.color('#2b2f40').box(ox, oy - 0.02, oz, w * 0.86, 0.06, d * 0.8);
+    m.color('#ff5a8a', { emissive: 0.3 }).box(ox, oy + 0.03, oz, w * 0.5, 0.02, d * 0.4);
+    m.color('#c8ced8');
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.cylinder(ox + sx * b.hx * 0.7, oy - th - 1.2, oz + sz * b.hy * 0.6, 0.22, 1.2, 6);
   }
 }
 
@@ -149,6 +162,10 @@ export function hazardMesh(h, theme) {
   if (h.type === HZ.SWEEP) {
     for (let a = 0; a < h.arms; a++) {
       const yaw = (a / (2 * h.arms)) * Math.PI * 2;
+      if (h.look === 'laser') {
+        m.color(col, { emissive: 1 }).orientedBox(0, 0, 0, h.L * 2, h.zh, h.r * 2, yaw);
+        continue;
+      }
       m.color(col).orientedBox(0, 0, 0, h.L * 2, h.zh, h.r * 2, yaw);
       m.color(h.look === 'totem' ? '#f2d35a' : '#ffffff').orientedBox(0, h.zh * 0.35, 0, h.L * 2 + 0.02, h.zh * 0.3, h.r * 2 + 0.02, yaw);
     }

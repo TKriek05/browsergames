@@ -82,6 +82,7 @@ export function scenery(m, C, theme) {
     }
   } else if (C.id === 'ijs') glacier(m, C, theme, rnd);
   else if (C.id === 'jungle') jungle(m, C, theme, rnd);
+  else if (C.id === 'ruimte') station(m, C, theme, rnd);
 }
 
 // Snow banks along the icy water, snow-capped peaks, pines, an igloo and drifting floes.
@@ -148,4 +149,43 @@ function jungle(m, C, theme, rnd) {
   m.color('#3a2f24').box(0, -3, zt + 15.1, 6, 8, 0.2);
   m.color('#4f9a42');
   for (let i = 0; i < 10; i++) m.box(-20 + rnd() * 40, 2 + rnd() * 14, zt + 15.2 - rnd() * 2, 0.3, 2 + rnd() * 4, 0.3);
+}
+
+// Stars, a ringed planet, station modules with solar panels, struts into the void.
+function station(m, C, theme, rnd) {
+  const len = C.length;
+  m.color('#ffffff', { emissive: 1 });
+  for (let i = 0; i < 260; i++) {
+    const a = rnd() * Math.PI * 2;
+    const e = rnd() * 1.2 - 0.25;
+    const R = 220;
+    const x = Math.cos(a) * Math.cos(e) * R;
+    const y = Math.sin(e) * R;
+    const z = Math.sin(a) * Math.cos(e) * R - len / 2;
+    const sz = 0.5 + rnd() * 0.9;
+    m.box(x, y, z, sz, sz, sz);
+  }
+  // The planet with a ring.
+  const pz = -(len + 120);
+  m.color('#e08a5a', { emissive: 0.15 }).sphere(70, 40, pz, 34, 18, 10);
+  m.color('#f2c49a', { emissive: 0.2 });
+  for (let a = 0; a < 32; a++) {
+    const t0 = (a / 32) * Math.PI * 2;
+    const t1 = ((a + 1) / 32) * Math.PI * 2;
+    const p = (t, rr) => [70 + Math.cos(t) * rr, 40 + Math.sin(t) * rr * 0.18, pz + Math.sin(t) * rr * 0.3];
+    m.face([p(t0, 60), p(t1, 60), p(t1, 48), p(t0, 48)], [0, 1, 0.3]);
+  }
+  // Modules beside the course.
+  for (let y = -10; y < len + 30; y += 26) {
+    for (const s of [-1, 1]) {
+      const x = s * (30 + rnd() * 12);
+      const z = -4 + rnd() * 10;
+      m.color('#c8ced8').wheel(x, z, -y, 4 + rnd() * 2, 12, 12, '#7d8696');
+      m.color('#5ad1ff', { emissive: 0.7 }).box(x - s * 4.6, z - 0.5, -y, 0.2, 1, 6);
+      m.color('#2f4f9a').box(x + s * 14, z - 0.1, -y, 14, 0.2, 7);
+      m.color('#7d8696').box(x + s * 6, z - 0.2, -y, 6, 0.4, 0.4);
+    }
+  }
+  // Struts from the course down into the void.
+  for (let y = 0; y < len; y += 12) for (const s of [-1, 1]) m.color('#3a3f55').box(s * 9, -30, -y, 0.5, 28, 0.5);
 }

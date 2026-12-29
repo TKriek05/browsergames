@@ -1,7 +1,7 @@
 // Tuimelrace: the second set of courses (built with the course builder from
 // tumble-courses.js). Each one leans on its own trick: ice with little grip,
 // swinging logs and a river current, trampolines in low gravity.
-import { HZ } from '../physics/tumble.js';
+import { HZ, TB } from '../physics/tumble.js';
 
 // --- Glibbergletsjer: slippery ice rinks, drifting floes, icicles, a snowball mill ---------------
 export function ijs(B) {
@@ -106,4 +106,55 @@ export function jungle(B) {
   B.route(3.5, cY + 16);
   B.route(0, C.y - 1);
   B.finish(14, { z: 2, look: 'finish' });
+}
+
+// --- Sterrenstation: low gravity, trampolines over the void, lasers, a rotating arm --------------
+export const SPACE_G = TB.G * 0.62;
+
+export function ruimte(B) {
+  const { C } = B;
+  C.g = SPACE_G;
+  B.checkpoint(14, { look: 'start' });
+  // Three trampolines over the void.
+  for (let i = 0; i < 3; i++) {
+    B.gap(3);
+    B.box({ cy: C.y + 1.6, hy: 1.6, hx: 3, bounce: 14, look: 'tramp' });
+    B.route(0, C.y + 1.6);
+    C.y += 3.2;
+  }
+  B.gap(3);
+  B.checkpoint(8);
+  // A corridor with laser bars: a low one to jump, a high one to stay under.
+  const lzY = C.y;
+  B.floor(28, { w: 10, look: 'deck' });
+  B.rails(lzY, 28, 10, 0, 'panel');
+  B.hazard({ cy: lzY + 8, L: 5, r: 0.25, z0: 0.3, zh: 0.5, P: B.period(3), dir: B.sign(), off: B.offset(90), look: 'laser' });
+  B.hazard({ cy: lzY + 19, L: 5, r: 0.25, z0: 2.3, zh: 0.5, arms: 2, P: B.period(4.2), dir: B.sign(), off: B.offset(126), look: 'laser' });
+  B.route(0, C.y - 1);
+  // Hover pads drifting up and down and sideways over the void.
+  const hP = B.period(3.8);
+  const hOff = B.offset(hP);
+  for (let i = 0; i < 3; i++) {
+    B.gap(2.6);
+    const x = i % 2 ? 1.5 : -1.5;
+    B.box({ cx: x, cy: C.y + 2, hx: 2.4, hy: 2, z: 0.6, mx: 2.2, mz: 0.6, P: hP, off: hOff + Math.round((i * hP) / 3), look: 'pad' });
+    B.route(x, C.y + 2);
+    C.y += 4;
+  }
+  B.gap(2.6);
+  B.checkpoint(8, { w: 12 });
+  // The rotating station arm sweeping the deck.
+  const aY = C.y;
+  B.floor(20, { w: 12, look: 'deck' });
+  B.hazard({ type: HZ.WHEEL, cy: aY + 10, cz: 6.4, L: 5.6, r: 0.6, w: 0.6, arms: 2, P: B.period(4.4), dir: B.sign(), off: B.offset(132), look: 'arm' });
+  B.route(0, C.y - 1);
+  // Trampolines up to the top deck: each one higher than the last.
+  for (let i = 0; i < 2; i++) {
+    B.gap(2.4);
+    B.box({ cy: C.y + 1.6, hy: 1.6, hx: 3, z: i * 2, bounce: 15, look: 'tramp' });
+    B.route(0, C.y + 1.6);
+    C.y += 3.2;
+  }
+  B.gap(2.6);
+  B.finish(14, { z: 4.5, look: 'finish' });
 }

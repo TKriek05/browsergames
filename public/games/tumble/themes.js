@@ -67,5 +67,18 @@ export const THEMES = {
     },
     bars: { log: '#7a5232', stonewheel: '#9a9080', totem: '#c0502e', hammer: '#7a5232', sweeper: '#c0502e', windmill: '#9a9080', post: '#5e3c23' },
   },
+  ruimte: {
+    sky: ['#04061a', '#1b2152'], fog: ['#121838', 120, 340],
+    light: { dir: [-0.3, -1, -0.5], color: '#e8f0ff', ambient: '#6a7298' },
+    sun: { dir: [0.5, 0.25, -0.8], radius: 0.035, top: '#ffffff', bottom: '#cfe0ff' },
+    clouds: null,
+    pit: '#0a0e26', pitDeep: '#5ad1ff', pitZ: -40, ground: null,
+    looks: {
+      start: ['#ffb53e', '#7d8696'], checkpoint: ['#7fb8d4', '#4f6a8a'], finish: ['#ffffff', '#3a3f55'],
+      floor: ['#c8ced8', '#7d8696'], deck: ['#c8ced8', '#7d8696'], panel: ['#e8ecf2', '#9aa3b4'], pad: ['#5ad1ff', '#2f6f9a'],
+      tramp: ['#ff5a8a', '#3a3f55'], rail: ['#e8ecf2', '#9aa3b4'],
+    },
+    bars: { laser: '#ff3b3b', arm: '#d0d6e0', sweeper: '#ff3b3b', windmill: '#d0d6e0', hammer: '#d0d6e0', post: '#3a3f55' },
+  },
 };
 export const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa'];

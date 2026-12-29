@@ -488,7 +488,7 @@ const entries = [
     ],
   },
   {
-    id: 'tumble', title: 'Tuimelrace', tagline: 'Hindernisbaan in 3D: ren, spring en duw je langs hamers, draaiende balken en wiebelvloeren.',
+    id: 'tumble', title: 'Tuimelrace', tagline: 'Hindernisbaan in 3D: ren, spring en duw je langs hamers, draaiende balken, gladde ijsvloeren en trampolines.',
     kind: 'realtime', phase: 9, available: true, bots: true,
     controls: 'Pijltjes/WASD rennen, spatie springen, Shift duwen. Muis: wijs waar je heen rent, klik = springen, klik op iemand vlakbij = duwen',
     settings: [
@@ -502,6 +502,7 @@ const entries = [
           { value: 'wolken', label: 'Wolkenparcours' },
           { value: 'ijs', label: 'Glibbergletsjer' },
           { value: 'jungle', label: 'Junglerunie' },
+          { value: 'ruimte', label: 'Sterrenstation' },
         ],
         default: 'tour',
       },
