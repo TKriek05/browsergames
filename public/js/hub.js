@@ -12,6 +12,7 @@ import * as sfx from './core/audio.js';
 import { drawText, measureText } from './core/pixelfont.js';
 import { drawThumb } from './thumbs.js';
 import { Lobby } from './lobby.js';
+import * as stats from './core/stats.js';
 
 const session = new Session();
 const views = {
@@ -175,12 +176,14 @@ session.on('joined', (room) => {
 });
 
 session.on('start', (msg) => {
+  stats.gameStarted(session, msg);
   if (gameHost.active && current === 'game') return; // already running (reconnect)
   show('game', { focus: false });
   gameHost.mount(msg);
 });
 
 session.on('room', ({ room }) => {
+  stats.partyMode(session);
   if (room.state === 'lobby') loadGameModule(room.game).catch(() => {}); // the host may have picked another game
   if (room.state === 'lobby' && current === 'game') {
     show('lobby');
@@ -189,6 +192,7 @@ session.on('room', ({ room }) => {
 });
 
 session.on('end', (msg) => {
+  stats.gameEnded(session, msg);
   const winner = msg.results?.rows?.[0];
   if (winner) sfx.play(winner.id === session.me ? 'win' : 'lose');
   if (msg.reason === 'aborted') toast('De host heeft het spel gestopt.');

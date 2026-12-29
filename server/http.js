@@ -5,7 +5,7 @@ import { join, normalize, sep, extname } from 'node:path';
 import { gzip } from 'node:zlib';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { ROOT_DIR } from './config.js';
+import { ROOT_DIR, parseUrl } from './config.js';
 import { clip } from './refusals.js';
 import { APP_VERSION, PROTOCOL_VERSION, WS_PATH } from '../shared/constants.js';
 
@@ -70,18 +70,39 @@ function resolvePath(pathname) {
   return full;
 }
 
+const escapeAttr = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// The Umami script tag that replaces <!--umami--> in index.html, or nothing.
+// External script only (no inline code), so the CSP stays strict. Search and
+// hash are stripped from every URL Umami sends: ?room= holds the room code.
+export function umamiTag(config) {
+  const u = config.umami;
+  if (!u) return '';
+  const attrs = {
+    src: u.script,
+    'data-website-id': u.websiteId,
+    'data-auto-track': 'true',
+    'data-do-not-track': 'true',
+    'data-exclude-search': 'true',
+    'data-exclude-hash': 'true',
+  };
+  return `<script defer ${Object.entries(attrs).map(([k, v]) => `${k}="${escapeAttr(v)}"`).join(' ')}></script>`;
+}
+
 export function securityHeaders(req, config) {
   const host = req.headers.host ?? '';
   const wsSources = config.allowedOrigins.length
     ? config.allowedOrigins.map((o) => o.replace(/^http/, 'ws')).join(' ')
     : `ws://${host} wss://${host}`;
+  // Only the one Umami host, and only when statistics are configured.
+  const stats = config.umami ? ` ${config.umami.origin}` : '';
   return {
     'Content-Security-Policy': [
       "default-src 'self'",
-      "script-src 'self'",
+      `script-src 'self'${stats}`,
       "style-src 'self'",
       "img-src 'self' data: blob:",
-      `connect-src 'self' ${wsSources}`,
+      `connect-src 'self' ${wsSources}${stats}`,
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -103,6 +124,9 @@ function isHealthToken(header, token) {
 
 export function createHttpHandler({ config, log, getStats }) {
   const startedAt = Date.now();
+  // HTML also changes with the Umami config (same build, other .env): part of
+  // its cache key and ETag.
+  const htmlVariant = config.umami ? `-${createHash('sha1').update(`${config.umami.script} ${config.umami.websiteId}`).digest('hex').slice(0, 8)}` : '';
 
   async function serveFile(req, res, url) {
     const full = resolvePath(url.pathname);
@@ -118,13 +142,17 @@ export function createHttpHandler({ config, log, getStats }) {
 
     const ext = extname(full).toLowerCase();
     const isHtml = ext === '.html';
-    let entry = cache.get(full);
+    const variant = isHtml ? htmlVariant : '';
+    const key = full + variant;
+    let entry = cache.get(key);
     if (!entry || entry.mtimeMs !== info.mtimeMs || entry.size !== info.size) {
       let body = await readFile(full);
       // Inject the build id so the page links its assets under /v/<build>/.
-      if (isHtml) body = Buffer.from(body.toString('utf8').replaceAll('__BUILD__', config.buildId));
-      entry = { mtimeMs: info.mtimeMs, size: info.size, body, etag: `W/"${info.size.toString(36)}-${Math.floor(info.mtimeMs).toString(36)}-${config.buildId}"` };
-      if (info.size <= MAX_CACHED_FILE) cache.set(full, entry);
+      // Same for the statistics script tag (empty without Umami config); a
+      // function, because a string would expand `$&` and friends.
+      if (isHtml) body = Buffer.from(body.toString('utf8').replaceAll('__BUILD__', config.buildId).replace('<!--umami-->', () => umamiTag(config)));
+      entry = { mtimeMs: info.mtimeMs, size: info.size, body, etag: `W/"${info.size.toString(36)}-${Math.floor(info.mtimeMs).toString(36)}-${config.buildId}${variant}"` };
+      if (info.size <= MAX_CACHED_FILE) cache.set(key, entry);
     }
 
     // HTML and anything outside the current build: always revalidate (cheap
@@ -186,7 +214,7 @@ export function createHttpHandler({ config, log, getStats }) {
         res.setHeader('Allow', 'GET, HEAD');
         return res.end();
       }
-      const url = URL.parse(req.url, 'http://localhost');
+      const url = parseUrl(req.url, 'http://localhost');
       if (!url) {
         res.statusCode = 400;
         return res.end();

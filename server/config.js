@@ -56,6 +56,46 @@ function buildId() {
   return `${prefix}-${contentHash()}`;
 }
 
+// URL.parse() needs Node 22.1; this works on every Node 22. null = invalid.
+export function parseUrl(url, base) {
+  try {
+    return new URL(url, base);
+  } catch {
+    return null;
+  }
+}
+
+// Cookieless Umami statistics: only when both UMAMI_URL and UMAMI_WEBSITE_ID
+// are set and valid, otherwise null (no script, no CSP change). The URL may
+// carry a path prefix; the script is <url>/script.js. Only https (browsers
+// block an http script on an https page), except on this machine itself.
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+export function umamiConfig(rawUrl, rawId) {
+  const url = (rawUrl ?? '').trim();
+  const websiteId = (rawId ?? '').trim();
+  if (!url || !websiteId) return null;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(websiteId)) return null;
+  const parsed = parseUrl(url);
+  if (!parsed || parsed.username || parsed.password) return null;
+  const secure = parsed.protocol === 'https:' || (parsed.protocol === 'http:' && LOCAL_HOSTS.includes(parsed.hostname));
+  if (!secure) return null;
+  const base = parsed.origin + parsed.pathname.replace(/\/+$/, '');
+  return { origin: parsed.origin, script: `${base}/script.js`, websiteId: websiteId.toLowerCase() };
+}
+
+// Why statistics are off although something was filled in, for one log line at
+// startup; null = nothing to report. Names the variables, never their values.
+export function umamiWarning(rawUrl, rawId) {
+  const url = (rawUrl ?? '').trim();
+  const websiteId = (rawId ?? '').trim();
+  if (!url && !websiteId) return null;
+  if (!websiteId) return 'Statistieken uit: UMAMI_URL is ingevuld, maar UMAMI_WEBSITE_ID niet';
+  if (!url) return 'Statistieken uit: UMAMI_WEBSITE_ID is ingevuld, maar UMAMI_URL niet';
+  if (!umamiConfig(url, websiteId)) return 'Statistieken uit: UMAMI_URL (https://…) of UMAMI_WEBSITE_ID (UUID) is ongeldig';
+  return null;
+}
+
 export function loadConfig(overrides = {}) {
   return {
     port: int(env.PORT, 3000),
@@ -78,6 +118,9 @@ export function loadConfig(overrides = {}) {
     // request comes from 127.0.0.1 (nginx on the same machine).
     trustProxy: ['always', 'never', 'loopback'].includes(env.TRUST_PROXY) ? env.TRUST_PROXY : 'loopback',
     logLevel: env.LOG_LEVEL || 'info',
+    // { origin, script, websiteId } or null = no statistics at all.
+    umami: umamiConfig(env.UMAMI_URL, env.UMAMI_WEBSITE_ID),
+    umamiWarning: umamiWarning(env.UMAMI_URL, env.UMAMI_WEBSITE_ID),
     buildId: buildId(),
     // Long-lived caching of /v/<build>/ assets. Off in development: there the
     // build id is computed once at start, while public/ files keep changing.
