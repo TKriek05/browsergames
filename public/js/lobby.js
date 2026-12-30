@@ -110,16 +110,16 @@ export class Lobby {
       for (const p of spectators) specList.append(this._playerRow(p, room, isHost));
       playersPanel.append(h('h3', { class: 'panel__subtitle' }, `Toeschouwers (${spectators.length})`), specList);
     }
-    if (me) {
-      playersPanel.append(h('div', { class: 'lobby__mine', role: 'group', 'aria-label': 'Jouw plek' },
+    // Own seat buttons; leaving is always possible (also while reconnecting).
+    playersPanel.append(h('div', { class: 'lobby__mine', role: 'group', 'aria-label': 'Jouw plek' },
+      me ? [
         h('button', {
           class: 'btn btn--small', type: 'button', 'data-key': 'role',
           onclick: () => this.send(C2S.ROLE, { role: me.role === 'player' ? 'spectator' : 'player' }),
         }, me.role === 'player' ? 'Kijk alleen mee' : 'Speel mee'),
         h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'color', onclick: () => this.send(C2S.COLOR) }, 'Andere kleur'),
-        h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'rename', onclick: () => this._rename() }, 'Naam wijzigen')));
-    }
-    playersPanel.append(h('div', { class: 'lobby__mine' },
+        h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'rename', onclick: () => this._rename() }, 'Naam wijzigen'),
+      ] : null,
       h('button', { class: 'btn btn--small btn--ghost', type: 'button', 'data-key': 'leave', 'data-back': 'focus', onclick: () => this.onLeave() }, icon('terug', 'icon--16'), 'Verlaat kamer')));
     playersPanel.append(h('div', { class: 'reactions', role: 'group', 'aria-label': 'Snelle reacties' },
       ...REACTIONS.map((text, i) => h('button', {
