@@ -178,7 +178,15 @@ export function createGame({ makeScene = createTumbleScene } = {}) {
   const before = { x: 0, y: 0, z: 0 };
 
   // First person needs WebGL and a runner that is still racing.
-  const firstPerson = () => camera.first && !!scene && predicting();
+  const firstPerson = () => camera.first && !!scene && predicting() && core.latest.phase !== ARCADE_PHASE.END;
+
+  // Done looking round (chase camera, finished, watching, game over): give the
+  // mouse back. Checked every tick, because a browser may grant the lock late.
+  // Not in the short gap at a new course, when the prediction starts over.
+  function freeMouse(L) {
+    const mine = core.mine();
+    if (!camera.first || !mine || mine.done || L.phase === ARCADE_PHASE.END) look.release();
+  }
 
   // Buttons for the camera: V / OOG = first person, C = straight ahead.
   function cameraButtons(buttons) {
@@ -188,7 +196,6 @@ export function createGame({ makeScene = createTumbleScene } = {}) {
     if (pressed & BTN.X) {
       const first = camera.toggle();
       view.canvas.dataset.view = first ? 'first' : 'chase'; // for the browser checks
-      if (!first) look?.release();
       mouse.active = false;
       say(first ? 'DOOR JE EIGEN OGEN' : 'CAMERA ACHTER JE', null, '#ffe14d', 0.9);
     }
@@ -395,6 +402,7 @@ export function createGame({ makeScene = createTumbleScene } = {}) {
       const L = core.latest;
       const inp = input.sample();
       cameraButtons(inp.buttons);
+      if (L) freeMouse(L);
       if (L && L.phase === ARCADE_PHASE.PLAY && predicting()) {
         const mine = core.mine();
         const c = steer(inp, mine);

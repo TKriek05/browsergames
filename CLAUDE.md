@@ -390,6 +390,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   daarnaast Q/E, rechterstick en het kijkvlak van de telefoon (`twin`, `look: 'delta'`). BTN.X (V/OOG) = first person, BTN.Y (C) =
   recht vooruit; ook na een val of een nieuwe baan staat hij recht. In first person: alleen handen en voeten, een ring waar
   je sprong neerkomt (`findLanding` met de gedeelde fysica); reduced motion = geen overgang, wiebel of kanteling.
+  Zonder WebGL 2 (2D-terugval) staat camera draaien en first person uit; bij de finish, `END` en terug naar de achtervolgcamera
+  komt de muis vrij (`freeMouse`). `test/tumble-client.test.js` draait de echte client tegen de servermodule met een nep-scène.
   Controle: `node tools/tumble-browsercheck.js [--courses a,b|alle] [--shots map]`.
 
 ## Turbo Kart GP

@@ -141,3 +141,42 @@ test('first person: holding push while standing still does not make you walk', (
   const again = h.step();
   assert.deepEqual([again.ax, again.ay], [0, 0], 'still recovering');
 });
+
+test('the mouse is given back when you finish, at the end and when you leave first person', async (t) => {
+  const caught = (h) => h.dom.doc.pointerLockElement === h.canvas;
+  const start = (sub) => {
+    const h = setup(sub, { webgl: true });
+    h.firstPerson();
+    h.fire(h.canvas, 'mousedown');
+    h.step();
+    assert.ok(caught(h), 'a click catches the mouse, and it stays caught');
+    return h;
+  };
+  await t.test('finish', (sub) => {
+    const h = start(sub);
+    h.me.done = true;
+    h.step();
+    assert.equal(caught(h), false);
+    h.fire(h.canvas, 'mousedown');
+    assert.equal(caught(h), false, 'a click does not catch it again');
+  });
+  await t.test('end of the game without finishing', (sub) => {
+    const h = start(sub);
+    h.game._checkEnd = () => {};
+    h.game.phase = ARCADE_PHASE.END;
+    h.game.phaseEnd = h.game.time + 60;
+    h.step();
+    assert.equal(caught(h), false);
+    h.fire(h.canvas, 'mousedown');
+    assert.equal(caught(h), false, 'a click does not catch it again');
+  });
+  await t.test('leaving first person, also when the browser grants the lock late', (sub) => {
+    const h = start(sub);
+    h.dom.key({ code: 'KeyV' });
+    h.step();
+    assert.equal(caught(h), false);
+    h.dom.doc.pointerLockElement = h.canvas; // asked for before V, granted now
+    h.step();
+    assert.equal(caught(h), false);
+  });
+});

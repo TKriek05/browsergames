@@ -3,7 +3,8 @@
 // keyboard and mouse and a phone page with touch. On a sample of the courses:
 // the runner goes where the camera looks (Q/E, dragging with the right mouse
 // button, dragging a finger), V and OOG switch to first person, a jump works
-// there, and there are no console errors or warnings. Starts its own server.
+// there, holding push does not walk, the mouse is free again after V and after
+// the finish, and there are no console errors or warnings. Starts its own server.
 //
 //   node tools/tumble-browsercheck.js                     # klok, koraal, polder
 //   node tools/tumble-browsercheck.js --courses snoep,ijs # others ('alle' = all)
@@ -16,7 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { startServer } from '../server/app.js';
 import { loadConfig } from '../server/config.js';
 import { createLogger } from '../server/log.js';
-import { placeRunner } from '../shared/physics/tumble.js';
+import { BIT, placeRunner } from '../shared/physics/tumble.js';
 import { TUMBLE_COURSES } from '../shared/maps/tumble-courses.js';
 
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
@@ -142,7 +143,25 @@ async function desktop(browser, app, base, id) {
   await until(() => page.evaluate(() => document.pointerLockElement !== null), `${id}: a click catches the mouse`);
   await page.keyboard.press('KeyV');
   await page.waitForSelector('canvas[data-view=chase]');
-  await until(() => page.evaluate(() => document.pointerLockElement === null), `${id}: the mouse is free again`);
+  const free = () => page.evaluate(() => document.pointerLockElement === null);
+  await until(free, `${id}: the mouse is free again`);
+  // Holding push while standing still in first person: the runner stays put.
+  await page.keyboard.press('KeyV');
+  await page.waitForSelector('canvas[data-view=first]');
+  await place(0);
+  await page.keyboard.down('ShiftLeft');
+  await sleep(500); // the push itself lunges a little
+  const { bits } = e.s;
+  const cruise = Math.hypot(e.s.vx, e.s.vy);
+  await page.keyboard.up('ShiftLeft');
+  if (!(bits & BIT.PREV_B)) fail(`${id}: Shift did not arrive`);
+  if (cruise > 1) fail(`${id}: holding push makes the runner walk (${cruise.toFixed(1)}/s)`);
+  // Finishing gives the mouse back by itself.
+  await sleep(1300); // Chrome refuses a new lock right after the last one ended
+  await page.mouse.click(400, 300);
+  await until(async () => !(await free()), `${id}: a click catches the mouse again`);
+  e.done = true;
+  await until(free, `${id}: the mouse is free after the finish`);
   await ctx.close();
 }
 

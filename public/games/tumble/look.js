@@ -43,7 +43,7 @@ export function createLook(canvas, { firstPerson }) {
       clicks.jump = clicks.push = false;
       return out;
     },
-    // Back to the chase camera: give the mouse back.
+    // Give the mouse back (chase camera, finished, game over).
     release() {
       if (look.locked) document.exitPointerLock?.();
     },
