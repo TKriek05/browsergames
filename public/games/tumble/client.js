@@ -80,7 +80,9 @@ export function createGame() {
   const feed = [];
   const scores = new Map(); // slot → { pts, place }
   const cleanups = [];
-  const mouse = { x: 0, y: 0, inside: false, active: false, click: false };
+  // keys: you run with keys or a stick, so moving the mouse (to turn the
+  // camera) must not make the runner chase it; a left click hands it back.
+  const mouse = { x: 0, y: 0, inside: false, active: false, click: false, keys: false };
   const gp = { x: 0, y: 0, z: 0 };
   const lab = { x: 0, y: 0, depth: 0 };
   const rows = [];
@@ -227,7 +229,10 @@ export function createGame() {
     camera.toWorld(inp.ax, inp.ay, ctl); // the stick is relative to the camera
     let { ax, ay } = ctl;
     let buttons = inp.buttons & (BTN.A | BTN.B);
-    if (ax || ay) mouse.active = false;
+    if (ax || ay) {
+      mouse.active = false;
+      mouse.keys = true;
+    }
     const s = predictor.state;
     if (firstPerson()) {
       const click = look.takeClicks();
@@ -299,10 +304,11 @@ export function createGame() {
         mouse.x = p.x;
         mouse.y = p.y;
         mouse.inside = true;
-        mouse.active = true;
+        mouse.active = !mouse.keys;
       };
       const down = (e) => {
         if (e.button !== 0 || firstPerson() || look.tapped) return;
+        mouse.keys = false;
         move(e);
         mouse.click = true;
       };

@@ -431,7 +431,7 @@ export const CONTROLS = {
       },
       {
         title: 'Muis en trackpad', device: 'mouse', rows: [
-          { keys: ['Muis'], text: 'Je loper rent naar de cursor' },
+          { keys: ['Muis'], text: 'Je loper rent naar de cursor (rende je met toetsen, klik dan eerst)' },
           { keys: ['Klik'], text: 'Springen, of duwen als je op iemand vlakbij klikt' },
           { keys: ['Rechts slepen'], text: 'Camera draaien' },
         ],
