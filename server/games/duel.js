@@ -153,8 +153,9 @@ class DuelGame extends ArcadeGame {
             e.n++;
             this._step(e, inp.ax, inp.ay, inp.buttons, this.history.clampTime(aimToViewTime(inp.aim, now), now));
           } else if (k === 0 && e.lag + 1 > DUEL.MAX_BEHIND) {
-            // No inputs for a while (lag, a hidden tab): the fighter carries on holding its block.
-            this._step(e, 0, 0, e.s.prev & BTN.Y, now);
+            // No inputs for a while (lag, a hidden tab): the fighter carries on holding its block,
+            // and a charge that is still loading keeps loading (it stops by itself at max).
+            this._step(e, 0, 0, e.s.prev & (chargingHeld(e) ? BTN.Y | BTN.L : BTN.Y), now);
             e.lag--;
           }
         }
@@ -293,6 +294,12 @@ class DuelGame extends ArcadeGame {
 Object.assign(DuelGame.prototype, hitMethods);
 
 export { DuelGame };
+
+// Henk loading his blow: s.t stays 0 while BTN.L is held (see stepFighter).
+function chargingHeld(e) {
+  const s = e.s;
+  return s.act === ACT.SPEC && s.t === 0 && FIGHTERS[e.fighter].special.kind === 'charge';
+}
 
 export default {
   id: 'duel',
