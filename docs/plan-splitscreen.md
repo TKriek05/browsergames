@@ -462,6 +462,16 @@ ook voor de games met één gedeeld veld; gasten mogen een gamepad gebruiken; ga
 - Toewijzen met A werkt, de toewijzing blijft bewaard, en per gast is er een knop 'Kijk mee' / 'Speel mee'.
 - Het toetsenbord gaat ook in games met eigen toetshandlers alleen naar speler 1 (`ctx.keyboard`).
 
+**Na de tweede risico-review (PR #16)**
+
+- Einde en nieuwe START gemist tijdens een wegval: `game-stage.js` mount het nieuwe potje (ook zonder splitscreen).
+- Knalkanon houdt zijn terrein na herladen: `Session` bewaart een volledige snapshot (`fullSnap`).
+- Kijkt de hoofdspeler mee en stopt de laatste gast, dan gaat het potje verder op het gewone scherm.
+- 'Opnieuw proberen' brengt ook de gasten terug; is hun plek verlopen, dan gaan ze uit de lijst. ✕ werkt ook zonder verbinding.
+- Toevoegen stopt met een melding als de verbinding wegvalt of er 10 s geen antwoord komt. Was JOIN al verwerkt, dan houdt de
+  server die plek nog tot het einde van de grace periode (60 s) bezet.
+- De muziek hoort bij het scherm, en elk bordvak heeft een eigen status-id.
+
 **Gemeten (headless Chromium met software-3D, dus alleen werking)**
 
 - `node tools/split-browsercheck.js`: Kart (3), Rammelrand (3), Kermisknokkers (2), Tuimelrace (3): toevoegen, koppelen,
