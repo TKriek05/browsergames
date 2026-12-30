@@ -39,12 +39,6 @@ export function readyHit(vw, x, y) {
   return x >= bx && x < bx + READY_BTN.w && y >= READY_BTN.y && y < READY_BTN.y + READY_BTN.h;
 }
 
-// Panels, dialogs and buttons lie inside the game view: only a tap on the
-// canvas or on the joystick layer is meant for the cards.
-export function tapIsForCards(target, canvas) {
-  return target === canvas || !!target?.closest?.('.touch');
-}
-
 // Splits a text over lines of at most `width`.
 const wrapped = new Map();
 function wrap(text, width, scale) {

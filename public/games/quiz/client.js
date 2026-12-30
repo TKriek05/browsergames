@@ -318,7 +318,7 @@ export function createGame() {
       reduced = c.reducedMotion;
       studio = createSharpLayer(view, drawStudio);
       const canvas = view.canvas;
-      canvas.tabIndex = 0;
+      canvas.tabIndex = c.keyboard ? 0 : -1;
       canvas.setAttribute('role', 'application');
       canvas.setAttribute('aria-label', 'Quizkoorts: kies een antwoord met 1 t/m 4 of A t/m D');
       live = h('p', { class: 'visually-hidden', 'aria-live': 'polite' });
@@ -343,7 +343,7 @@ export function createGame() {
       };
       canvas.addEventListener('pointermove', move);
       canvas.addEventListener('click', click);
-      window.addEventListener('keydown', key);
+      if (c.keyboard) window.addEventListener('keydown', key);
       cleanups.push(() => {
         canvas.removeEventListener('pointermove', move);
         canvas.removeEventListener('click', click);

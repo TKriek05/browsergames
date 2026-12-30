@@ -26,6 +26,7 @@ export function createGame() {
   let time = 0;
   let endShown = 0;
   let gamepad = null;
+  let keyboard = false; // splitscreen: only player 1 has the keys
   let padDraw = false; // the draw button of the controller is held
   let drawing = false;
   let drawT = 0; // seconds held
@@ -189,8 +190,10 @@ export function createGame() {
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', cancel);
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    window.addEventListener('keydown', keyDown);
-    window.addEventListener('keyup', keyUp);
+    if (keyboard) {
+      window.addEventListener('keydown', keyDown);
+      window.addEventListener('keyup', keyUp);
+    }
     window.addEventListener('blur', blur);
     cleanups.push(() => {
       canvas.removeEventListener('pointermove', move);
@@ -245,6 +248,7 @@ export function createGame() {
       session = c.session;
       sfx = c.sfx;
       gamepad = c.gamepad;
+      keyboard = c.keyboard;
       reduced = c.reducedMotion;
       scene = view.glCanvas ? createArcheryScene(view.glCanvas, { reducedMotion: reduced }) : null;
       if (!scene) view.glCanvas?.remove();

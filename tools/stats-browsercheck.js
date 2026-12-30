@@ -130,7 +130,7 @@ try {
   await sleep(1000);
   room.endGame({ title: 'Test', columns: [], rows: [] });
   await until(() => named('game_end').length, 'game_end');
-  await host.click('.lobby [data-key=pad-unpair]');
+  await host.click('.lobby [data-key^=pad-unpair]');
   await until(() => named('pad_ontkoppelen').length, 'pad_ontkoppelen');
 
   const lost = await open({ ...devices['Pixel 5'] }, 'verdwaald');

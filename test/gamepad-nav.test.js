@@ -36,7 +36,7 @@ test('repeater: one step, then repeating while held; a fresh d-pad press always 
 });
 
 // The router with a page of buttons that never move.
-function setup() {
+function setup(options = {}) {
   const dom = installFakeDom();
   const frames = [];
   const old = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
@@ -72,7 +72,7 @@ function setup() {
   };
   const calls = [];
   const host = { padScope: () => null, padSystem: () => false, onGamepad: (went) => calls.push(went) };
-  const nav = createGamepadNav({ host, overlay: { hidden: true }, pads });
+  const nav = createGamepadNav({ host, overlay: { hidden: true }, pads, ...options });
   let now = 0;
   const frame = () => frames.splice(0).forEach((f) => f((now += 16)));
   const tap = (name) => {
@@ -81,7 +81,7 @@ function setup() {
     pads.raw = 0;
     frame();
   };
-  return { add, tap, frame, pads, calls, done() {
+  return { add, tap, frame, pads, sink, calls, done() {
     nav.destroy();
     [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = old;
     dom.restore();
@@ -128,5 +128,51 @@ test('in a game without a menu everything goes to the game', () => {
   t.tap('A');
   assert.equal(a.clicks, 0);
   assert.ok(t.calls.includes(bit('A')));
+  t.done();
+});
+
+test('"press a button" for a controller: that press does not click the focused button', () => {
+  let waiting = true;
+  const t = setup({ busy: () => waiting });
+  const b = t.add('button', 0);
+  b.focus();
+  t.frame();
+  // The page sees the press first …
+  t.sink.tapped = t.pads.raw = bit('A');
+  t.frame();
+  // … then the lobby takes it and stops waiting, with A still held.
+  waiting = false;
+  t.frame();
+  t.pads.raw = 0;
+  t.frame();
+  assert.equal(b.clicks, 0);
+  t.tap('A');
+  assert.equal(b.clicks, 1, 'the next press counts again');
+  // The lobby was first and A was let go within one frame.
+  waiting = true;
+  t.frame();
+  waiting = false;
+  t.sink.tapped = bit('A');
+  t.frame();
+  assert.equal(b.clicks, 1);
+  t.done();
+});
+
+test('the nav of a splitscreen pane: only its game, silent while a menu is open', () => {
+  let menu = false;
+  const t = setup({ pane: { blocked: () => menu } });
+  const b = t.add('button', 0);
+  b.focus();
+  t.tap('A');
+  assert.deepEqual([b.clicks, t.calls.length, t.pads.captured], [0, 0, true], 'the lobby is not its business');
+  document.body.dataset.view = 'game';
+  t.frame();
+  t.tap('A');
+  assert.ok(t.calls.includes(bit('A')));
+  assert.equal(t.pads.captured, false);
+  menu = true;
+  t.calls.length = 0;
+  t.tap('A');
+  assert.deepEqual([b.clicks, t.calls.length, t.pads.captured], [0, 0, true]);
   t.done();
 });

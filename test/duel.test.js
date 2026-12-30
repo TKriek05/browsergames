@@ -15,7 +15,8 @@ import { Predictor } from '../public/js/core/predict.js';
 import { LOOKS } from '../public/games/duel/looks.js';
 import { cameraTarget } from '../public/games/duel/stage.js';
 import { PADS } from '../shared/pads.js';
-import { tapIsForPicker, middleText } from '../public/games/duel/hud.js';
+import { middleText } from '../public/games/duel/hud.js';
+import { isGameTap } from '../public/js/core/touch-area.js';
 import { installFakeDom } from './fake-dom.js';
 
 const idx = (id) => FIGHTERS.findIndex((f) => f.id === id);
@@ -357,13 +358,13 @@ test('picker on touch: only taps on the canvas or the touch layer count, not on 
     const root = el('section', 'view--game');
     const canvas = el('canvas', 'game-canvas', root);
     const zone = el('div', 'touch__zone', el('div', 'touch', root));
-    assert.ok(tapIsForPicker(canvas, canvas));
-    assert.ok(tapIsForPicker(zone, canvas));
+    assert.ok(isGameTap(canvas, canvas));
+    assert.ok(isGameTap(zone, canvas));
     const controls = el('section', 'ctl-overlay', root);
     const pad = el('section', 'ctl-overlay pad-overlay', root);
     const over = [controls, el('li', 'ctl__row', controls), el('button', 'ctl-overlay__close', controls), pad, el('div', 'pad-overlay__body', pad),
       el('button', 'hud__btn', root), el('dialog', 'dialog', root), root, null];
-    for (const n of over) assert.ok(!tapIsForPicker(n, canvas), n?.className);
+    for (const n of over) assert.ok(!isGameTap(n, canvas), n?.className);
   } finally {
     restore();
   }

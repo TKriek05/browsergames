@@ -47,8 +47,11 @@ export function deadzone(x, y, dead, out) {
 const num = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
 
 export class Gamepads {
-  constructor({ store = local } = {}) {
+  // accept(index): which controllers this instance may use (splitscreen: one
+  // per player on the screen); without it, any.
+  constructor({ store = local, accept = null } = {}) {
     this.store = store;
+    this.accept = accept;
     this.settings = readSettings(store);
     this.chosen = -1; // index the player picked, -1 = automatic
     this.index = -1; // controller in use
@@ -98,7 +101,7 @@ export class Gamepads {
     let ids = '';
     if (this.supported) {
       for (const p of navigator.getGamepads()) {
-        if (!p || p.connected === false) continue;
+        if (!p || p.connected === false || (this.accept && !this.accept(p.index))) continue;
         const held = heldMask(p);
         const went = held & ~(this._last.get(p.index) ?? held); // held on connect: no press
         this._last.set(p.index, held);

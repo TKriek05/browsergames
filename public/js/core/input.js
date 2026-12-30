@@ -7,7 +7,7 @@
 import { BTN } from '../../../shared/messages.js';
 import { PAD_STALE_MS } from '../../../shared/constants.js';
 import { PAD_MODE } from '../../../shared/binary.js';
-import { PadReader } from './gamepad.js';
+import { PadReader, gamepads } from './gamepad.js';
 
 // Radians per phone pixel when the phone drags to look around (Spetterveld,
 // Verstoppertje). A bit more than a finger on the laptop's own screen: the
@@ -29,9 +29,12 @@ export const DEFAULT_KEYS = {
 
 export class Input {
   // keys: meta.keys of the game; padSpec: its entry in shared/gamepads.js.
-  constructor(keys = DEFAULT_KEYS, padSpec = undefined) {
+  // Sources (splitscreen): keyboard = this input listens to the keyboard (only
+  // the first player on a screen), pads = the controller(s) it may read.
+  constructor(keys = DEFAULT_KEYS, padSpec = undefined, { keyboard = true, pads = gamepads } = {}) {
     this.keys = keys;
-    this.gamepad = new PadReader(padSpec);
+    this.keyboard = keyboard;
+    this.gamepad = new PadReader(padSpec, pads);
     this.down = new Set();
     this.tapped = new Set(); // keys pressed since the last sample (a quick tap between two ticks still counts)
     this.touch = { ax: 0, ay: 0, buttons: 0, tapped: 0 }; // tapped: also taps shorter than a tick
@@ -61,6 +64,7 @@ export class Input {
       this.down.clear();
       this.look.x = this.look.y = 0;
     };
+    if (!keyboard) return;
     window.addEventListener('keydown', this._keydown);
     window.addEventListener('keyup', this._keyup);
     window.addEventListener('blur', this._blur);
@@ -201,6 +205,12 @@ export class Input {
 
 function isTyping(el) {
   return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+}
+
+// A finger is the main pointer (tablet, phone): probably no keyboard. A laptop
+// with a touch screen is a touch device too, but not this.
+export function isTouchFirst() {
+  return !!window.matchMedia?.('(pointer: coarse)').matches;
 }
 
 export function isTouchDevice() {

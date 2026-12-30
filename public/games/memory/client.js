@@ -8,20 +8,17 @@ import { SYMBOLS, blitSymbol } from './symbols.js';
 const W = 720;
 const H = 540;
 const GAP = 12;
-const layout = { cols: 6, rows: 4, cw: 100, ch: 120, x0: 0, y0: 0 };
 
-function fit(view) {
-  layout.cols = view.cols;
-  layout.rows = view.rows;
-  const maxW = (W - 60 - (view.cols - 1) * GAP) / view.cols;
-  const maxH = (H - 60 - (view.rows - 1) * GAP) / view.rows;
-  layout.ch = Math.min(maxH, maxW * 1.25);
-  layout.cw = layout.ch / 1.25;
-  layout.x0 = (W - (layout.cw * view.cols + GAP * (view.cols - 1))) / 2;
-  layout.y0 = (H - (layout.ch * view.rows + GAP * (view.rows - 1))) / 2;
+// Where the cards lie, for this view (more boards can stand on one page).
+function fit({ cols, rows }) {
+  const maxW = (W - 60 - (cols - 1) * GAP) / cols;
+  const maxH = (H - 60 - (rows - 1) * GAP) / rows;
+  const ch = Math.min(maxH, maxW * 1.25);
+  const cw = ch / 1.25;
+  return { cols, rows, cw, ch, x0: (W - (cw * cols + GAP * (cols - 1))) / 2, y0: (H - (ch * rows + GAP * (rows - 1))) / 2 };
 }
 
-const cardRect = (c) => {
+const cardRect = (layout, c) => {
   const col = c % layout.cols;
   const row = Math.floor(c / layout.cols);
   return { x: layout.x0 + col * (layout.cw + GAP), y: layout.y0 + row * (layout.ch + GAP) };
@@ -76,14 +73,15 @@ export const { meta, createGame } = createBoardModule({
   seatLabel: (seat, f) => `${f.view.scores[seat] ?? 0} ${f.view.scores[seat] === 1 ? 'paar' : 'paren'}`,
 
   cursor: {
-    get cols() { return layout.cols; },
-    get rows() { return layout.rows; },
-    target: (col, row) => row * layout.cols + col,
+    cols: (f) => f.view.cols,
+    rows: (f) => f.view.rows,
+    target: (col, row, f) => row * f.view.cols + col,
   },
 
-  pick(x, y) {
+  pick(x, y, f) {
+    const layout = fit(f.view);
     for (let c = 0; c < layout.cols * layout.rows; c++) {
-      const r = cardRect(c);
+      const r = cardRect(layout, c);
       if (x >= r.x && x <= r.x + layout.cw && y >= r.y && y <= r.y + layout.ch) return c;
     }
     return null;
@@ -113,12 +111,12 @@ export const { meta, createGame } = createBoardModule({
 
   draw(ctx, f) {
     const v = f.view;
-    fit(v);
+    const layout = fit(v);
     feltTable(ctx, 0, 0, W, H, '#1f6a45');
     const lastC = f.last?.info?.c;
     const hideT = f.reduced ? 1 : clamp01((f.time - f.local.hideAt) / 0.25);
     for (let c = 0; c < v.cards.length; c++) {
-      const { x, y } = cardRect(c);
+      const { x, y } = cardRect(layout, c);
       const w = layout.cw;
       const h = layout.ch;
       const sym = v.cards[c];

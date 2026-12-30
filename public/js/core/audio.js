@@ -8,6 +8,15 @@ let master = null;
 let noiseBuffer = null;
 let muted = local.get('muted', false);
 const listeners = new Set();
+// Splitscreen: several game instances play their sounds on one page. The same
+// sound within DEDUPE_S of an earlier one plays once, and the master is a bit
+// quieter (more sources at once).
+const DEDUPE_S = 0.04;
+const LEVEL = 0.5;
+const SHARED_LEVEL = 0.4;
+let shared = false;
+const lastPlayed = new Map(); // sound name → ctx time it last played
+const level = () => (muted ? 0 : shared ? SHARED_LEVEL : LEVEL);
 
 function ensureContext() {
   if (ctx) return ctx;
@@ -16,7 +25,7 @@ function ensureContext() {
   ctx = new AC();
   const comp = ctx.createDynamicsCompressor();
   master = ctx.createGain();
-  master.gain.value = muted ? 0 : 0.5;
+  master.gain.value = level();
   master.connect(comp).connect(ctx.destination);
   // One second of white noise, reused for explosions/hits.
   noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -48,8 +57,19 @@ export function isMuted() {
 export function setMuted(value) {
   muted = !!value;
   local.set('muted', muted);
-  if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctx.currentTime, 0.02);
+  if (master && ctx) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.02);
   for (const fn of listeners) fn(muted);
+}
+
+// Splitscreen on (several instances) or off.
+export function setShared(on) {
+  shared = !!on;
+  lastPlayed.clear();
+  if (master && ctx) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.02);
+}
+
+export function isShared() {
+  return shared;
 }
 
 export function onMuteChange(fn) {
@@ -147,6 +167,11 @@ const SOUNDS = {
 export function play(name) {
   // Never create the context here: that would log autoplay warnings.
   if (muted || !ctx || ctx.state !== 'running') return;
+  if (shared) {
+    const now = ctx.currentTime;
+    if (now - (lastPlayed.get(name) ?? -1) < DEDUPE_S) return;
+    lastPlayed.set(name, now);
+  }
   SOUNDS[name]?.();
 }
 

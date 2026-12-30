@@ -7,14 +7,11 @@ const W = 760;
 const H = 480;
 // A grass field you dig into: classic number colours on the soil.
 const NUM_COLORS = ['', '#1976d2', '#2e7d32', '#d32f2f', '#7b1fa2', '#e65100', '#00838f', '#37474f', '#757575'];
-const L = { cols: 16, rows: 12, size: 30, x0: 0, y0: 0 };
 
-function fit(v) {
-  L.cols = v.cols;
-  L.rows = v.rows;
-  L.size = Math.floor(Math.min((W - 40) / v.cols, (H - 56) / v.rows));
-  L.x0 = Math.floor((W - L.size * v.cols) / 2);
-  L.y0 = Math.floor((H - L.size * v.rows) / 2) + 10;
+// Where the field stands, for this view (more boards can stand on one page).
+function fit({ cols, rows }) {
+  const size = Math.floor(Math.min((W - 40) / cols, (H - 56) / rows));
+  return { cols, rows, size, x0: Math.floor((W - size * cols) / 2), y0: Math.floor((H - size * rows) / 2) + 10 };
 }
 
 function drawMine(ctx, x, y, s, color) {
@@ -48,7 +45,7 @@ function drawFlag(ctx, x, y, s, color) {
   ctx.fill();
 }
 
-const cellAt = (x, y) => {
+const cellAt = (L, x, y) => {
   const col = Math.floor((x - L.x0) / L.size);
   const row = Math.floor((y - L.y0) / L.size);
   return col >= 0 && row >= 0 && col < L.cols && row < L.rows ? row * L.cols + col : null;
@@ -63,12 +60,12 @@ export const { meta, createGame } = createBoardModule({
   turnText: () => 'Iedereen tegelijk: klik om te vegen, rechtsklik (of lang drukken / F) voor een vlag.',
 
   cursor: {
-    get cols() { return L.cols; },
-    get rows() { return L.rows; },
-    target: (col, row) => row * L.cols + col,
+    cols: (f) => f.view.cols,
+    rows: (f) => f.view.rows,
+    target: (col, row, f) => row * f.view.cols + col,
   },
 
-  pick: (x, y) => cellAt(x, y),
+  pick: (x, y, f) => cellAt(fit(f.view), x, y),
 
   onPick(c, api, f) {
     if (f.spectator || f.snap.result) return;
@@ -82,7 +79,7 @@ export const { meta, createGame } = createBoardModule({
 
   onKey(key, api, f) {
     if ((key === 'f' || key === 'F') && f.cursor) {
-      const c = f.cursor.row * L.cols + f.cursor.col;
+      const c = f.cursor.row * f.view.cols + f.cursor.col;
       if (f.view.cells[c] === null && !f.spectator) api.move({ t: 'f', c });
       return true;
     }
@@ -99,7 +96,7 @@ export const { meta, createGame } = createBoardModule({
 
   draw(ctx, f) {
     const v = f.view;
-    fit(v);
+    const L = fit(v);
     ctx.fillStyle = '#4a7a34';
     ctx.fillRect(0, 0, W, H);
     const s = L.size;

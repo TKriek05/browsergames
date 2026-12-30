@@ -10,6 +10,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `node tools/botclients.js [--chaos] [--rooms N] [--duration S]` – stresstest tegen een draaiende server
 - `node tools/botclients.js --pad --chaos` – elke nep-speler koppelt ook een nep-telefoon als controller
 - `node tools/pad-browsercheck.js [--shots docs/img]` – Playwright: laptop + telefoon, speler beweegt met de telefoon
+- `node tools/botclients.js --local 3 --pad --chaos` – splitscreen: elke nep-laptop is een scherm met 3 spelers (elk een nep-telefoon)
+- `node tools/split-browsercheck.js [--shots docs/img] [--only id,id]` – Playwright: splitscreen, laptop + 2–3 telefoons (Kart, Rammelrand, Kermisknokkers, Tuimelrace), plus `reeks` (potjes na elkaar, herladen tijdens een spel) en `controllers` (`tools/split/scenarios.js`), `wegval`, `terrein`, `kijker` en `opnieuw` (`tools/split/comeback.js`)
 - `node tools/gamepad-browsercheck.js [--shots docs/img] [--all] [--only id,id]` – Playwright: lobby en spellen met een nagebootste gamepad
 - `node tools/brawl-balance.js [--games N] [--jobs 0] [--json f]` – Rammelrand-balans: bots headless tegen elkaar (zie `docs/brawl-balans.md`; alleen `tools/brawl/adapter.js` kent het roster)
 - `node tools/duel-balance.js [--games N] [--level hard] [--matrix]` – Kermisknokkers-balans: winstpercentage per knokker (bots, headless)
@@ -168,6 +170,45 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   scherm werkt vanzelf met echte `button`s; `data-back="click|focus"` zegt wat B doet, `data-key` houdt de focus na een render.
 - Trillen met `ctx.rumble?.('bump'|'hit'|'boom')`, alleen bij een treffer of botsing van de speler zelf.
 - Bordspellen: `onPadAlt(button, api, f)` (X/Y) en `padPanel(f)` (wanneer de focus naar het zijpaneel gaat) in de kit-spec.
+
+## Splitscreen (meer spelers op één scherm)
+
+- Plan en besluiten: `docs/plan-splitscreen.md` (MVP gebouwd). **Elke speler op het scherm is een gewone speler** met een
+  eigen verbinding, zitplek-token, `InputQueue`, rate limits en telefoon; er is geen nieuw invoerpad. De server kent alleen
+  de groep: `player.group` = id van de hoofdspeler (alleen bij gasten, `group` in `publicState()`).
+- Server: `server/local.js` (`LocalTokens`: eenmalig, 30 s, sha256, één open per hoofdspeler, nooit loggen) en
+  `server/room-local.js` (mixin). `C2S.LOCAL_TOKEN` (alleen hoofdspeler, alleen lobby, plek vrij, < `MAX_LOCAL_PER_GROUP`)
+  → tweede verbinding `JOIN { code, name, local }` (een sessie-`token` wint). Fout token = strike + `LOCAL_EXPIRED`, nooit
+  `joinMissed`. Gasten zijn nooit host; hoofdspeler weg (vertrek, time-out, kick) = gasten mee (`vacate` geeft hun
+  verbindingen terug); kick van een gast weert het adres niet. `C2S.LOCAL_REMOVE { id }` = eigen gast weghalen.
+- Catalogus: **elke game heeft `split`** (`SPLIT` in `shared/catalog.js`: `grid` | `shared` | `turn` | `false`; test
+  `test/catalog-split.test.js`), `SPLIT_TESTED` = de MVP-lijst. `split: false` (geheime info) start niet met 2+ van één scherm
+  op een plek (`largestSeatedGroup` in `checkCanStart`) en `drawGame`/stemmen slaan die games over (`shared` in `headcount`).
+- Client: `public/js/local-party.js` (`LocalParty`: extra `Session`s met `seatKey: null`, `localSeats` in sessionStorage
+  voor herladen, gasten volgen 'klaar' van de hoofdspeler, controller per gast met "druk op een knop"), `local-lobby.js`
+  (lobbyblok), `split-host.js` (één HUD-balk, raster uit `split-layout.js` (puur, getest), vakken met kleur/naam/📱/✕,
+  één `createTicker()` voor alle loops, de muziek hoort bij het scherm en niet bij een vak, `sfx.setShared` ontdubbelt geluiden). Elk vak is een
+  gewone `GameHost` met `pane: { keyboard, focusGame, pads, ticker, header }`: **het toetsenbord gaat nooit naar een gast**;
+  `Input(keys, spec, { keyboard, pads })`, `Gamepads({ accept })`. Een game met eigen toetshandlers registreert die alleen
+  als `ctx.keyboard` waar is (test `test/split-keyboard.test.js`).
+- **De sockets van één scherm lopen niet gelijk.** De START van de hoofdspeler mount alle vakken; een gast kan dan nog in het
+  vorige potje zitten. START draagt daarom een potjesnummer `n` en `GameHost` neemt alleen snapshots en events aan als
+  `session.inGame(start)`. Vakken krijgen altijd de START (instellingen) van de hoofdspeler; 'klaar' en rol van gasten komen
+  uit de kamerstaat van de hoofdspeler.
+- **Welk potje er staat** beslist `public/js/game-stage.js` (getest), ook zonder splitscreen: START met hetzelfde `n` = terug in
+  het lopende spel, een ander `n` = einde en start gemist, dus opnieuw mounten. Na herladen tijdens een spel wacht hij op
+  `party.restored` (max. 4 s); zonder vakken (hoofdspeler kijkt mee, laatste gast stopt) komt het gewone scherm terug.
+- Laat een JSON-snapshot iets weg dat niet veranderd is (terrein van Knalkanon), geef de state dan een `rev`: `fullSnap` in
+  `session.js` vult het aan uit de vorige snapshot met dezelfde `rev`, zodat een later gemount vak alles heeft.
+- Controllers: elk vak heeft een eigen `createGamepadNav({ pane })` met de controllers van die speler (bord en zijpaneel); de
+  nav van de pagina doet alleen menu, dialogen en lobby. Tijdens "druk op een knop" (`waitingPad`) negeert hij die druk.
+- **Game-clients blijven per instantie:** geen module-brede staat die per frame of tussen frames per speler verschilt
+  (layout, klikvlakken, camera) en geen vaste DOM-id's; caches en scratch binnen één aanroep mogen. Twee instanties staan
+  naast elkaar op één pagina. Luisteren naast het canvas (touchlaag) gaat via `touchArea`/`isGameTap` (`core/touch-area.js`),
+  nooit op `.view--game`; `cursor.cols`/`rows` van een bordspel zijn een getal of een functie van `f`
+  (`test/split-boards.test.js`).
+- Geen touchknoppen per vak: op een tablet meldt de lobby dat speler 1 ook een telefoon of controller nodig heeft (`needsPad`).
+- Alleen de `Session` van de pagina zelf meldt statistieken (`lokaal` bij `game_start`); gasten melden niets.
 
 ## Party-lobby
 
@@ -510,3 +551,5 @@ clientmodule, tests, en entries in `PADS`, `GAMEPADS` en `shared/controls.js`.
    lobby, trillen bij een treffer
 10. Kermisknokkers (1-tegen-1 vechtgame, 10 knokkers) ✅. Later: wachtrij-toernooi in één kamer, meer podia, grepen voor iedereen
 11. Krochtkruipers (co-op roguelike voor twee, 6 klassen) ✅. Later: routekeuze, meer bazen, elitemonsters, meer spelers
+12. Splitscreen: 2–4 spelers op één scherm, elk met een eigen telefoon of controller (MVP: raster) ✅. Later: gedeeld scherm
+    voor gedeelde-veld-games, beurt-weergave voor bordspellen, Quizkoorts, gasten tijdens een spel

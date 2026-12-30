@@ -32,6 +32,9 @@ export const C2S = Object.freeze({
   PAD_PAIR: 'padPair', // phone: { token } (new) or { resume } (same pairing after a drop)
   PAD_UNPAIR: 'padUnpair', // laptop drops its phone
   PAD_LEAVE: 'padLeave', // phone stops
+  // Splitscreen (see docs/plan-splitscreen.md)
+  LOCAL_TOKEN: 'localToken', // main player asks for a one-time token to add a player on this screen
+  LOCAL_REMOVE: 'localRemove', // main player removes one of its local players: { id }
 });
 
 // Server -> client (JSON)
@@ -52,6 +55,7 @@ export const S2C = Object.freeze({
   PAD_INFO: 'padInfo', // to the phone: { game, phase, name, color }
   PAD_STATE: 'padState', // to the laptop: { paired, connected, replaced? }
   PAD_END: 'padEnd', // to the phone: { reason }
+  LOCAL_TOKEN: 'localToken', // to the main player: { token, ttl }
 });
 
 // Binary message types (first byte)
@@ -104,6 +108,9 @@ export const ERR = Object.freeze({
   BAD_REQUEST: 'BAD_REQUEST',
   KICKED: 'KICKED',
   PAD_EXPIRED: 'PAD_EXPIRED', // any failed pairing: unknown, expired, used, player gone
+  LOCAL_EXPIRED: 'LOCAL_EXPIRED', // adding a local player failed: unknown, expired or used token
+  LOCAL_FULL: 'LOCAL_FULL', // no room for another player on this screen
+  SEAT_GONE: 'SEAT_GONE', // JOIN { seat: true }: that seat no longer exists (a local guest after the grace period)
 });
 
 // Dutch texts for error codes (shown in the UI).
@@ -125,6 +132,9 @@ export const ERROR_TEXT = Object.freeze({
   BAD_REQUEST: 'Ongeldig verzoek.',
   KICKED: 'Je bent door de host uit de kamer verwijderd.',
   PAD_EXPIRED: 'Deze koppelcode is verlopen. Toon de QR-code opnieuw op je scherm.',
+  LOCAL_EXPIRED: 'Het toevoegen van een speler is mislukt. Probeer het opnieuw.',
+  LOCAL_FULL: 'Er kan geen speler meer bij op dit scherm.',
+  SEAT_GONE: 'Deze plek bestaat niet meer.',
 });
 
 // Quick reactions (index is sent over the wire, never free text).

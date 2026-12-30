@@ -36,12 +36,6 @@ export function readyHit(vw, x, y) {
   return x >= bx && x < bx + READY_BTN.w && y >= READY_BTN.y && y < READY_BTN.y + READY_BTN.h;
 }
 
-// The picker listens on the whole game view (touch), so panels, dialogs and
-// buttons lie inside it: only a tap on the canvas or the joystick layer counts.
-export function tapIsForPicker(target, canvas) {
-  return target === canvas || !!target?.closest?.('.touch');
-}
-
 // pick: my highlighted card; others: [{ fighter, color, picked }]; ready: I confirmed.
 // touch: the hint on the button names a tap instead of keys.
 export function drawPicker(ctx, vw, vh, { pick, ready, others, myColor, left, time, watching }, touch = false) {

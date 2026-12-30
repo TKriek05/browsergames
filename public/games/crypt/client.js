@@ -13,9 +13,10 @@ import { Predictor } from '../../js/core/predict.js';
 import { createFx } from '../../js/core/fx.js';
 import { local } from '../../js/core/storage.js';
 import { isTouchDevice } from '../../js/core/input.js';
+import { touchArea, isGameTap } from '../../js/core/touch-area.js';
 import { createWorld } from './world.js';
 import { drawHero, drawFoe, drawHelper, drawShot, drawZone } from './actors.js';
-import { drawCards, cardHit, readyHit, tapIsForCards, drawPanel, drawProgress, drawBossBar, drawBanner, drawHint, drawPointer } from './hud.js';
+import { drawCards, cardHit, readyHit, drawPanel, drawProgress, drawBossBar, drawBanner, drawHint, drawPointer } from './hud.js';
 
 export const meta = {
   width: 480,
@@ -349,7 +350,7 @@ export function createGame() {
       const down = (e) => {
         move(e);
         if (cardMode()) {
-          if (e.button !== 0 || !tapIsForCards(e.target, canvas)) return;
+          if (e.button !== 0 || !isGameTap(e.target, canvas)) return;
           const p = view.toLogical(e.clientX, e.clientY);
           tapCards(p.x, p.y);
         } else if (e.pointerType !== 'touch' && e.target === canvas) {
@@ -363,7 +364,7 @@ export function createGame() {
       };
       const blur = () => { mouse.left = mouse.right = false; };
       const menu = (e) => e.preventDefault();
-      const area = touch ? canvas.closest('.view--game') ?? canvas : canvas;
+      const area = touch ? touchArea(canvas) : canvas;
       const on = (el, type, fn) => {
         el.addEventListener(type, fn);
         cleanups.push(() => el.removeEventListener(type, fn));

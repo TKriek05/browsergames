@@ -15,6 +15,13 @@
 // Most device pixels a smooth WebGL canvas may have (≈ 1920 × 1080).
 const MAX_GL_PIXELS = 2_100_000;
 const MAX_GL_DPR = 2;
+const SPLIT_GL_DPR = 1.5; // splitscreen: per pane, several WebGL canvases at once
+let maxGlDpr = MAX_GL_DPR;
+
+// Splitscreen on/off (split-host.js): lower the resolution cap of new 3D canvases.
+export function setSplitBudget(on) {
+  maxGlDpr = on ? SPLIT_GL_DPR : MAX_GL_DPR;
+}
 
 export function createGameCanvas(container, { width, height, pixelated = true, gl = false }) {
   const canvas = document.createElement('canvas');
@@ -33,6 +40,7 @@ export function createGameCanvas(container, { width, height, pixelated = true, g
     // Read by the renderer: logical size (for project/groundPoint) and antialiasing.
     glCanvas.logicalWidth = width;
     glCanvas.smooth = !pixelated;
+    glCanvas.splitBudget = maxGlDpr !== MAX_GL_DPR; // splitscreen: the renderer uses a smaller shadow map
     canvas.classList.add('game-canvas--hud');
     root.append(glCanvas, canvas);
   }
@@ -73,7 +81,7 @@ export function createGameCanvas(container, { width, height, pixelated = true, g
       ctx.imageSmoothingEnabled = true;
       if (glCanvas) {
         const k = Math.min(1, Math.sqrt(MAX_GL_PIXELS / (cssW * cssH * dpr * dpr)));
-        const d = Math.min(dpr, MAX_GL_DPR) * k;
+        const d = Math.min(dpr, maxGlDpr) * k;
         const gw = Math.max(width, Math.round(cssW * d));
         const gh = Math.max(height, Math.round(cssH * d));
         if (glCanvas.width !== gw || glCanvas.height !== gh) {

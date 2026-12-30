@@ -33,6 +33,26 @@ function startRoom(gameId) {
   return { room, host, guest };
 }
 
+// Splitscreen: one screen with a main player and two local guests (as many
+// as fit get a seat; with secret information the guests watch), bots on the rest.
+function startGroupRoom(gameId) {
+  const room = new Room({ code: 'TEST', gameId, registry, creatorIp: 'test', timing: {}, log: quietLog, locals: null });
+  const host = room.addHuman(fakeConn(), 'Host');
+  room.handle(host, { t: C2S.ROLE, role: 'spectator' });
+  const head = room.addHuman(fakeConn(), 'Hoofd');
+  const guests = [room.addLocal(fakeConn(), 'Gast 2', head), room.addLocal(fakeConn(), 'Gast 3', head)];
+  for (const g of guests) {
+    if (room.meta.split === false) room.handle(g, { t: C2S.ROLE, role: 'spectator' });
+    g.ready = true;
+  }
+  head.ready = true;
+  room.fillBots('easy');
+  room.start(host);
+  room.loop.stop();
+  assert.equal(room.state, 'playing', `${gameId} starts with a local group`);
+  return { room, head, guests };
+}
+
 const yieldNow = () => new Promise((r) => setImmediate(r));
 
 async function run(room, seconds, until = () => false) {
@@ -84,6 +104,16 @@ for (const gameId of availableGameIds()) {
         await run(b.room, AFTER_S);
       }
       b.room.close('test');
+
+      // A main player leaves: its local guests go too, bots take the seats.
+      const c = startGroupRoom(gameId);
+      await run(c.room, SCOUT_S, (i) => reached(c.room.game, i));
+      if (c.room.game) {
+        c.room.vacate(c.head, 'left');
+        for (const g of c.guests) assert.ok(g.isBot || !c.room.players.includes(g), `${name}: guest left with the group`);
+        await run(c.room, AFTER_S);
+      }
+      c.room.close('test');
     }
   });
 }

@@ -10,6 +10,7 @@ import { availableGameIds, drawGame } from '../shared/party.js';
 import { Room } from './room.js';
 import { logIp } from './ip.js';
 import { PadRegistry } from './pads.js';
+import { LocalTokens } from './local.js';
 
 // Codes we never hand out (the alphabet has no I/L/O, so the list stays short).
 const BLOCKED_CODES = new Set(['FUCK', 'SHIT', 'CUNT', 'DICK', 'KUTT', 'HOER', 'PENS', 'NAZI', 'SEKS', 'ANUS', 'TYFS', 'TERG']);
@@ -23,6 +24,7 @@ export class RoomManager {
     this.refusals = refusals;
     this.rooms = new Map();
     this.pads = new PadRegistry({ maxTokens: config.maxRooms * MAX_PEOPLE_PER_ROOM * 2 });
+    this.locals = new LocalTokens({ maxTokens: config.maxRooms * MAX_PEOPLE_PER_ROOM });
     this.timing = {
       reconnectGraceMs: RECONNECT_GRACE_MS,
       hostMigrateDelayMs: HOST_MIGRATE_DELAY_MS,
@@ -67,6 +69,9 @@ export class RoomManager {
       case C2S.PAD_UNPAIR:
         if (!conn.room || !conn.player) return conn.error(ERR.NOT_IN_ROOM);
         return conn.room.padRelease(conn.player, 'unpaired');
+      case C2S.LOCAL_TOKEN:
+        if (!conn.room || !conn.player) return conn.error(ERR.NOT_IN_ROOM);
+        return conn.room.localToken(conn.player);
       case C2S.CREATE:
         return this.create(conn, msg);
       case C2S.JOIN:
@@ -144,6 +149,7 @@ export class RoomManager {
       gameId,
       registry: this.registry,
       pads: this.pads,
+      locals: this.locals,
       creatorIp: conn.ip,
       timing: this.timing,
       log: this.log,
@@ -158,9 +164,12 @@ export class RoomManager {
     conn.send(S2C.JOINED, { room: room.publicState(), you: { id: player.id, token: player.token } });
   }
 
-  join(conn, { code, name, token }) {
+  // seat: only take an existing seat back (local guests): never a new player.
+  join(conn, { code, name, token, local, seat }) {
     const room = this.rooms.get(code);
     const existing = token && room ? room.findByToken(token) : null;
+    // A seat token (reconnect) wins over a local token.
+    if (local && !existing) return this.joinLocal(conn, room, code, name, local);
     const inside = !!room && conn.room === room && !!conn.player;
     if (!existing && !inside) {
       // The same answer for right and wrong codes while this address has to wait.
@@ -171,6 +180,7 @@ export class RoomManager {
       }
     }
     if (room.state === 'closed') return conn.error(ERR.ROOM_CLOSED, { room: code });
+    if (seat && !existing) return conn.error(ERR.SEAT_GONE, { room: code });
 
     // Reconnect: same seat, same token.
     if (existing) {
@@ -191,6 +201,25 @@ export class RoomManager {
     room.touch();
     conn.send(S2C.JOINED, { room: room.publicState(), you: { id: player.id, token: player.token } });
     room.resync(player); // spectators joining a running game
+  }
+
+  // Splitscreen: a second connection of the same device joins with a token
+  // its main player asked for. Only someone in the room can get such a token,
+  // so a failure is a strike, not a wrong room code, and the answer is the
+  // same whether the code exists or not.
+  joinLocal(conn, room, code, name, local) {
+    const entry = this.locals.take(local);
+    const head = entry && room && entry.code === code && room.state !== 'closed' ? room.findById(entry.playerId) : null;
+    if (conn.room || !head || head.isBot || head.group) {
+      conn.strike('local token');
+      return conn.error(ERR.LOCAL_EXPIRED, { room: code });
+    }
+    if (room.isBarred(conn.ip)) return conn.error(ERR.KICKED, { room: code });
+    if (!room.canAddLocal(head)) return conn.error(ERR.LOCAL_FULL, { room: code });
+    const player = room.addLocal(conn, name, head);
+    if (!player) return conn.error(ERR.ROOM_FULL, { room: code });
+    room.touch();
+    conn.send(S2C.JOINED, { room: room.publicState(), you: { id: player.id, token: player.token } });
   }
 
   leave(conn, silent = false) {
@@ -225,10 +254,12 @@ export class RoomManager {
     }
     this.ipLimiter.sweep(now);
     this.pads.sweep(now);
+    this.locals.sweep(now);
   }
 
   closeRoom(room, reason) {
     room.close(reason);
+    this.locals.revokeCode(room.code); // a new room may get the same code (and player ids)
     this.rooms.delete(room.code);
     this.ipLimiter.removeRoom(room.creatorIp);
     this.log.info('room closed', { room: room.code, reason });

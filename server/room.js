@@ -14,15 +14,17 @@ import { serverNow } from './clock.js';
 import { GameLoop } from './gameloop.js';
 import { partyMethods } from './room-party.js';
 import { padMethods } from './room-pad.js';
+import { localMethods } from './room-local.js';
 
 const KICK_BAR_MS = 5 * 60_000; // a kicked player cannot rejoin this room for this long
 
 const newToken = () => randomBytes(18).toString('base64url'); // 24 chars
 
 export class Room {
-  constructor({ code, gameId, registry, creatorIp, timing, log, onEmptyTick, pads = null }) {
+  constructor({ code, gameId, registry, creatorIp, timing, log, onEmptyTick, pads = null, locals = null }) {
     this.code = code;
     this.pads = pads; // PadRegistry (phone as controller, room-pad.js)
+    this.locals = locals; // LocalTokens (splitscreen, room-local.js)
     this.registry = registry;
     this.gameId = null;
     this.meta = null;
@@ -55,6 +57,7 @@ export class Room {
     this.emptySince = now;
 
     this.game = null;
+    this.games = 0; // games started in this room; the number goes along in START
     this.loop = new GameLoop(this);
     this.inputScratch = { seq: 0, buttons: 0, ax: 0, ay: 0, aim: 0 };
     this.roomUpdateQueued = false;
@@ -132,6 +135,7 @@ export class Room {
       joinedAt: Date.now(),
       vote: null, // game this person wants to play next
       votedAt: 0,
+      group: null, // splitscreen: id of the main player on the same screen (room-local.js)
     };
   }
 
@@ -221,13 +225,16 @@ export class Room {
   }
 
   // Explicit leave or grace expired. During a game a bot may take over.
+  // A main player takes its local guests along; returns their connections.
   vacate(player, reason) {
+    const head = !player.isBot && !player.group;
     if (this.game && player.role === 'player' && this.meta.bots) {
       this._botTakeover(player);
     } else {
       this._remove(player);
     }
     this.log.debug('vacate', { room: this.code, player: player.id, reason });
+    return head ? this._leaveGroup(player) : [];
   }
 
   _botTakeover(player) {
@@ -236,6 +243,7 @@ export class Room {
     player.isBot = true;
     player.botLevel = 'normal';
     player.token = null;
+    player.group = null;
     player.ready = true;
     this._gameHook('onBotTakeover', player);
     if (player.id === this.hostId) this._migrateHost();
@@ -253,9 +261,9 @@ export class Room {
     this.markDirty();
   }
 
-  // Next connected human (join order) becomes host.
+  // Next connected human (join order) becomes host; local guests never do.
   _migrateHost() {
-    const humans = this.players.filter((p) => !p.isBot).sort((a, b) => a.joinedAt - b.joinedAt);
+    const humans = this.players.filter((p) => !p.isBot && !p.group).sort((a, b) => a.joinedAt - b.joinedAt);
     const next = humans.find((p) => p.connected) ?? humans[0] ?? null;
     const prev = this.hostId;
     this.hostId = next ? next.id : null;
@@ -268,6 +276,7 @@ export class Room {
   update(now) {
     const { reconnectGraceMs, hostMigrateDelayMs, emptyRoomTtlMs, idleRoomTtlMs } = this.timing;
     for (const p of [...this.players]) {
+      if (!this.players.includes(p)) continue; // already gone with its main player
       if (!p.isBot && !p.connected && p.disconnectedAt && now - p.disconnectedAt > reconnectGraceMs) {
         this.vacate(p, 'timeout');
       }
@@ -348,6 +357,9 @@ export class Room {
         break;
       case C2S.VOTE:
         this.vote(player, msg.game);
+        break;
+      case C2S.LOCAL_REMOVE:
+        this.localRemove(player, msg.id);
         break;
       case C2S.PARTY:
         if (hostOnly()) this.setParty(msg);
@@ -461,15 +473,20 @@ export class Room {
     if (!added) by?.conn?.error(ERR.NO_SEAT);
   }
 
+  // Kicking a main player removes everyone on that screen and bars the
+  // address; a kicked local guest goes alone, and its address is only barred
+  // when nobody from there plays on (a token passed on to someone elsewhere).
   kick(target) {
     if (target.isBot) return this._remove(target);
-    const conn = target.conn;
+    const conns = [target.conn];
+    if (!target.group) for (const g of this.guestsOf(target)) conns.push(g.conn);
     try {
       this.vacate(target, 'kicked'); // during a game a bot takes over the seat
     } finally {
-      // Whatever happens above: the kicked player is out.
+      // Whatever happens above: the kicked player (and its screen) is out.
       this._bar(target.ip);
-      if (conn) {
+      for (const conn of conns) {
+        if (!conn) continue;
         conn.error(ERR.KICKED);
         conn.close(CLOSE.KICKED, 'kicked');
       }
@@ -497,6 +514,7 @@ export class Room {
     if (!check.ok) return by?.conn?.error(ERR.CANNOT_START, { reason: check.reason });
 
     this.state = 'playing';
+    this.games++;
     this.lastResults = null;
     this._clearVotes(); // a fresh vote for the game after this one
     try {
@@ -514,6 +532,7 @@ export class Room {
   startPayload() {
     return {
       game: this.gameId,
+      n: this.games, // which game of this room: the panes of one screen compare it (session.inGame)
       settings: this.settings,
       tickRate: this.loop.tickRate,
       snapshotRate: this.module.realtime ? SNAPSHOT_RATE : 0,
@@ -635,6 +654,7 @@ export class Room {
         bot: p.isBot ? p.botLevel : null,
         connected: p.isBot || p.connected,
         vote: p.vote,
+        group: p.group ?? undefined, // splitscreen: id of the main player on the same screen
       })),
     };
   }
@@ -656,3 +676,4 @@ export class Room {
 
 Object.defineProperties(Room.prototype, Object.getOwnPropertyDescriptors(partyMethods));
 Object.defineProperties(Room.prototype, Object.getOwnPropertyDescriptors(padMethods));
+Object.defineProperties(Room.prototype, Object.getOwnPropertyDescriptors(localMethods));

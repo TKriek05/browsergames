@@ -9,6 +9,7 @@ import { createQr, drawQr } from './core/qr.js';
 import { h, toast } from './core/ui.js';
 
 const links = new WeakMap();
+let nextId = 0;
 
 export function padLinkFor(session) {
   if (!links.has(session)) links.set(session, new PadLink(session));
@@ -31,6 +32,9 @@ class PadLink {
     this.listeners = new Set();
     this.qrCanvas = null;
     this.qrFor = null;
+    this.id = ++nextId; // several players on one screen: ids and focus keys of its own
+    this.titleId = `padlink-title-${this.id}`;
+    this.who = ''; // splitscreen: whose phone this is (name), shown in the title
     session.on('padToken', ({ token }) => {
       if (!this.isOpen) return;
       this.token = token;
@@ -119,12 +123,12 @@ class PadLink {
       body.push(
         h('p', { class: 'padlink__status', 'data-state': connected ? 'on' : 'lost' },
           connected ? 'Je telefoon is gekoppeld en stuurt jouw speler aan.' : 'Je telefoon is even weg. Hij komt vanzelf terug zodra het scherm weer aan is.'),
-        h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'pad-unpair', onclick: () => this.unpair() }, 'Telefoon ontkoppelen'),
+        h('button', { class: 'btn btn--small', type: 'button', 'data-key': `pad-unpair-${this.id}`, onclick: () => this.unpair() }, 'Telefoon ontkoppelen'),
       );
     } else if (!this.isOpen) {
       body.push(
         h('p', { class: 'muted small' }, 'Gebruik je eigen telefoon als knoppen. Je speelt gewoon op dit scherm.'),
-        h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'pad-open', onclick: () => this.open() }, 'Toon koppelcode'),
+        h('button', { class: 'btn btn--small', type: 'button', 'data-key': `pad-open-${this.id}`, onclick: () => this.open() }, 'Toon koppelcode'),
       );
     } else if (isLocalHost()) {
       body.push(h('p', { class: 'padlink__warn' }, LOCALHOST_TEXT));
@@ -136,10 +140,10 @@ class PadLink {
       );
     }
     if (this.isOpen && !paired) {
-      body.push(h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'pad-hide', onclick: () => { this.close(); onHide?.(); } }, 'Verberg'));
+      body.push(h('button', { class: 'btn btn--small', type: 'button', 'data-key': `pad-hide-${this.id}`, onclick: () => { this.close(); onHide?.(); } }, 'Verberg'));
     }
-    return h('section', { class: 'padlink', 'aria-labelledby': 'padlink-title' },
-      h('h3', { id: 'padlink-title', class: 'padlink__title' }, '📱 Telefoon als controller'),
+    return h('section', { class: 'padlink', 'aria-labelledby': this.titleId },
+      h('h3', { id: this.titleId, class: 'padlink__title' }, this.who ? `📱 Telefoon van ${this.who}` : '📱 Telefoon als controller'),
       ...body);
   }
 }

@@ -44,14 +44,20 @@ export const partyMethods = {
   },
 
   // People who want to play (not watching by choice) and the bots.
+  // `shared`: a local guest wants to play too (splitscreen), so games with
+  // secret information are no option.
   headcount() {
     let humans = 0;
     let bots = 0;
+    let shared = false;
     for (const p of this.players) {
       if (p.isBot) bots++;
-      else if (p.wantsToPlay) humans++;
+      else if (p.wantsToPlay) {
+        humans++;
+        if (p.group) shared = true;
+      }
     }
-    return { humans, bots };
+    return { humans, bots, shared };
   },
 
   // After a game switch. Short of seats: bots go to the bench first, then the
@@ -145,9 +151,10 @@ export const partyMethods = {
   // seats than people who want to play does not count.
   _applyVotes() {
     if (this.state !== 'lobby' || !this._votePicks()) return;
-    const { humans } = this.headcount();
+    const { humans, shared } = this.headcount();
     const votes = this.players.filter((p) => p.vote && !p.isBot).map((p) => ({ game: p.vote, at: p.votedAt }));
-    const winner = voteWinner(votes, this.gameId, (id) => getGame(id)?.max >= humans);
+    const fits = (id) => getGame(id)?.max >= humans && !(shared && getGame(id).split === false);
+    const winner = voteWinner(votes, this.gameId, fits);
     if (winner && winner !== this.gameId) this.selectGame(winner);
   },
 

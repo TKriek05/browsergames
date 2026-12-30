@@ -18,9 +18,6 @@ const HAND_Y = H - CH - 26;
 const SUIT_BTN = 30;
 const SUIT_NAMES = ['Harten', 'Ruiten', 'Klaveren', 'Schoppen'];
 
-// Layout of the current frame (keyboard cursor + hit tests use it).
-const lay = { hand: [], xs: [], step: 0, jack: false, suitXs: [] };
-
 const seatOrder = (f) => {
   const n = f.view.n;
   const me = f.you >= 0 ? f.you : 0;
@@ -46,17 +43,23 @@ function playable(f, card) {
   return f.myTurn && f.legal.some((m) => m.type === 'play' && m.card === card);
 }
 
+const askSuit = (f) => f.local.jack !== null && f.local.jack !== undefined;
+
+// Where the hand lies, for this frame (more tables can stand on one page).
 function handLayout(f) {
   const hand = f.view.hand ?? [];
-  lay.hand = hand;
   const n = hand.length;
   const maxW = W - 120;
-  lay.step = n > 1 ? Math.min(CW + 8, (maxW - CW) / (n - 1)) : 0;
-  const total = CW + lay.step * Math.max(0, n - 1);
+  const step = n > 1 ? Math.min(CW + 8, (maxW - CW) / (n - 1)) : 0;
+  const total = CW + step * Math.max(0, n - 1);
   const x0 = (W - total) / 2;
-  lay.xs = hand.map((_, i) => x0 + i * lay.step);
-  lay.jack = f.local.jack !== null && f.local.jack !== undefined;
-  lay.suitXs = [0, 1, 2, 3].map((s) => W / 2 + (s - 1.5) * (SUIT_BTN * 2 + 14));
+  return {
+    hand,
+    step,
+    xs: hand.map((_, i) => x0 + i * step),
+    jack: askSuit(f),
+    suitXs: [0, 1, 2, 3].map((s) => W / 2 + (s - 1.5) * (SUIT_BTN * 2 + 14)),
+  };
 }
 
 function drawOpponent(ctx, f, seat) {
@@ -102,7 +105,7 @@ function drawOpponent(ctx, f, seat) {
   ctx.fillText(count === 1 ? 'Laatste kaart!' : `${count} kaarten`, a.x, a.y + 70);
 }
 
-function drawCenter(ctx, f) {
+function drawCenter(ctx, f, lay) {
   const v = f.view;
   // Draw pile (a little stack).
   const layers = Math.min(5, Math.ceil(v.deck / 8));
@@ -202,7 +205,7 @@ function drawCenter(ctx, f) {
   ctx.restore();
 }
 
-function drawHand(ctx, f) {
+function drawHand(ctx, f, lay) {
   const v = f.view;
   if (f.spectator) {
     const count = v.counts[0];
@@ -255,13 +258,14 @@ export const { meta, createGame } = createBoardModule({
   onChange: (local) => { local.jack = null; },
 
   cursor: {
-    get cols() { return lay.jack ? 4 : lay.hand.length + 1; },
+    cols: (f) => (askSuit(f) ? 4 : (f.view.hand?.length ?? 0) + 1),
     rows: 1,
-    target: (col) => (lay.jack ? { suit: col } : col < lay.hand.length ? { hand: col } : 'deck'),
+    first: true,
+    target: (col, _, f) => (askSuit(f) ? { suit: col } : col < (f.view.hand?.length ?? 0) ? { hand: col } : 'deck'),
   },
 
   pick(x, y, f) {
-    handLayout(f);
+    const lay = handLayout(f);
     if (lay.jack) {
       for (let s = 0; s < 4; s++) if (Math.hypot(x - lay.suitXs[s], y - (HAND_Y - 62)) < SUIT_BTN) return { suit: s };
     }
@@ -287,7 +291,7 @@ export const { meta, createGame } = createBoardModule({
       api.refresh();
       return;
     }
-    const card = lay.hand[target.hand];
+    const card = f.view.hand?.[target.hand];
     if (card === undefined || !playable(f, card)) {
       if (f.myTurn) api.sfx.play('error');
       return;
@@ -363,10 +367,10 @@ export const { meta, createGame } = createBoardModule({
 
   draw(ctx, f) {
     feltTable(ctx, 0, 0, W, H, '#1f6a45');
-    handLayout(f);
+    const lay = handLayout(f);
     for (const seat of seatOrder(f)) drawOpponent(ctx, f, seat);
-    drawCenter(ctx, f);
-    drawHand(ctx, f);
+    drawCenter(ctx, f, lay);
+    drawHand(ctx, f, lay);
     // Whose turn (the bottom player).
     if (!f.snap.result && f.myTurn && !lay.jack) {
       ctx.fillStyle = '#ffe14d';

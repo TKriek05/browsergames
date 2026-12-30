@@ -454,7 +454,7 @@ async function checkGame(browser, base, app, game, problems) {
 
   // Unpair from the HUD: the phone page stops.
   await laptop.click('.pad-toggle');
-  await laptop.click('#pad-overlay [data-key=pad-unpair]');
+  await laptop.click('#pad-overlay [data-key^=pad-unpair]');
   await phone.waitForSelector('.pad[data-screen="stopped"]');
   await laptop.waitForSelector('.pad-toggle[data-pad="off"]');
   await laptopCtx.close();

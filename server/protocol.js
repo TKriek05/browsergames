@@ -51,7 +51,7 @@ const gameId = () => pattern(/^[a-z0-9]{2,16}$/);
 const SCHEMAS = {
   [C2S.HELLO]: { build: optional(str(64)) },
   [C2S.CREATE]: { game: optional(gameId()), name: str(200), solo: optional(bool()), mode: optional(oneOf(PARTY_MODES)) },
-  [C2S.JOIN]: { code: pattern(ROOM_CODE_PATTERN), name: str(200), token: optional(token()) },
+  [C2S.JOIN]: { code: pattern(ROOM_CODE_PATTERN), name: str(200), token: optional(token()), local: optional(padToken()), seat: optional(bool()) },
   [C2S.LEAVE]: {},
   [C2S.READY]: { ready: bool() },
   [C2S.NAME]: { name: str(200) },
@@ -82,6 +82,8 @@ const SCHEMAS = {
   [C2S.PAD_PAIR]: { token: optional(padToken()), resume: optional(token()) },
   [C2S.PAD_UNPAIR]: {},
   [C2S.PAD_LEAVE]: {},
+  [C2S.LOCAL_TOKEN]: {},
+  [C2S.LOCAL_REMOVE]: { id: playerId() },
 };
 
 // Lobby actions share a stricter rate limit bucket.
@@ -90,6 +92,7 @@ export const LOBBY_TYPES = new Set([
   C2S.ADD_BOT, C2S.REMOVE_BOT, C2S.BOT_LEVEL, C2S.FILL_BOTS, C2S.KICK, C2S.START, C2S.TO_LOBBY,
   C2S.GAME, C2S.PARTY, C2S.DRAW, C2S.VOTE,
   C2S.PAD_TOKEN, C2S.PAD_PAIR, C2S.PAD_UNPAIR, C2S.PAD_LEAVE,
+  C2S.LOCAL_TOKEN, C2S.LOCAL_REMOVE,
 ]);
 
 // Result: { ok: true, msg } | { ok: false, reason, version? }

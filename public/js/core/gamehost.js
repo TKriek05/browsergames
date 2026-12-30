@@ -8,8 +8,9 @@
 //            gl?: true (3D: view.glCanvas for WebGL + view.canvas/ctx as a 2D HUD on top) }
 //   createGame() → {
 //     mount(view, net, ctx)   view = { canvas, ctx, width, height, toLogical }
-//                             ctx  = { session, input, gamepad, rumble, sfx, start, side, reducedMotion }
+//                             ctx  = { session, input, gamepad, keyboard, rumble, sfx, start, side, reducedMotion }
 //                             gamepad: PadReader for games with input: false (shared/gamepads.js)
+//                             keyboard: false = no key handlers of your own (splitscreen: the keys are player 1's)
 //                             rumble('bump' | 'hit' | 'boom'): only when you are hit or bump
 //     onSnapshot(snap)        binary: { tick, time, reader }  JSON: { tick, time, state }
 //     onEvent?(msg)           { e: 'name', ...data }
@@ -36,7 +37,7 @@ import { createVirtualPointer } from '../pad-pointer.js';
 import { phonePad } from '../../../shared/pads.js';
 import { gamepadSpec, PAD_BUTTONS } from '../../../shared/gamepads.js';
 import { PAD_MODE } from '../../../shared/binary.js';
-import { gamepads, PadReader } from './gamepad.js';
+import { gamepads as allPads, PadReader } from './gamepad.js';
 import { createGamepadMenu } from '../gamepad-menu.js';
 import * as sfx from './audio.js';
 import * as music from './music.js';
@@ -45,7 +46,6 @@ import { h, clear, prefersReducedMotion, confirmDialog } from './ui.js';
 const modules = new Map();
 const ARROW_SPEED = 620; // px/s of the pointer with the right stick (before the pointer's own gain)
 const btn = (name) => 1 << PAD_BUTTONS[name];
-const rumble = (kind) => gamepads.rumble(kind);
 const RELEASED = Object.freeze({ seq: 0, buttons: 0, ax: 0, ay: 0, mode: 0, rx: 0, ry: 0 });
 
 export function loadGameModule(id) {
@@ -59,10 +59,18 @@ export function loadGameModule(id) {
 }
 
 export class GameHost {
-  constructor(root, session, { onLeave }) {
+  // pane (splitscreen, split-host.js): { keyboard, focusGame, pads, ticker, header }
+  // keyboard: this player gets the keyboard (only the first on a screen);
+  // focusGame: gives the focus back to that player (for the panes of the others);
+  // pads: the controllers it may read (Gamepads);
+  // ticker: shared animation frame; header: element for the 📱 button.
+  // Without pane the host builds its own HUD bar and plays the music (one player on the screen).
+  constructor(root, session, { onLeave, pane = null }) {
     this.root = root;
     this.session = session;
     this.onLeave = onLeave;
+    this.pane = pane;
+    this.pads = pane?.pads ?? allPads;
     this.game = null;
     this.cleanups = [];
     this.pendingSnap = null;
@@ -83,14 +91,16 @@ export class GameHost {
 
     // Subscribe right away and buffer: the first snapshot can arrive while
     // the module is still loading.
+    // Only of this game: a guest's socket (splitscreen) may still be behind.
     const deliver = (snap) => {
+      if (!this.session.inGame(start)) return;
       if (this.game && this.mounted) this.game.onSnapshot(snap);
       else this.pendingSnap = snap;
     };
     this.cleanups.push(
       net.on('binary', (m) => m.type === BIN.SNAPSHOT && deliver(m)),
-      net.on(S2C.SNAP, (m) => deliver(m)),
-      net.on(S2C.EVENT, (m) => this.mounted && this.game?.onEvent?.(m)),
+      net.on(S2C.SNAP, () => deliver(this.session.lastSnap)), // the session heard it first and made it complete
+      net.on(S2C.EVENT, (m) => this.mounted && this.session.inGame(start) && this.game?.onEvent?.(m)),
       net.on('status', ({ status, reconnected }) => {
         if (status === 'open' && reconnected) this.game?.onReconnect?.();
       }),
@@ -103,7 +113,9 @@ export class GameHost {
 
     this.padSpec = phonePad(start.game);
     this.gpSpec = gamepadSpec(start.game);
-    this._buildDom(start);
+    this.pendingSnap = this.session.inGame(start) ? this.session.lastSnap : null; // a board game's state that came before this mount
+    if (this.pane) this._buildPane();
+    else this._buildDom(start);
     let mod;
     try {
       mod = await loadGameModule(start.game);
@@ -130,13 +142,14 @@ export class GameHost {
       const el = document.activeElement;
       if (el && el !== document.body && this.root.contains(el) && el.closest('button, a')) el.blur();
     });
-    if (meta.input !== false) this.input = new Input(meta.keys, this.gpSpec); // meta.keys: game-specific key map (optional)
-    else if (this.gpSpec?.mode !== 'board') this.gamepad = new PadReader(this.gpSpec);
+    const keyboard = this.pane ? !!this.pane.keyboard : true;
+    if (meta.input !== false) this.input = new Input(meta.keys, this.gpSpec, { keyboard, pads: this.pads }); // meta.keys: game-specific key map (optional)
+    else if (this.gpSpec?.mode !== 'board') this.gamepad = new PadReader(this.gpSpec, this.pads);
     if (!this.padOverlay) this._addPadButton(); // every game can be played with the phone
     if (this.padSpec?.mode === 'pointer') {
       this.pointer = createVirtualPointer(this.stage, { root: this.root, color: this.session.myPlayer?.color ?? 0 });
     }
-    if (this.input && meta.touchControls !== false && isTouchDevice()) {
+    if (this.input && !this.pane && meta.touchControls !== false && isTouchDevice()) {
       this.touch = createTouchControls(this.root, this.input, { buttons: meta.touchButtons ?? [] });
     }
 
@@ -145,7 +158,8 @@ export class GameHost {
       session: this.session,
       input: this.input,
       gamepad: this.gamepad,
-      rumble,
+      keyboard,
+      rumble: (kind) => this.pads.rumble(kind),
       sfx,
       start,
       side,
@@ -160,10 +174,11 @@ export class GameHost {
       step: meta.step ?? 1 / 60,
       update: (dt) => this.game.update?.(dt),
       render: (alpha) => this.game.render(alpha),
+      ticker: this.pane?.ticker ?? null,
     });
     this.loop.start();
-    music.playMusic(start.game);
-    this.view.canvas.focus?.();
+    if (!this.pane) music.playMusic(start.game);
+    if (keyboard) this.view.canvas.focus?.();
   }
 
   // A state from the paired phone.
@@ -178,7 +193,8 @@ export class GameHost {
   // 📱 in the HUD: pair a phone (its role per game in shared/pads.js).
   _addPadButton() {
     this.padOverlay = createPadOverlay(padLinkFor(this.session), { focusGame: () => this._focusGame() });
-    this.hud.insertBefore(this.padOverlay.button, this.pingEl.nextSibling);
+    if (this.pingEl) this.hud.insertBefore(this.padOverlay.button, this.pingEl.nextSibling);
+    else this.hud.append(this.padOverlay.button);
     this.root.append(this.padOverlay.panel);
     this._padMark();
   }
@@ -232,7 +248,7 @@ export class GameHost {
       this.inPanel = !!this.side;
       return;
     }
-    const { rx, ry, raw } = gamepads;
+    const { rx, ry, raw } = this.pads;
     if (rx || ry || went & btn('RT')) this.arrow = true;
     if (step.dx || step.dy) {
       if (this.arrow) this.pointer?.reset();
@@ -257,7 +273,7 @@ export class GameHost {
     const ask = this.game.padPanel?.() ?? '';
     if (ask === this.panelAsk) return;
     this.panelAsk = ask;
-    if (ask) this.inPanel = gamepads.usedWithin(60000);
+    if (ask) this.inPanel = this.pads.usedWithin(60000);
     else if (this.inPanel) this._leavePanel();
   }
 
@@ -269,9 +285,20 @@ export class GameHost {
   // Keyboard back to the game after the controls overlay closes: the canvas
   // when it takes focus (board games), otherwise away from the HUD button.
   _focusGame() {
+    if (this.pane?.focusGame) return this.pane.focusGame();
     const canvas = this.view?.canvas;
     if (canvas && canvas.tabIndex >= 0) canvas.focus({ preventScroll: true });
     else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  }
+
+  // Splitscreen pane: only the field; the HUD bar belongs to split-host.js,
+  // the pane header (name, colour) too. The 📱 button goes into that header.
+  _buildPane() {
+    clear(this.root);
+    this.pingEl = null;
+    this.hud = this.pane.header;
+    this.stage = h('div', { class: 'game__stage' });
+    this.root.append(this.stage);
   }
 
   _buildDom(start) {
@@ -353,7 +380,7 @@ export class GameHost {
     this.mounted = false;
     this.loop?.stop();
     this.loop = null;
-    music.stopMusic();
+    if (!this.pane) music.stopMusic();
     try {
       this.game?.unmount();
     } catch (err) {
@@ -385,7 +412,7 @@ export class GameHost {
     for (const fn of this.cleanups) fn();
     this.cleanups = [];
     this.pendingSnap = null;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (!this.pane && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     clear(this.root);
   }
 }

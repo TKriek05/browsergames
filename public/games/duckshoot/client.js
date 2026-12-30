@@ -137,7 +137,7 @@ export function createGame() {
       canvas.addEventListener('pointermove', move);
       canvas.addEventListener('pointerdown', down);
       canvas.addEventListener('contextmenu', menu);
-      window.addEventListener('keydown', key);
+      if (ctx.keyboard) window.addEventListener('keydown', key);
       cleanups.push(() => {
         canvas.removeEventListener('pointermove', move);
         canvas.removeEventListener('pointerdown', down);

@@ -9,7 +9,8 @@
 //   draw(ctx, f)                   f = frame, see frame() below
 //   pick(x, y, f) → target|null    logical canvas coords → something clickable
 //   onPick(target, api, f)         what a click / Enter on a target does
-//   cursor?: { cols, rows, target(col, row, f) }   keyboard grid
+//   cursor?: { cols, rows, target(col, row, f), first? }   keyboard grid; cols and rows are a number or
+//                                  a function of f; first: starts at the first cell, not in the middle
 //   describe?(last, f) → string    announce the last move
 //   animMs?(last, f) → number      animation length of the last move
 //   sound?(last, f) → sfx name
@@ -49,6 +50,8 @@ const PAD_X = 1 << PAD_BUTTONS.X;
 const PAD_Y = 1 << PAD_BUTTONS.Y;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
+let instances = 0;
+
 class BoardClient {
   constructor(spec) {
     this.spec = spec;
@@ -61,6 +64,7 @@ class BoardClient {
     this.keyboard = false;
     this.cursor = { col: 0, row: 0 };
     this.statusText = '';
+    this.statusId = `board-status-${++instances}`; // splitscreen: more boards on one page
     this.local = spec.initLocal ? spec.initLocal() : {};
     this.cleanups = [];
   }
@@ -72,12 +76,9 @@ class BoardClient {
     this.session = ctx.session;
     this.sfx = ctx.sfx;
     this.side = ctx.side;
+    this.keys = ctx.keyboard; // splitscreen: only player 1 has the keyboard
     this.reduced = ctx.reducedMotion;
     this.game = getGame(this.spec.id);
-    if (this.spec.cursor) {
-      this.cursor.col = Math.floor(this.spec.cursor.cols / 2);
-      this.cursor.row = Math.floor(this.spec.cursor.rows / 2);
-    }
     this.api = {
       move: (move) => this.send({ type: 'move', move }),
       send: (data) => this.send(data),
@@ -98,6 +99,7 @@ class BoardClient {
     const s = msg.state;
     const prev = this.snap;
     this.snap = s;
+    if (!prev) this._startCursor();
     const f = this.frame();
 
     const newRound = !prev || prev.round !== s.round;
@@ -144,8 +146,7 @@ class BoardClient {
   // --- Frame data for the spec ------------------------------------------------------------
   frame() {
     const s = this.snap;
-    this._clampCursor();
-    return {
+    const f = {
       view: s.view,
       prev: this.prevView ?? s.view,
       snap: s,
@@ -164,6 +165,8 @@ class BoardClient {
       colorNameOf: (seat) => this._colorNameOf(seat),
       nameOf: (seat) => this._nameOfSeat(seat),
     };
+    this._clampCursor(f); // f.cursor is this.cursor
+    return f;
   }
 
   _player(id) {
@@ -220,12 +223,25 @@ class BoardClient {
     return this.spec.padPanel?.(this.frame()) ?? '';
   }
 
+  // Always from this board's own frame: more boards can stand on one page.
+  _gridSize(f) {
+    const { cols, rows } = this.spec.cursor;
+    return { cols: typeof cols === 'function' ? cols(f) : cols, rows: typeof rows === 'function' ? rows(f) : rows };
+  }
+
+  _startCursor() {
+    if (!this.spec.cursor || this.spec.cursor.first) return;
+    const { cols, rows } = this._gridSize(this.frame());
+    this.cursor.col = Math.floor(cols / 2);
+    this.cursor.row = Math.floor(rows / 2);
+  }
+
   // The number of columns or rows can change (a hand of cards).
-  _clampCursor() {
-    const cur = this.spec.cursor;
-    if (!cur) return;
-    this.cursor.col = Math.max(0, Math.min(cur.cols - 1, this.cursor.col));
-    this.cursor.row = Math.max(0, Math.min(cur.rows - 1, this.cursor.row));
+  _clampCursor(f) {
+    if (!this.spec.cursor) return;
+    const { cols, rows } = this._gridSize(f);
+    this.cursor.col = Math.max(0, Math.min(cols - 1, this.cursor.col));
+    this.cursor.row = Math.max(0, Math.min(rows - 1, this.cursor.row));
   }
 
   // --- Loop ------------------------------------------------------------------------------------
@@ -252,10 +268,10 @@ class BoardClient {
   // --- Canvas input: mouse, touch, keyboard ----------------------------------------------------
   _bindCanvas() {
     const c = this.view.canvas;
-    c.tabIndex = 0;
+    c.tabIndex = this.keys ? 0 : -1;
     c.setAttribute('role', 'application');
-    c.setAttribute('aria-label', `${this.game?.title ?? 'Spel'}: speelbord. Pijltjestoetsen om te kiezen, Enter om te zetten.`);
-    c.setAttribute('aria-describedby', 'board-status');
+    c.setAttribute('aria-label', `${this.game?.title ?? 'Spel'}: speelbord.${this.keys ? ' Pijltjestoetsen om te kiezen, Enter om te zetten.' : ''}`);
+    c.setAttribute('aria-describedby', this.statusId);
     const on = (type, fn, opts) => {
       c.addEventListener(type, fn, opts);
       this.cleanups.push(() => c.removeEventListener(type, fn, opts));
@@ -306,9 +322,11 @@ class BoardClient {
       }
       this.cleanups.push(() => clearTimeout(timer));
     }
-    on('keydown', (e) => {
-      if (this.snap && this._key(e.key)) e.preventDefault();
-    });
+    if (this.keys) {
+      on('keydown', (e) => {
+        if (this.snap && this._key(e.key)) e.preventDefault();
+      });
+    }
   }
 
   // A key on the board (or the same thing from a controller). True when used.
@@ -317,12 +335,12 @@ class BoardClient {
     if (this.spec.onKey?.(key, this.api, this.frame())) return true;
     const cur = this.spec.cursor;
     if (!cur) return false;
-    this._clampCursor();
     if (ARROWS[key]) {
+      const { cols, rows } = this._gridSize(this.frame()); // frame() keeps the cursor inside
       this.keyboard = true;
       const [dx, dy] = ARROWS[key];
-      this.cursor.col = (this.cursor.col + dx + cur.cols) % cur.cols;
-      this.cursor.row = (this.cursor.row + dy + cur.rows) % cur.rows;
+      this.cursor.col = (this.cursor.col + dx + cols) % cols;
+      this.cursor.row = (this.cursor.row + dy + rows) % rows;
       return true;
     }
     if (key === 'Enter' || key === ' ') {
@@ -349,7 +367,7 @@ class BoardClient {
     this.el = {
       round: h('span', { class: 'bp__round' }),
       seats: h('ol', { class: 'bp__seats' }),
-      status: h('p', { id: 'board-status', class: 'bp__status', role: 'status', 'aria-live': 'polite' }, 'Laden…'),
+      status: h('p', { id: this.statusId, class: 'bp__status', role: 'status', 'aria-live': 'polite' }, 'Laden…'),
       flash: h('p', { class: 'bp__flash', 'aria-live': 'polite' }),
       extra: h('div', { class: 'bp__extra' }),
       actions: h('div', { class: 'bp__actions' }),

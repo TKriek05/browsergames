@@ -31,6 +31,7 @@ export function createGame() {
   let banner = null;
   let lastSent = 0;
   let gamepad = null;
+  let keyboard = false; // splitscreen: only player 1 has the keys
   let driveAt = 0; // next step while a drive button is held
   const padWas = { fire: false, weapon: false };
   let aimDirty = false;
@@ -206,8 +207,10 @@ export function createGame() {
     canvas.addEventListener('pointermove', moveP);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up); // also the phone pointer going quiet
-    window.addEventListener('keydown', keydown);
-    window.addEventListener('keyup', keyup);
+    if (keyboard) {
+      window.addEventListener('keydown', keydown);
+      window.addEventListener('keyup', keyup);
+    }
     cleanups.push(() => {
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointermove', moveP);
@@ -263,6 +266,7 @@ export function createGame() {
       rumble = c.rumble;
       side = c.side;
       gamepad = c.gamepad;
+      keyboard = c.keyboard;
       reduced = c.reducedMotion;
       view.canvas.tabIndex = 0;
       view.canvas.style.touchAction = 'none';

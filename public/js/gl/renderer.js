@@ -155,7 +155,9 @@ export function createRenderer3D(canvas) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const smallScreen = Math.min(window.screen?.width ?? 1024, window.screen?.height ?? 768) < 700;
-  const shadowSize = smallScreen ? 1024 : 2048;
+  // Splitscreen (canvas.js sets splitBudget): several renderers on one page,
+  // each with a smaller shadow map (4 × 2048² would be 64 MB of shadow alone).
+  const shadowSize = smallScreen || canvas.splitBudget ? 1024 : 2048;
 
   // --- Scene: the world, and an overlay (e.g. a first-person gun) drawn after a depth clear.
   const scene = new THREE.Scene();
