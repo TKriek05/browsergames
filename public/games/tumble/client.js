@@ -194,7 +194,8 @@ export function createGame({ makeScene = createTumbleScene } = {}) {
     const pressed = buttons & ~prevButtons;
     prevButtons = buttons;
     if (!scene) return;
-    if (pressed & BTN.X) {
+    // Finished or watching: first person does not show, so V / OOG does nothing (and says nothing).
+    if (pressed & BTN.X && predicting()) {
       const first = camera.toggle();
       view.canvas.dataset.view = first ? 'first' : 'chase'; // for the browser checks
       mouse.active = false;

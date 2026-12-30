@@ -38,7 +38,7 @@ class DuelGame extends ArcadeGame {
   createEntity(player) {
     const fighter = player.isBot ? Math.floor(this.rng() * FIGHTERS.length) : player.slot % FIGHTERS.length;
     return {
-      s: createFighter(), fighter, picked: player.isBot, hp: FIGHTERS[fighter].hp, wins: 0, combo: 0, dealt: 0, lag: 0, n: 0, view: 0, stepped: false,
+      s: createFighter(), fighter, picked: player.isBot, hp: FIGHTERS[fighter].hp, wins: 0, combo: 0, dealt: 0, lag: 0, n: 0, view: 0, stepped: false, hurtThisRound: false,
       bot: createDuelBot(player.botLevel),
     };
   }
@@ -103,6 +103,7 @@ class DuelGame extends ArcadeGame {
       e.hp = FIGHTERS[e.fighter].hp;
       e.combo = 0;
       e.lag = 0;
+      e.hurtThisRound = false;
     });
     this.shots = [];
     this.history.clear();
@@ -153,8 +154,9 @@ class DuelGame extends ArcadeGame {
             e.n++;
             this._step(e, inp.ax, inp.ay, inp.buttons, this.history.clampTime(aimToViewTime(inp.aim, now), now));
           } else if (k === 0 && e.lag + 1 > DUEL.MAX_BEHIND) {
-            // No inputs for a while (lag, a hidden tab): the fighter carries on holding its block.
-            this._step(e, 0, 0, e.s.prev & BTN.Y, now);
+            // No inputs for a while (lag, a hidden tab): the fighter carries on holding its block,
+            // and a charge that is still loading keeps loading (it stops by itself at max).
+            this._step(e, 0, 0, e.s.prev & (chargingHeld(e) ? BTN.Y | BTN.L : BTN.Y), now);
             e.lag--;
           }
         }
@@ -229,7 +231,8 @@ class DuelGame extends ArcadeGame {
       cheer(winner.s);
     }
     this.shots = [];
-    const perfect = winner && winner.hp >= FIGHTERS[winner.fighter].hp;
+    // Healing back to full does not make it perfect: any damage this round counts.
+    const perfect = winner && !winner.hurtThisRound;
     this.endRound(DUEL.ROUND_END_S, { s: winner ? winner.player.slot : -1, ko: ko ? 1 : 0, p: perfect ? 1 : 0 });
   }
 
@@ -252,6 +255,7 @@ class DuelGame extends ArcadeGame {
     }
     this.round++;
     this._placeAll();
+    this.roundLeft = this.roundS; // the clock shows the new round already during its countdown
     this.startCountdown(DUEL.READY_S);
     this.room.emit('round', { r: this.round });
   }
@@ -292,6 +296,12 @@ class DuelGame extends ArcadeGame {
 Object.assign(DuelGame.prototype, hitMethods);
 
 export { DuelGame };
+
+// Henk loading his blow: s.t stays 0 while BTN.L is held (see stepFighter).
+function chargingHeld(e) {
+  const s = e.s;
+  return s.act === ACT.SPEC && s.t === 0 && FIGHTERS[e.fighter].special.kind === 'charge';
+}
 
 export default {
   id: 'duel',

@@ -506,6 +506,7 @@ export const CONTROLS = {
           { keys: ['SPRING'], text: 'Springen' },
           { keys: ['DUW'], text: 'Duwen' },
           { keys: ['OOG'], text: 'Door je eigen ogen kijken, en weer terug' },
+          { keys: ['RECHT'], text: 'Camera weer recht vooruit' },
         ],
       },
     ],

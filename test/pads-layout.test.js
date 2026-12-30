@@ -59,6 +59,37 @@ test('pad entries are valid: known bits, short unique labels, one main action', 
   }
 });
 
+// On the touch screen up to three buttons are a plain row, aligned right (game.css):
+// the last one sits in the thumb corner, the first one nearest the joystick.
+test('Tuimelrace and Verstoppertje: the main action in the thumb corner, OOG away from it', () => {
+  for (const id of ['tumble', 'hide']) {
+    const bs = PADS[id].buttons;
+    assert.ok(bs.length <= 3 || bs.length === 4, id);
+    assert.ok(bs.at(-1).main, `${id}: main action last (thumb corner)`);
+  }
+  assert.equal(PADS.tumble.buttons[0].label, 'OOG', 'OOG furthest from the thumb');
+  assert.ok(PADS.tumble.buttons.some((b) => b.bit === BTN.Y), 'a button to set the camera straight (C)');
+});
+
+// Where game.css puts the main action of the on-screen buttons (without touch: 'arc'):
+// up to three = a row aligned right, the last one in the thumb corner; four = two
+// rows of two (main last, or main first with the reversed rule); five = the low block
+// filled from the thumb corner (main first).
+const MAIN_IN_CORNER = (n, i) => (n <= 3 ? i === n - 1 : n === 4 ? i === 0 || i === 3 : n === 5 ? i === 0 : false);
+// Known: their main action is not yet in the thumb corner on the touch screen.
+const NOT_YET = ['blocks', 'rocks', 'brawl'];
+
+test('touch screen: the main action sits in the thumb corner (arc or a game.css rule)', async () => {
+  const wrong = [];
+  for (const id of GAME_IDS) {
+    const { meta } = await import(`../public/games/${id}/client.js`);
+    const bs = meta.touchButtons ?? [];
+    if (bs.length < 2 || PADS[id].touch === 'arc') continue;
+    if (!MAIN_IN_CORNER(bs.length, bs.findIndex((b) => b.main))) wrong.push(id);
+  }
+  assert.deepEqual(wrong.sort(), [...NOT_YET].sort(), 'fixed one? take it off NOT_YET');
+});
+
 test('Quizkoorts: four answer buttons in the order A, B, C, D', () => {
   assert.equal(PADS.quiz.mode, 'buttons');
   assert.deepEqual(PADS.quiz.buttons.map((b) => b.bit), ANSWER_BITS);

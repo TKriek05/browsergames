@@ -155,6 +155,7 @@ class CryptGame extends ArcadeGame {
     for (const f of this.foes) this.dropFoe(f);
     this.ents.forEach((e, i) => {
       e.field.from = -1;
+      e.bot.field.from = -1; // the bot's own field belongs to the old floor plan too
       this.place(e, i);
     });
   }
@@ -239,7 +240,10 @@ class CryptGame extends ArcadeGame {
       e.aim = this._aim.angle;
       e.view = this.history.clampTime(this._aim.view, this._now);
       e.fire = (fire & BTN.A ? 1 : 0) | (fire & BTN.B ? 2 : 0) | (fire & BTN.X ? 4 : 0);
-    } else if (++e.idle > HOLD_T) e.fire = 0;
+    } else if (++e.idle > HOLD_T) {
+      e.fire = 0;
+      e.s.dash = 0; // a dodge only counts down with inputs: no news = no longer untouchable
+    }
   }
 
   stepRevive() {

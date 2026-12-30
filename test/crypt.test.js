@@ -16,7 +16,7 @@ import { ByteWriter, ByteReader, encodeInput, decodeInput, quantizeAxis } from '
 import { ARCADE_PHASE } from '../shared/games/arcade.js';
 import { createRng } from '../shared/rng.js';
 import { Predictor } from '../public/js/core/predict.js';
-import { decode } from '../public/games/crypt/client.js';
+import { decode, mouseAims } from '../public/games/crypt/client.js';
 import { cardHit, cardRects, readyHit } from '../public/games/crypt/hud.js';
 import { playRun } from '../tools/crypt/sim.js';
 
@@ -164,6 +164,38 @@ test('dodging: once per press, with a cooldown, further than walking, untouchabl
   assert.equal(g.A.s.dash, 0, 'not yet: cooldown');
   g.game.hurtHero(g.A, 50);
   assert.equal(g.A.hp, g.A.max - 50);
+});
+
+test('dodging: a hero whose inputs stop mid-dodge does not stay untouchable', () => {
+  const g = makeGame().fight();
+  g.run(1, { ax: 1, buttons: BTN.Y });
+  assert.ok(g.A.s.dash > 0);
+  g.run(12, null, {}); // a hidden tab: nothing comes from A
+  assert.equal(g.A.s.dash, 0);
+  g.game.hurtHero(g.A, 50);
+  assert.equal(g.A.hp, g.A.max - 50);
+});
+
+test('a new room: no distance field of the old floor plan is left, also not the bot\'s', () => {
+  const g = makeGame();
+  for (const e of g.game.ents) e.bot.field.from = 123;
+  g.game.depth++;
+  g.game.enterRoom();
+  for (const e of g.game.ents) {
+    assert.equal(e.field.from, -1);
+    assert.equal(e.bot.field.from, -1);
+  }
+});
+
+test('Dorst heals per hit, but not from the curse (damage over time)', () => {
+  const g = makeGame().fight();
+  g.A.ups[up('dorst')] = 2;
+  const f = g.dummy(FOE.RAT, 200, 200);
+  g.A.hp = g.A.max - 20;
+  g.game.hurtFoe(f, 10, g.A, 'rot');
+  assert.equal(g.A.hp, g.A.max - 20, 'no healing from the curse');
+  g.game.hurtFoe(f, 50, g.A);
+  assert.ok(g.A.hp > g.A.max - 20, 'a hit does heal');
 });
 
 test('prediction: your own hero is exactly where the server puts it, also with a delay', () => {
@@ -602,4 +634,16 @@ test('a tick with two heroes and a full room is cheap', () => {
   }
   assert.ok(foes / N >= 40);
   assert.ok(ms / N < 1.5, `${(ms / N).toFixed(3)} ms per tick`); // 33 ms is the whole budget
+});
+
+test('client: a resting mouse keeps aiming (button held, Q/E); a keyboard attack hands it back', () => {
+  const m = { at: 1000, on: true, left: false, right: false };
+  assert.equal(mouseAims(m, 0, 60000), true, 'resting, walking with WASD');
+  assert.equal(mouseAims(m, BTN.X, 60000), true, 'a skill (Q/E) aims at the cursor');
+  m.left = true;
+  assert.equal(mouseAims(m, BTN.A, 60000), true, 'mouse button held');
+  m.left = false;
+  assert.equal(mouseAims(m, BTN.A, 2000), true, 'just moved: J does not take it over yet');
+  assert.equal(mouseAims(m, BTN.A, 60000), false, 'J/Enter after a long rest: auto-aim again');
+  assert.equal(mouseAims(m, 0, 60001), false);
 });

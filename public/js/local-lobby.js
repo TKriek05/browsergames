@@ -36,7 +36,7 @@ export function localBlock(party) {
     secret,
     needsPad(party) ? mainPadNotice(party) : null,
     h('div', { class: 'local__actions' }, add),
-    reason && party.guests.length ? h('p', { id: 'local-reason', class: 'muted small' }, reason) : null,
+    reason ? h('p', { id: 'local-reason', class: 'muted small' }, reason) : null, // a greyed-out button always says why
   );
 }
 

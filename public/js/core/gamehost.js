@@ -150,7 +150,7 @@ export class GameHost {
       this.pointer = createVirtualPointer(this.stage, { root: this.root, color: this.session.myPlayer?.color ?? 0 });
     }
     if (this.input && !this.pane && meta.touchControls !== false && isTouchDevice()) {
-      this.touch = createTouchControls(this.root, this.input, { buttons: meta.touchButtons ?? [] });
+      this.touch = createTouchControls(this.root, this.input, { buttons: meta.touchButtons ?? [], arc: this.padSpec?.touch === 'arc' });
     }
 
     this.game = mod.createGame();

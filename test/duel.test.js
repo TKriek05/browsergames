@@ -562,3 +562,49 @@ test('bots: they act on what they saw a reaction time ago, and forget it at a re
   me.bot.reset();
   assert.equal(stepDuelBot(me, game, zero).buttons & BTN.Y, BTN.Y, 'after a reset it sees what is there');
 });
+
+test('round clock: the countdown of round 2 already shows the full round time', () => {
+  const g = makeGame('ringo', 'ringo');
+  g.game.roundLeft = 0;
+  g.game.nextRound();
+  assert.equal(g.game.round, 2);
+  assert.equal(g.game.phase, ARCADE_PHASE.COUNTDOWN);
+  assert.equal(g.game.roundLeft, g.game.roundS);
+});
+
+test('Henk: a gap in his inputs does not let go of a charge that is still held', () => {
+  const g = makeGame('henk', 'ringo', { gap: 4 });
+  const max = FIGHTERS[idx('henk')].special.max;
+  g.run(3, [[0, 0, BTN.L], [0, 0, 0]]);
+  assert.equal(g.A.s.act, ACT.SPEC);
+  const ch = g.A.s.ch;
+  g.A.lag = DUEL.MAX_BEHIND; // a laggy start: the very next gap steps him empty
+  const [, pB] = g.game.ents.map((e) => e.player);
+  let seq = 5000;
+  for (let i = 0; i < 3; i++) { // only Ringo's inputs arrive
+    g.game.onInput(pB, { seq: seq++, ax: 0, ay: 0, buttons: 0, aim: 0 });
+    g.game.tick(DT);
+  }
+  assert.equal(g.A.s.act, ACT.SPEC);
+  assert.equal(g.A.s.t, 0, 'still loading, the blow has not started');
+  assert.ok(g.A.s.ch > ch && g.A.s.ch <= max);
+});
+
+test('Oma: winning after healing back to full is not "without a hit"', () => {
+  const g = makeGame('oma', 'ringo', { gap: 1.2 });
+  const full = FIGHTERS[idx('oma')].hp;
+  g.run(12, (i) => [[0, 0, 0], [0, 0, i === 0 ? BTN.A : 0]]);
+  assert.ok(g.A.hp < full, 'Oma got hit');
+  g.A.hp = full; // as if the oliebol filled her up again
+  g.B.hp = 0;
+  g.tick();
+  const end = g.events.find((e) => e.e === 'roundEnd');
+  assert.ok(end, 'round ended');
+  assert.equal(end.s, g.A.player.slot);
+  assert.equal(end.p, 0);
+  // A clean round still counts as perfect.
+  const h = makeGame('oma', 'ringo', { gap: 5 });
+  h.B.hp = 0;
+  h.tick();
+  assert.equal(h.events.find((e) => e.e === 'roundEnd').p, 1);
+});

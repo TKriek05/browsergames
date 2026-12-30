@@ -48,3 +48,19 @@ test('a laptop has a keyboard: no message', () => {
     dom.restore();
   }
 });
+
+test('a greyed-out "Speler toevoegen" always says why, also before the first guest', () => {
+  const dom = installFakeDom();
+  try {
+    const party = { ...partyOf({ guests: 0 }), blockReason: () => 'De kamer is vol.' };
+    const block = localBlock(party);
+    const add = block.findAll('button').find((b) => (b.dataset?.key ?? b.getAttribute('data-key')) === 'local-add');
+    assert.ok(add.disabled || add.getAttribute('disabled') !== null);
+    assert.equal(add.getAttribute('aria-describedby'), 'local-reason');
+    const why = block.findAll('p').find((p) => p.id === 'local-reason' || p.getAttribute('id') === 'local-reason');
+    assert.ok(why, 'the paragraph the button points at is there');
+    assert.equal(why.textContent, 'De kamer is vol.');
+  } finally {
+    dom.restore();
+  }
+});

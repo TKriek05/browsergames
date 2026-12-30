@@ -9,6 +9,7 @@ import { MAX_LOCAL_PER_GROUP } from '../shared/constants.js';
 import { checkCanStart, largestSeatedGroup } from '../shared/lobbyrules.js';
 import { drawGame, availableGameIds } from '../shared/party.js';
 import { getGame } from '../shared/catalog.js';
+import { partyMethods } from '../server/room-party.js';
 
 async function askLocal(main) {
   main.send('localToken');
@@ -316,6 +317,17 @@ test('lobby rules: largest group, secret games, random draws skip them', () => {
     assert.ok(!secret.includes(id), `drew ${id}`);
   }
   assert.equal(drawGame(['pesten'], { humans: 2, shared: true }), null, 'nothing else in the pool: no draw');
+});
+
+test('headcount: secret games only drop out when two from one screen want to play', () => {
+  const count = (players) => partyMethods.headcount.call({ players });
+  const p = (id, extra = {}) => ({ id, isBot: false, wantsToPlay: true, ...extra });
+  assert.equal(count([p('p1'), p('p2', { group: 'p1' })]).shared, true);
+  const r = count([p('p1', { wantsToPlay: false }), p('p2', { group: 'p1' }), p('p3')]);
+  assert.equal(r.shared, false, 'the main player watches, one guest plays: like checkCanStart');
+  assert.equal(r.humans, 2);
+  assert.equal(count([p('p1'), p('p2', { group: 'p1', wantsToPlay: false }), p('p3')]).shared, false);
+  assert.equal(count([p('p1', { wantsToPlay: false }), p('p2', { group: 'p1' }), p('p3', { group: 'p1' })]).shared, true, 'two guests');
 });
 
 test('local tokens never end up in a log line', async () => {

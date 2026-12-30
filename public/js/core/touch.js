@@ -3,18 +3,26 @@
 // setTouch(ax, ay, buttons) method (the phone controller page, pad.js).
 import { h } from './ui.js';
 import { BTN } from '../../../shared/messages.js';
+import { padLayout, labelSize } from '../pad-layout.js';
 
 const STICK_RADIUS = 52; // px
 
+// The buttons on an arc, exactly where the phone controller puts them
+// (padLayout, tested for tap sizes and gaps): w × h = the touch layer in px.
+export function arcPlaces(buttons, w, h) {
+  return padLayout({ mode: 'stick', buttons }, { w, h }).buttons;
+}
+
 // buttons: [{ label: 'A', bit: BTN.A, main? }]; stickRadius in px; onPress(bit) after a button goes down.
-export function createTouchControls(container, input, { buttons = [{ label: 'A', bit: BTN.A }], stickRadius = STICK_RADIUS, onPress = null } = {}) {
+// arc: place the buttons like the phone controller (PADS touch: 'arc') instead of a row from game.css.
+export function createTouchControls(container, input, { buttons = [{ label: 'A', bit: BTN.A }], stickRadius = STICK_RADIUS, onPress = null, arc = false } = {}) {
   const root = h('div', { class: 'touch', 'aria-hidden': 'true' });
   const zone = h('div', { class: 'touch__zone' });
   const base = h('div', { class: 'touch__base' });
   const knob = h('div', { class: 'touch__knob' });
   base.append(knob);
   zone.append(base);
-  const pad = h('div', { class: 'touch__buttons' });
+  const pad = h('div', { class: arc ? 'touch__buttons touch__buttons--arc' : 'touch__buttons' });
   root.append(zone, pad);
   container.append(root);
 
@@ -62,6 +70,7 @@ export function createTouchControls(container, input, { buttons = [{ label: 'A',
   zone.addEventListener('pointerup', endStick);
   zone.addEventListener('pointercancel', endStick);
 
+  const els = [];
   for (const b of buttons) {
     const btn = h('div', { class: b.main ? 'touch__btn touch__btn--main' : 'touch__btn' }, b.label);
     if (b.label.length > 4) btn.dataset.long = ''; // smaller letters: stay inside the circle
@@ -72,10 +81,31 @@ export function createTouchControls(container, input, { buttons = [{ label: 'A',
     btn.addEventListener('pointercancel', off);
     btn.addEventListener('pointerleave', off);
     pad.append(btn);
+    els.push(btn);
+  }
+
+  let ro = null;
+  if (arc) {
+    const place = () => {
+      const w = root.clientWidth;
+      const hh = root.clientHeight;
+      if (!w || !hh) return;
+      for (const r of arcPlaces(buttons, w, hh)) {
+        const btn = els[buttons.findIndex((b) => b.bit === r.bit)];
+        if (!btn) continue;
+        Object.assign(btn.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, fontSize: `${labelSize(r.label, r)}px` });
+      }
+    };
+    place();
+    if (typeof ResizeObserver === 'function') {
+      ro = new ResizeObserver(place);
+      ro.observe(root);
+    }
   }
 
   return {
     destroy() {
+      ro?.disconnect();
       input.setTouch(0, 0, 0);
       root.remove();
     },

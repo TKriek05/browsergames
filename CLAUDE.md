@@ -145,7 +145,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - Telefoonpagina `/pad` (`public/pad.html`, `js/pad.js`, `js/pad-sender.js`, `js/pad-controls.js`, `js/pad-layout.js`,
   `css/pad.css`): eigen lichte pagina, geen Umami (ook niet in de CSP), hergebruikt `core/net.js`. **Elke game uit de
   catalogus heeft een entry in `PADS` (`shared/pads.js`)**: `mode` `stick` | `twin` (+ `look: 'delta' | 'stick'`) | `pointer` |
-  `buttons`, knoppen met `main` (één per game) en `shoulder`. Ook de bron voor `touchButtons` van de games. Nieuwe game =
+  `buttons`, knoppen met `main` (één per game) en `shoulder`. Ook de bron voor `touchButtons` van de games; met `touch: 'arc'`
+  (Kart, Luchtgevecht) zet `core/touch.js` de touchknoppen in het spel precies als de telefoon (`padLayout`, test `test/touch-arc.test.js`). Nieuwe game =
   entry in `PADS` (test `test/pads-layout.test.js` dwingt het af).
 - Ergonomie (`pad-layout.js`, puur, test `test/pad-ergonomics.test.js`): liggend zwevende stick links-onder, hoofdactie het
   grootst in de duimhoek rechtsonder, de rest kleiner in een boog erboven, schouderknoppen bovenaan, niets in het midden
