@@ -14,7 +14,13 @@ const TORSO = 0.55;
 const HEAD_R = 0.17;
 const LIMB = 0.15;
 
+// Scratch points and limb results: drawing allocates nothing per frame.
 const pt = { x: 0, y: 0 };
+const knee = { x: 0, y: 0 };
+const end = { x: 0, y: 0 };
+const foot = { x: 0, y: 0 };
+const backHand = { ex: 0, ey: 0 };
+const frontHand = { ex: 0, ey: 0 };
 function along(x, y, a, len, out = pt) {
   out.x = x + Math.sin(a) * len;
   out.y = y - Math.cos(a) * len;
@@ -24,13 +30,17 @@ function along(x, y, a, len, out = pt) {
 // Hip height that puts the lowest foot on the floor.
 export function standHeight(pose) {
   let h = 0;
-  for (const [a, k] of pose.legs) h = Math.max(h, THIGH * Math.cos(a) + SHIN * Math.cos(a - k));
+  for (let i = 0; i < 2; i++) {
+    const a = pose.legs[i][0];
+    h = Math.max(h, THIGH * Math.cos(a) + SHIN * Math.cos(a - pose.legs[i][1]));
+  }
   return h;
 }
 
+// Draws a two-part limb; the end point goes into `out` ({ x, y } or { ex, ey }).
 function limb(ctx, x, y, a1, l1, a2, l2, color, width, out) {
-  const k = along(x, y, a1, l1, { x: 0, y: 0 });
-  const e = along(k.x, k.y, a2, l2, out);
+  const k = along(x, y, a1, l1, knee);
+  const e = along(k.x, k.y, a2, l2, end);
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   ctx.beginPath();
@@ -38,7 +48,14 @@ function limb(ctx, x, y, a1, l1, a2, l2, color, width, out) {
   ctx.lineTo(k.x, k.y);
   ctx.lineTo(e.x, e.y);
   ctx.stroke();
-  return { kx: k.x, ky: k.y, ex: e.x, ey: e.y };
+  if (out.ex !== undefined) {
+    out.ex = e.x;
+    out.ey = e.y;
+  } else {
+    out.x = e.x;
+    out.y = e.y;
+  }
+  return out;
 }
 
 export function shade(hex, f) {
@@ -67,14 +84,15 @@ export function drawPuppet(ctx, look, pose, sx, sy, k, face, t, alpha = 1) {
   const shx = hx + Math.sin(lean) * TORSO;
   const shy = hipY + Math.cos(lean) * TORSO;
   const back = look.dark;
-  const foot = { x: 0, y: 0 };
 
   // Back limbs first, a bit darker.
-  const [bl, fl] = pose.legs;
-  const [fa, ba] = pose.arms;
+  const bl = pose.legs[0];
+  const fl = pose.legs[1];
+  const fa = pose.arms[0];
+  const ba = pose.arms[1];
   limb(ctx, hx - 0.05, hipY, bl[0], THIGH, bl[0] - bl[1], SHIN, back.bottom, LIMB, foot);
   shoe(ctx, foot, back.shoe, bl[0] - bl[1]);
-  const bh = limb(ctx, shx - 0.05, shy - 0.05, ba[0], UPPER, ba[0] + ba[1], FORE, back.top, LIMB * 0.85, { x: 0, y: 0 });
+  const bh = limb(ctx, shx - 0.05, shy - 0.05, ba[0], UPPER, ba[0] + ba[1], FORE, back.top, LIMB * 0.85, backHand);
   hand(ctx, bh.ex, bh.ey, back.skin);
   look.behind?.(ctx, hx, hipY, shx, shy, pose, t);
 
@@ -114,7 +132,7 @@ export function drawPuppet(ctx, look, pose, sx, sy, k, face, t, alpha = 1) {
   // Front limbs.
   limb(ctx, hx + 0.05, hipY, fl[0], THIGH, fl[0] - fl[1], SHIN, look.bottom, LIMB, foot);
   shoe(ctx, foot, look.shoe, fl[0] - fl[1]);
-  const fh = limb(ctx, shx + 0.05, shy - 0.05, fa[0], UPPER, fa[0] + fa[1], FORE, look.top, LIMB * 0.85, { x: 0, y: 0 });
+  const fh = limb(ctx, shx + 0.05, shy - 0.05, fa[0], UPPER, fa[0] + fa[1], FORE, look.top, LIMB * 0.85, frontHand);
   hand(ctx, fh.ex, fh.ey, look.skin);
   if (pose.item !== false) look.item?.(ctx, fh.ex, fh.ey, fa[0] + fa[1], pose, t);
   ctx.restore();

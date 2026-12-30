@@ -176,9 +176,8 @@ class DuelGame extends ArcadeGame {
   // Bodies do not overlap (a jump over the other one's head does).
   _push() {
     if (this.ents.length < 2) return;
-    const [a, b] = this.ents;
-    const A = a.s;
-    const B = b.s;
+    const A = this.ents[0].s;
+    const B = this.ents[1].s;
     const dx = B.x - A.x;
     const gap = DUEL.HW * 2 - Math.abs(dx);
     if (gap <= 0 || A.y >= B.y + bodyHeight(B) - 0.2 || B.y >= A.y + bodyHeight(A) - 0.2) return;
@@ -206,7 +205,8 @@ class DuelGame extends ArcadeGame {
 
   _checkRound() {
     if (this.ents.length < 2) return;
-    const [a, b] = this.ents;
+    const a = this.ents[0];
+    const b = this.ents[1];
     const ko = a.hp <= 0 || b.hp <= 0;
     if (!ko && this.roundLeft > 0) return;
     let winner = null;

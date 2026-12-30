@@ -26,6 +26,7 @@ export function pickHit(vw, x, y) {
 }
 
 const pose = createPose();
+const SHORT = FIGHTERS.map((F) => F.name.split(' ')[0]); // first name on the card
 const idle = { act: 0, t: 0, ch: 0, vy: 0, y: 0, hit: 0 };
 
 // The ready button under the cards.
@@ -57,8 +58,9 @@ export function drawPicker(ctx, vw, vh, { pick, ready, others, myColor, left, ti
     poseFor(pose, F, idle, mine ? time : 0, 0);
     drawPuppet(ctx, LOOKS[i], pose, x + PICK.w / 2, y + PICK.h - 16, 26, 1, mine ? time : 0);
     ctx.restore();
-    drawText(ctx, F.name.split(' ')[0], x + PICK.w / 2, y + PICK.h - 13, { color: '#ffffff', align: 'center', shadow: SHADOW });
-    for (const [n, o] of others.entries()) {
+    drawText(ctx, SHORT[i], x + PICK.w / 2, y + PICK.h - 13, { color: '#ffffff', align: 'center', shadow: SHADOW });
+    for (let n = 0; n < others.length; n++) {
+      const o = others[n];
       if (o.fighter !== i) continue;
       ctx.strokeStyle = o.color;
       ctx.lineWidth = 2;

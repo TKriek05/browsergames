@@ -148,7 +148,8 @@ export const hitMethods = {
   },
 
   _spawnShot(e, def) {
-    if (this.shots.some((p) => p.owner === e) || this.shots.length >= DUEL.MAX_SHOTS) return;
+    if (this.shots.length >= DUEL.MAX_SHOTS) return;
+    for (const p of this.shots) if (p.owner === e) return;
     const s = e.s;
     this.shotId = (this.shotId + 1) & 255;
     this.shots.push({
@@ -192,7 +193,10 @@ export const hitMethods = {
       if (p.y <= 0 && d.grav > 0) this._burst(p, v);
       else if (Math.abs(p.x) > DUEL.WALL) p.life = 0;
     }
-    this.shots = this.shots.filter((p) => p.life > 0);
+    // Drop spent shots in place (no new array every tick).
+    let n = 0;
+    for (const p of this.shots) if (p.life > 0) this.shots[n++] = p;
+    this.shots.length = n;
   },
 
   // A firework bursts: everything within its radius is hit.

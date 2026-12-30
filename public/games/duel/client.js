@@ -79,6 +79,30 @@ export function createGame() {
   const shown = {}; // slow red part of each life bar
   const pose = createPose();
   const cleanups = [];
+  const touch = isTouchDevice();
+  // Per-frame records, reused (render allocates nothing).
+  const recs = [{ e: null, x: 0, y: 0, st: null }, { e: null, x: 0, y: 0, st: null }];
+  const frame = { me: -1, alpha: 0, t: 0, n: 0 };
+  const otherPool = [{ fighter: 0, color: '', picked: false }, { fighter: 0, color: '', picked: false }];
+  const others = [];
+  const pickView = { pick: 0, ready: false, others, myColor: '', left: 0, time: 0, watching: false };
+  const setRec = (r, e, x, y, st) => {
+    r.e = e;
+    r.x = x;
+    r.y = y;
+    r.st = st;
+  };
+  const addFighter = (eb, x, y) => {
+    if (frame.n >= 2) return;
+    const mine = eb.slot === frame.me && predictor.ready && core.latest.phase !== ARCADE_PHASE.COUNTDOWN;
+    setRec(recs[frame.n++], eb, mine ? predictor.get('x', frame.alpha) : x, mine ? predictor.get('y', frame.alpha) : y, mine ? predictor.state : eb);
+  };
+  const drawOneShot = (p, x, y) => {
+    const sx = toScreenX(x);
+    const sy = toScreenY(y);
+    shotTrail(fx, p.kind, sx, sy, p.vx, reduced);
+    drawShot(ctx, p.kind, sx, sy, stage.K, p.vx >= 0 ? 1 : -1, frame.t);
+  };
   const predictor = new Predictor({
     create: createFighter,
     copy: copyFighter,
@@ -188,7 +212,7 @@ export function createGame() {
         clickPick(p.x, p.y);
       };
       // On touch screens the joystick lies over the canvas: listen one level up.
-      const area = isTouchDevice() ? view.canvas.closest('.view--game') ?? view.canvas : view.canvas;
+      const area = touch ? view.canvas.closest('.view--game') ?? view.canvas : view.canvas;
       area.addEventListener('pointerdown', down);
       cleanups.push(() => area.removeEventListener('pointerdown', down));
     },
@@ -307,15 +331,15 @@ export function createGame() {
       }
       const me = core.mySlot();
       const sample = core.sample();
-      const drawn = [];
-      core.each(sample, 'ents', 'slot', (eb, x, y) => {
-        const mine = eb.slot === me && predictor.ready && L.phase !== ARCADE_PHASE.COUNTDOWN;
-        drawn.push([eb, mine ? predictor.get('x', alpha) : x, mine ? predictor.get('y', alpha) : y, mine ? predictor.state : eb]);
-      });
-      if (!drawn.length) for (const e of L.ents) drawn.push([e, e.x, e.y, e]);
+      frame.me = me;
+      frame.alpha = alpha;
+      frame.t = t;
+      frame.n = 0;
+      core.each(sample, 'ents', 'slot', addFighter);
+      if (!frame.n) for (const e of L.ents) if (frame.n < 2) setRec(recs[frame.n++], e, e.x, e.y, e);
       // Camera: the middle of the two fighters, within the fences.
       let mid = 0;
-      for (const d of drawn) mid += d[1] / drawn.length;
+      for (let i = 0; i < frame.n; i++) mid += recs[i].x / frame.n;
       const target = Math.max(-stage.camRange, Math.min(stage.camRange, mid));
       camX += (target - camX) * Math.min(1, reduced ? 1 : 0.15);
       const shakeX = fx.shakeX();
@@ -324,24 +348,34 @@ export function createGame() {
       ctx.translate(shakeX, shakeY);
       stage.draw(ctx, camX);
       // Draw the one being hit first, so the attacker stays on top.
-      drawn.sort((a, b) => (a[3].act >= ACT.LP ? 1 : 0) - (b[3].act >= ACT.LP ? 1 : 0));
-      for (const [e, x, y, st] of drawn) drawFighter(e, x, y, st, t);
-      core.each(sample, 'shots', 'id', (p, x, y) => {
-        const sx = toScreenX(x);
-        const sy = toScreenY(y);
-        shotTrail(fx, p.kind, sx, sy, p.vx, reduced);
-        drawShot(ctx, p.kind, sx, sy, stage.K, p.vx >= 0 ? 1 : -1, t);
-      });
+      const first = frame.n === 2 && recs[0].st.act >= ACT.LP && recs[1].st.act < ACT.LP ? 1 : 0;
+      for (let i = 0; i < frame.n; i++) {
+        const r = recs[(i + first) % frame.n];
+        drawFighter(r.e, r.x, r.y, r.st, t);
+      }
+      core.each(sample, 'shots', 'id', drawOneShot);
       fx.drawParticles(ctx);
       fx.drawTexts(ctx);
       ctx.restore();
 
       // --- HUD
       if (picking()) {
-        const others = L.ents.filter((e) => e.slot !== me).map((e) => ({ fighter: e.fighter, color: core.hex(e.slot), picked: e.picked }));
-        drawPicker(ctx, view.width, view.height, {
-          pick: Math.max(0, pick), ready: picked, others, myColor: me >= 0 ? core.hex(me) : '#ffffff', left: core.secondsLeft(), time: t, watching: me < 0,
-        });
+        others.length = 0;
+        for (const e of L.ents) {
+          if (e.slot === me || others.length >= otherPool.length) continue;
+          const o = otherPool[others.length];
+          o.fighter = e.fighter;
+          o.color = core.hex(e.slot);
+          o.picked = e.picked;
+          others.push(o);
+        }
+        pickView.pick = Math.max(0, pick);
+        pickView.ready = picked;
+        pickView.myColor = me >= 0 ? core.hex(me) : '#ffffff';
+        pickView.left = core.secondsLeft();
+        pickView.time = t;
+        pickView.watching = me < 0;
+        drawPicker(ctx, view.width, view.height, pickView);
         return;
       }
       drawBars(ctx, view.width, L, core, shown);
