@@ -60,7 +60,9 @@ net.on(S2C.PAD_INFO, (msg) => setInfo(msg));
 net.on(S2C.PAD_END, ({ reason }) => stop('Gestopt', END_TEXT[reason] ?? 'De koppeling is beëindigd.'));
 net.on(S2C.ERROR, ({ code }) => {
   if (code === ERR.PAD_EXPIRED || code === ERR.JOIN_LIMITED || code === ERR.VERSION_MISMATCH) {
-    stop('Koppelen lukt niet', `${ERROR_TEXT[code]} ${code === ERR.PAD_EXPIRED ? '' : 'Scan daarna de QR-code opnieuw.'}`.trim());
+    // A wait (wrong codes from this address) is no reason to forget the pairing.
+    const keepResume = code === ERR.JOIN_LIMITED;
+    stop('Koppelen lukt niet', `${ERROR_TEXT[code]} ${code === ERR.PAD_EXPIRED ? '' : 'Scan daarna de QR-code opnieuw.'}`.trim(), keepResume);
   }
 });
 net.on('status', ({ status }) => {
@@ -86,11 +88,11 @@ function setInfo(msg) {
   render();
 }
 
-function stop(title, text) {
+function stop(title, text, keepResume = false) {
   if (ended) return;
   ended = true;
   sender.stop();
-  store.remove(RESUME_KEY);
+  if (!keepResume) store.remove(RESUME_KEY);
   net.close();
   releaseWakeLock();
   destroyControls();

@@ -138,6 +138,29 @@ test('wrong tokens count as wrong room codes, then a good token is refused too',
   }
 });
 
+test('a valid resume works while the address waits after wrong codes', async () => {
+  const server = await startTestServer({ maxConnPerIp: 4 });
+  try {
+    const ip = '192.0.2.41';
+    const laptop = await createRoom(server, 'Speler', 'kartrace');
+    const phone = await pair(server, laptop, { ip });
+    const resume = phone.answer.resume;
+    phone.close();
+    await laptop.waitFor((m) => m.t === 'padState' && !m.connected);
+    const limiter = server.rooms.ipLimiter;
+    for (let i = 0; i <= limiter.missBurst; i++) limiter.joinMissed(ip);
+    assert.ok(limiter.joinBlocked(ip), 'the address waits');
+
+    const back = await openPhone(server, { resume }, { ip });
+    assert.equal(back.answer.t, 'padOk', 'the resume is let through');
+    const wrong = await openPhone(server, { resume: 'D'.repeat(24) }, { ip });
+    assert.equal(wrong.answer.code, ERR.JOIN_LIMITED, 'a wrong resume waits too');
+    for (const c of [back, wrong, laptop]) c.close();
+  } finally {
+    await server.close();
+  }
+});
+
 test('a phone may not act as a player, a player may not send phone state', async () => {
   const server = await startTestServer();
   try {

@@ -90,20 +90,35 @@ export class RoomManager {
   }
 
   // Phone pairing with a one-time token (QR) or the resume token of an
-  // existing pairing. Every failure gets the same answer and counts as a wrong
-  // room code, so this is no second way to guess.
+  // existing pairing. A valid resume always works, like a seat token on JOIN
+  // (144 bit, nothing to guess). Everything else goes through the wait of the
+  // address first, and every failure gets the same answer and counts as a
+  // wrong room code, so this is no second way to guess.
   padPair(conn, { token, resume }) {
-    const entry = token ? this.pads.take(token) : resume ? this.pads.findResume(resume) : null;
+    if (resume) {
+      const target = this._padTarget(this.pads.findResume(resume));
+      if (target && target.player.pad && this.pads.isResume(resume, target.player.pad.resumeHash)) {
+        return this._attachPad(conn, target, true);
+      }
+    }
+    const target = token ? this._padTarget(this.pads.take(token)) : null;
     if (this.ipLimiter.joinBlocked(conn.ip)) return conn.error(ERR.JOIN_LIMITED);
-    const room = entry ? this.rooms.get(entry.code) : null;
-    const player = room && room.state !== 'closed' ? room.findById(entry.playerId) : null;
-    const ok = player && !player.isBot && (!resume || (player.pad && this.pads.isResume(resume, player.pad.resumeHash)));
-    if (!ok) {
+    if (!target) {
       this.ipLimiter.joinMissed(conn.ip);
       return conn.error(ERR.PAD_EXPIRED);
     }
+    this._attachPad(conn, target, false);
+  }
+
+  _padTarget(entry) {
+    const room = entry ? this.rooms.get(entry.code) : null;
+    const player = room && room.state !== 'closed' ? room.findById(entry.playerId) : null;
+    return player && !player.isBot ? { room, player } : null;
+  }
+
+  _attachPad(conn, { room, player }, viaResume) {
     if (conn.pad && conn.pad.player !== player) conn.pad.room.padLost(conn);
-    room.attachPad(player, conn, !!resume);
+    room.attachPad(player, conn, viaResume);
   }
 
   // Without a game this is a party lobby: the server draws the first game
