@@ -41,6 +41,7 @@ import { gamepads as allPads, PadReader } from './gamepad.js';
 import { createGamepadMenu } from '../gamepad-menu.js';
 import * as sfx from './audio.js';
 import * as music from './music.js';
+import { icon } from './icons.js';
 import { h, clear, prefersReducedMotion, confirmDialog } from './ui.js';
 
 const modules = new Map();
@@ -305,22 +306,22 @@ export class GameHost {
     const game = getGame(start.game);
     clear(this.root);
     this.pingEl = h('span', { class: 'hud__ping', title: 'Vertraging naar de server' }, '… ms');
-    const muteBtn = h('button', { class: 'hud__btn', type: 'button', 'aria-pressed': String(sfx.isMuted()), onclick: () => sfx.setMuted(!sfx.isMuted()) }, sfx.isMuted() ? '🔇' : '🔊');
-    muteBtn.setAttribute('aria-label', 'Geluid aan/uit');
+    const muteBtn = h('button', { class: 'hud__btn hud__btn--mute', type: 'button', 'aria-pressed': String(sfx.isMuted()), onclick: () => sfx.setMuted(!sfx.isMuted()) }, icon(sfx.isMuted() ? 'geluid-uit' : 'geluid'));
+    muteBtn.setAttribute('aria-label', 'Geluid uit');
     this.cleanups.push(sfx.onMuteChange((m) => {
-      muteBtn.textContent = m ? '🔇' : '🔊';
+      muteBtn.replaceChildren(icon(m ? 'geluid-uit' : 'geluid'));
       muteBtn.setAttribute('aria-pressed', String(m));
     }));
     const musicBtn = h('button', {
       class: 'hud__btn hud__btn--music', type: 'button', 'aria-label': 'Muziek', title: 'Muziek aan/uit',
       'aria-pressed': String(music.isMusicOn()), onclick: () => music.setMusicOn(!music.isMusicOn()),
-    }, '🎵');
+    }, icon('muziek'));
     this.cleanups.push(music.onMusicChange((on) => musicBtn.setAttribute('aria-pressed', String(on))));
 
     const t = this.session.room?.party?.tournament;
     const hud = h('div', { class: 'hud' },
       h('span', { class: 'hud__title' }, game?.title ?? ''),
-      t && !t.done ? h('span', { class: 'hud__code', title: 'Toernooi' }, `🏆 ${t.played + 1}/${t.length}`) : null,
+      t && !t.done ? h('span', { class: 'hud__code hud__code--tour', title: 'Toernooi' }, icon('beker', 'icon--16'), `${t.played + 1} van ${t.length}`) : null,
       h('span', { class: 'hud__code', 'aria-label': `Kamercode ${this.session.room?.code ?? ''}` }, this.session.room?.code ?? ''),
       h('span', { class: 'hud__spacer' }),
       this.pingEl,
@@ -338,7 +339,7 @@ export class GameHost {
       hud.append(h('button', {
         class: 'hud__btn', type: 'button', 'aria-label': 'Volledig scherm',
         onclick: () => (document.fullscreenElement ? document.exitFullscreen() : this.root.requestFullscreen()).catch(() => {}),
-      }, '⛶'));
+      }, icon('volscherm')));
     }
     const toLobby = async () => {
       if (await confirmDialog('Terug naar de lobby?', 'Het spel stopt voor iedereen.', 'Stop spel')) this.session.send('toLobby');

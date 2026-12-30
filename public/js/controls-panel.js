@@ -5,6 +5,7 @@
 // its HUD button or H, closes with Esc, never pauses the game, and flashes
 // open once the first time you play a game (remembered in localStorage).
 import { h } from './core/ui.js';
+import { icon } from './core/icons.js';
 import { local } from './core/storage.js';
 import { isTouchDevice } from './core/input.js';
 import { getControls, keycaps } from '../../shared/controls.js';
@@ -121,8 +122,8 @@ export function createControlsOverlay(gameId, { focusGame = defaultFocusGame } =
     class: 'ctl-overlay__close', type: 'button', 'aria-label': 'Besturing sluiten', title: 'Sluiten (Esc)',
     onmousedown: keepFocus,
     onclick: () => close(),
-  }, '×');
-  const panel = h('section', { class: 'ctl-overlay', id: OVERLAY_ID, 'aria-labelledby': `${OVERLAY_ID}-title`, hidden: true },
+  }, icon('sluit'));
+  const panel = h('section', { class: 'ctl-overlay papier', id: OVERLAY_ID, 'aria-labelledby': `${OVERLAY_ID}-title`, hidden: true },
     h('div', { class: 'ctl-overlay__head' },
       h('h2', { id: `${OVERLAY_ID}-title`, class: 'ctl-overlay__title' }, 'Besturing'),
       h('span', { class: 'ctl-overlay__hint muted small' }, 'H of Esc sluit'),

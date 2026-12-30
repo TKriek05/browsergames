@@ -11,7 +11,7 @@ import * as music from './core/music.js';
 // actions: { controls?, toLobby?, leave, focusGame }; look: the game has a camera.
 export function createGamepadMenu({ controls, toLobby, leave, focusGame, look = false, pads = gamepads }) {
   const list = h('div', { class: 'gp-menu__list' });
-  const panel = h('section', { class: 'gp-menu', role: 'dialog', 'aria-labelledby': 'gp-menu-title', hidden: true },
+  const panel = h('section', { class: 'gp-menu papier', role: 'dialog', 'aria-labelledby': 'gp-menu-title', hidden: true },
     h('h2', { id: 'gp-menu-title', class: 'gp-menu__title' }, 'Menu'),
     h('p', { class: 'muted small gp-menu__note' }, 'Het spel loopt gewoon door.'),
     list);
