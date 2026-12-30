@@ -180,3 +180,16 @@ test('the mouse is given back when you finish, at the end and when you leave fir
     assert.equal(caught(h), false);
   });
 });
+
+test('after the finish V / OOG does not switch to a view that never shows', (t) => {
+  const h = setup(t, { webgl: true });
+  h.me.done = true;
+  h.step();
+  h.dom.key({ code: 'KeyV' });
+  h.step();
+  h.keyup('KeyV');
+  assert.equal(h.canvas.dataset.view, undefined, 'no switch, no banner');
+  h.me.done = false; // racing again (a new course): V works
+  h.step();
+  h.firstPerson();
+});
