@@ -96,12 +96,14 @@ function setInfo(msg) {
   const same = info && info.game === next.game && info.phase === next.phase;
   info = next;
   if (same && controls) return renderHead(); // keep the stick and buttons as they are
+  closeSettings(); // another game or phase: the help would be about the wrong thing
   render();
 }
 
 function stop(title, text, keepResume = false) {
   if (ended) return;
   ended = true;
+  closeSettings();
   sender.stop();
   if (!keepResume) store.remove(RESUME_KEY);
   net.close();
@@ -205,6 +207,7 @@ function choice(name, value, options, onPick) {
 
 function openSettings() {
   const pad = info ? phonePad(info.game) : null;
+  closeSettings();
   const dialog = h('dialog', { class: 'pad__settings', 'aria-label': 'Instellingen en uitleg' },
     h('h2', {}, 'Instellingen'),
     choice('Hand', settings.hand, [['right', 'Rechtshandig'], ['left', 'Linkshandig']], (v) => { settings.hand = v; }),
@@ -215,10 +218,22 @@ function openSettings() {
   dialog.addEventListener('close', () => {
     saveSettings();
     dialog.remove();
+    if (settingsDialog === dialog) settingsDialog = null;
+    if (ended) return;
     if (root.dataset.screen === 'pad') render(); // re-place the buttons
   });
   document.body.append(dialog);
+  settingsDialog = dialog;
   dialog.showModal();
+}
+
+// The settings dialog hangs on <body>, outside the page root: close it
+// whenever the page changes underneath (stopped, other game or phase).
+let settingsDialog = null;
+function closeSettings() {
+  if (settingsDialog?.open) settingsDialog.close();
+  settingsDialog?.remove();
+  settingsDialog = null;
 }
 
 // The touch rows of the game's controls list.
