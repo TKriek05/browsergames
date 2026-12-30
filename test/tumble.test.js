@@ -218,6 +218,40 @@ test('a full tour with six bots ends with results for everyone', () => {
   assert.equal(room.results.rows[0].rank, 1);
 });
 
+test("'alles' plays all courses to the results, the header counts along to 16 of 16", () => {
+  const players = [bot(0), bot(1)];
+  const room = fakeRoom(players);
+  const game = tumble.create(room, { seed: 5, course: 'alles', limit: 60 });
+  const w = new ByteWriter(512);
+  const seen = [];
+  for (let i = 0; i < 30 * 60 * 20 && !room.results; i++) {
+    if (game.num === seen.length) {
+      w.reset();
+      game.snapshot(w, players[0]);
+      const h = readHeader(new ByteReader(w.toBytes()), {});
+      assert.deepEqual([h.num, h.total, IDS[h.course]], [game.num, IDS.length, game.course.id]);
+      seen.push(game.course.id);
+    }
+    tick(game, room);
+  }
+  assert.ok(room.results, 'game ended');
+  assert.deepEqual(seen.sort(), IDS.slice().sort());
+});
+
+test('Kermiskolder: a dodgem shoves you aside without knocking you over', () => {
+  const C = buildCourse('kermis', 6);
+  const cart = C.boxes.find((b) => b.look === 'dodgem');
+  const s = createRunner(0);
+  Object.assign(s, { x: 0, y: cart.cy, z: 0, k: 0 });
+  let far = 0;
+  for (let k = 0; k < cart.P * 2 && far <= 2; k++) {
+    assert.equal(stepRunner(s, C, 0, 0, 0) & (EV.HIT | EV.RESPAWN), 0);
+    assert.equal(s.stun, 0);
+    far = Math.max(far, Math.abs(s.x));
+  }
+  assert.ok(far > 2, `shoved ${far.toFixed(1)}`);
+});
+
 test('push: only someone in front and within reach is knocked away', () => {
   const players = [human(0), human(1)];
   const room = fakeRoom(players);

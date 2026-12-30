@@ -6,6 +6,7 @@
 //   Turbo Kart GP  stick game: hold GAS, the kart drives
 //   Kermisknokkers stick game: pick a fighter, hold and let go of BLOK
 //   Spetterveld    twin: drag to look (the yaw changes) and fire (ammo drops)
+//   Tuimelrace     twin: drag to turn the camera, the stick follows it, OOG
 //   Vier op een rij trackpad: move the arrow to a column, tap = a move
 //   Quizkoorts     answer buttons: the answer arrives
 //   Mijnenveger    trackpad: tap opens a cell, long press places a flag
@@ -260,6 +261,37 @@ const GAMES = [
       }
       console.log(`  ammo ${ammo0} → ${ent().ammo} after VUUR`);
       if (!(ent().ammo < ammo0)) fail('VUUR on the phone did not fire');
+    },
+  },
+  {
+    id: 'tumble', title: 'Tuimelrace', countdown: 4500,
+    async play({ app, name, phone, touch, laptop }) {
+      const s = () => { const x = serverSide(app, name); return x.game.ent(x.player.id).s; };
+      await until(() => serverSide(app, name).game.phase === 1, 'the race starts');
+      // Turn the camera a good quarter to the right, then push the stick up:
+      // the runner goes to the right in the world.
+      const [cx, cy] = center(await boxOf(phone, '.pc__zone--look'));
+      await touch.down(1, cx - 90, cy - 60);
+      await touch.move(1, cx + 130, cy - 60, 14, 25);
+      await touch.up(1);
+      await sleep(200);
+      const x0 = s().x;
+      const y0 = s().y;
+      const [zx, zy] = center(await boxOf(phone, '.pc__zone--stick'));
+      await touch.down(2, zx, zy);
+      await touch.move(2, zx, zy - 70, 4);
+      await until(() => s().x - x0 > 1.5, 'the stick follows the camera');
+      await touch.up(2);
+      if (Math.abs(s().y - y0) > 2.5) fail('the runner went along the course, not where the camera looks');
+      await touch.tap(...center(await phone.locator('.pc__btn', { hasText: 'OOG' }).boundingBox()));
+      await laptop.waitForSelector('canvas[data-view=first]');
+      await sleep(500);
+      await shot(phone, 'tuimelrace-pad.png', 422);
+      await shot(laptop, 'tuimelrace-pad-laptop.png', 640);
+      const air = until(() => s().z > 0.6 || s().vz > 3, 'SPRING jumps');
+      await touch.tap(...center(await boxOf(phone, '.pc__btn--main')));
+      await air;
+      console.log('  turned the camera, ran that way, looked through the eyes and jumped');
     },
   },
   {
