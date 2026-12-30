@@ -4,10 +4,12 @@ import assert from 'node:assert/strict';
 import { startTestServer, TestClient, createRoom, joinRoom, sleep } from './helpers.js';
 import { PadRegistry } from '../server/pads.js';
 import { BIN, ERR, CLOSE } from '../shared/messages.js';
+import { PROTOCOL_VERSION } from '../shared/constants.js';
 import { ByteWriter, ByteReader, encodePad, decodePad } from '../shared/binary.js';
 
 const writer = new ByteWriter(16);
-const padBytes = (seq, buttons, ax = 0, ay = 0, type = BIN.PAD_IN) => Buffer.from(encodePad(writer, type, seq, buttons, ax, ay));
+const padBytes = (seq, buttons, ax = 0, ay = 0, type = BIN.PAD_IN, extra = {}) =>
+  Buffer.from(encodePad(writer, type, seq, { buttons, ax, ay, ...extra }));
 
 async function askToken(laptop) {
   laptop.send('padToken');
@@ -192,7 +194,7 @@ test('a phone may not act as a player, a player may not send phone state', async
     phone.send('join', { code: laptop.code, name: 'Anders' });
     phone.send('input', { data: { a: 1 } });
     phone.send('padToken');
-    phone.ws.send(Buffer.from([BIN.INPUT, 15, 0, 0, 0, 0, 0, 0, 0, 0]));
+    phone.ws.send(Buffer.from([BIN.INPUT, PROTOCOL_VERSION, 0, 0, 0, 0, 0, 0, 0, 0]));
     await sleep(80);
     const room = roomOf(server, laptop.code);
     assert.equal(room.players.length, 1);
@@ -238,6 +240,30 @@ test('a player that sends a pairing request gets a strike, not a wrong-code coun
   }
 });
 
+test('the server re-encodes phone state: second stick and deltas pass, odd values are clamped', async () => {
+  const server = await startTestServer();
+  try {
+    const laptop = await createRoom(server, 'Speler', 'paintball');
+    const phone = await pair(server, laptop);
+    phone.ws.send(padBytes(1, 1, 0, 0, BIN.PAD_IN, { mode: 2, rx: 40, ry: -300 }));
+    phone.ws.send(padBytes(2, 0, 0, 0, BIN.PAD_IN, { mode: 1, rx: 0.5, ry: -1 }));
+    // Hand-made: unknown mode 9 with rx/ry = -128 and ax = -128.
+    phone.ws.send(Buffer.from([BIN.PAD_IN, PROTOCOL_VERSION, 3, 0, 0, 0x80, 0, 9, 0x80, 0x80]));
+    phone.ws.send(Buffer.from([BIN.PAD_IN, PROTOCOL_VERSION, 4, 0, 0, 0, 0, 2, 0x80, 5])); // delta -128 → -127
+    phone.ws.send(Buffer.from([BIN.PAD_IN, PROTOCOL_VERSION, 5, 0, 0, 0, 0, 0])); // the old 7+1 bytes: malformed
+    await until(() => laptop.binary.filter((b) => b[0] === BIN.PAD_OUT && b.length === 10).length >= 4);
+    await sleep(30);
+    const outs = padOuts(laptop).filter((o) => o.seq);
+    assert.deepEqual(outs.map((o) => [o.mode, o.rx, o.ry]), [[2, 40, -127], [1, 64 / 127, -1], [0, 0, 0], [2, -127, 5]]);
+    assert.equal(outs[2].ax, -1);
+    for (const b of laptop.binary) if (b[0] === BIN.PAD_OUT) assert.equal(b.length, 10);
+    phone.close();
+    laptop.close();
+  } finally {
+    await server.close();
+  }
+});
+
 test('phone state reaches only the own laptop, in order', async () => {
   const server = await startTestServer();
   try {
@@ -257,7 +283,8 @@ test('phone state reaches only the own laptop, in order', async () => {
     assert.equal(padOuts(other).length, 0, 'never to another player');
     assert.equal(phone.binary.length, 0);
 
-    // A laptop that lags behind skips phone states until it has caught up.
+    // A laptop that lags behind gets nothing until it has caught up, then the
+    // missed state merged in (the tap on button 1 is not lost).
     const laptopConn = roomOf(server, laptop.code).findById(laptop.id).conn;
     Object.defineProperty(laptopConn, 'backlogged', { value: true, configurable: true });
     phone.ws.send(padBytes(7, 1));
@@ -266,7 +293,7 @@ test('phone state reaches only the own laptop, in order', async () => {
     delete laptopConn.backlogged;
     phone.ws.send(padBytes(8, 2));
     await until(() => laptop.binary.some((b) => b[0] === BIN.PAD_OUT));
-    assert.deepEqual(padOuts(laptop).map((o) => o.buttons), [2]);
+    assert.deepEqual(padOuts(laptop).map((o) => o.buttons), [1 | 2]);
     for (const c of [laptop, other, phone]) c.close();
   } finally {
     await server.close();

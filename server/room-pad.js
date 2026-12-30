@@ -5,14 +5,34 @@
 // merges it into its own input. The phone never gets room state, snapshots or
 // events; only game id, phase and its own name and colour (padInfo).
 //
-// player.pad = { conn, resumeHash, lostAt, lastSeq, info } | null
+// player.pad = { conn, resumeHash, lostAt, lastSeq, held, info } | null  (held: state a lagging laptop missed)
 // conn.pad   = { room, player } on the phone's connection (never conn.room/player)
 import { S2C, BIN, CLOSE, ERR } from '../shared/messages.js';
-import { ByteWriter, decodePad, encodePad, seq8Newer } from '../shared/binary.js';
+import { ByteWriter, decodePad, encodePad, seq8Newer, PAD_MODE, PAD_DELTA_MAX } from '../shared/binary.js';
 import { logIp } from './ip.js';
 
 const writer = new ByteWriter(16);
-const scratch = { seq: 0, buttons: 0, ax: 0, ay: 0 };
+const scratch = { seq: 0, buttons: 0, ax: 0, ay: 0, mode: 0, rx: 0, ry: 0 };
+// Phone gone: everything released, as a cancel (a pointer press must not click).
+const RELEASED = Object.freeze({ buttons: 0, ax: 0, ay: 0, mode: PAD_MODE.CANCEL, rx: 0, ry: 0 });
+
+// Fold a newer state (s) into one the laptop has not had yet (held).
+export function mergePad(held, s) {
+  const cancel = held.mode === PAD_MODE.CANCEL || s.mode === PAD_MODE.CANCEL;
+  held.buttons |= s.buttons;
+  held.ax = s.ax;
+  held.ay = s.ay;
+  if (s.mode === PAD_MODE.DELTA && held.mode === PAD_MODE.DELTA) {
+    held.rx = Math.max(-PAD_DELTA_MAX, Math.min(PAD_DELTA_MAX, held.rx + s.rx));
+    held.ry = Math.max(-PAD_DELTA_MAX, Math.min(PAD_DELTA_MAX, held.ry + s.ry));
+  } else if (s.mode !== PAD_MODE.CANCEL) {
+    held.rx = s.rx;
+    held.ry = s.ry;
+    held.mode = s.mode;
+  }
+  if (cancel) held.mode = PAD_MODE.CANCEL;
+  return held;
+}
 
 export const padMethods = {
   // Laptop asks for a QR token. Humans only; spectators too.
@@ -48,7 +68,7 @@ export const padMethods = {
       ({ token: resume, hash: resumeHash } = this.pads.addResume(this.code, player.id));
     }
     const info = this.padInfo(player);
-    player.pad = { conn, resumeHash, lostAt: 0, lastSeq: -1, info: JSON.stringify(info) };
+    player.pad = { conn, resumeHash, lostAt: 0, lastSeq: -1, held: null, info: JSON.stringify(info) };
     conn.pad = { room: this, player };
     conn.send(S2C.PAD_OK, { ...info, resume });
     this._padState(player, replaced);
@@ -66,10 +86,18 @@ export const padMethods = {
     if (pad.lastSeq >= 0 && !seq8Newer(scratch.seq, pad.lastSeq)) return true; // old or repeated
     pad.lastSeq = scratch.seq;
     this.lastActivity = Date.now();
-    // A laptop that lags behind skips this state; the next one (or the heartbeat) follows.
-    if (player.connected && player.conn && !player.conn.backlogged) {
-      player.conn.sendRaw(encodePad(writer, BIN.PAD_OUT, scratch.seq, scratch.buttons, scratch.ax, scratch.ay));
+    if (!player.connected || !player.conn) return true;
+    // A laptop that lags behind gets nothing now; what it missed is kept,
+    // merged, for the next packet: movement added up, every pressed button
+    // (a tap) and a cancel stay, so nothing clicks or vanishes.
+    const out = pad.held ? mergePad(pad.held, scratch) : scratch;
+    if (player.conn.backlogged) {
+      pad.held = out === scratch ? { ...scratch } : out;
+      return true;
     }
+    pad.held = null;
+    // Re-encoded from the decoded (clamped) values, never the raw bytes.
+    player.conn.sendRaw(encodePad(writer, BIN.PAD_OUT, scratch.seq, out));
     return true;
   },
 
@@ -123,7 +151,7 @@ export const padMethods = {
     const conn = player.conn;
     if (!conn) return;
     // Never leave a button hanging on the laptop.
-    if (!player.pad?.conn) conn.sendRaw(encodePad(writer, BIN.PAD_OUT, 0, 0, 0, 0));
+    if (!player.pad?.conn) conn.sendRaw(encodePad(writer, BIN.PAD_OUT, 0, RELEASED));
     conn.send(S2C.PAD_STATE, { paired: !!player.pad, connected: !!player.pad?.conn, replaced: replaced || undefined });
   },
 

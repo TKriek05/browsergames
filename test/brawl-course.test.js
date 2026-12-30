@@ -346,5 +346,6 @@ test('the motor on a course: shots, mines, a peg and burning do not come along t
 });
 
 test('PROTOCOL_VERSION: motor and Parcours share one wire format', () => {
-  assert.equal(PROTOCOL_VERSION, 15);
+  // 15 = Parcours; 16 = the bigger phone packet (PAD_IN), the brawl format is unchanged.
+  assert.equal(PROTOCOL_VERSION, 16);
 });

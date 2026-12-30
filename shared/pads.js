@@ -1,52 +1,90 @@
-// On-screen buttons per realtime game: the one source for the touch buttons
-// in the game itself (`touchButtons: PADS.<id>.buttons` in its client.js)
-// and for the phone controller page (/pad). Pure data.
+// What the phone controller does in each game of the catalog, and the
+// on-screen buttons of the real-time games (`touchButtons: PADS.<id>.buttons`
+// in their client.js). Pure data; every game in the catalog has an entry
+// (test/pads-layout.test.js).
 //
-//   PADS[gameId] = { buttons: [{ label, bit, main? }], phone?: false }
-//   main: the main action, the biggest button in the compact five-button block.
+//   PADS[gameId] = { mode, buttons: [{ label, bit, main?, shoulder? }], look? }
 //
-// Every game here has a stick (joystick on the left). `phone: false` = the
-// game needs more than stick + buttons (aiming, a second stick): the phone
-// page then says "Dit spel speel je op het scherm" (phase 2 of the plan).
-// Games without an entry (board games, Quizkoorts, Raak de Roos …) are
-// played on the screen itself.
+//   mode 'stick'   joystick left, buttons right (through Input, like a gamepad)
+//   mode 'twin'    joystick left + a second control on the right:
+//                  look: 'delta' = drag to look around (like the mouse),
+//                  look: 'stick' = a right stick to aim (like a gamepad)
+//   mode 'pointer' trackpad: a virtual arrow on the laptop. Tap = click, long
+//                  press = right click, hold the main button + drag = drag.
+//                  BTN.A = left button, BTN.B = right button.
+//   mode 'buttons' only big buttons; the game reads them in onPad (Quizkoorts)
+//
+//   main: the main action, biggest and closest to the thumb (one per game).
+//   shoulder: a button at the top edge, for the index finger.
+// The phone never shows game content: only these labels.
 import { BTN } from './messages.js';
 
 const b = (label, bit, extra) => Object.freeze({ label, bit, ...extra });
-const pad = (buttons, extra = {}) => Object.freeze({ buttons: Object.freeze(buttons), ...extra });
+const main = (label, bit) => b(label, bit, { main: true });
+const shoulder = (label, bit) => b(label, bit, { shoulder: true });
+const pad = (mode, buttons, extra = {}) => Object.freeze({ mode, buttons: Object.freeze(buttons), ...extra });
+const stick = (buttons) => pad('stick', buttons);
+const pointer = (buttons = [main('KLIK', BTN.A)]) => pad('pointer', buttons);
+
+export const PAD_MODES = Object.freeze(['stick', 'twin', 'pointer', 'buttons']);
 
 export const PADS = Object.freeze({
-  kartrace: pad([b('GAS', BTN.A), b('DRIFT', BTN.B), b('ITEM', BTN.X)]),
-  bomber: pad([b('BOM', BTN.A)]),
-  tag: pad([]), // joystick only
-  tumble: pad([b('SPRING', BTN.A), b('DUW', BTN.B)]),
-  penguins: pad([b('DUW', BTN.A)]),
-  fish: pad([b('HAP', BTN.A)]),
-  snake: pad([]),
-  paddle: pad([]),
-  blocks: pad([b('DRAAI', BTN.X), b('VAL', BTN.A)]),
-  rocks: pad([b('VUUR', BTN.A), b('GAS', BTN.B)]),
-  ghosts: pad([]),
-  kladder: pad([b('DUW', BTN.A)]),
-  brawl: pad([
-    b('SLA', BTN.A), b('SPRING', BTN.X), b('SPECIAAL', BTN.B),
-    b('SMASH', BTN.R), b('SCHILD', BTN.Y), b('GRIJP', BTN.L),
+  // Stick + buttons.
+  tag: stick([]), // joystick only
+  kartrace: stick([main('GAS', BTN.A), b('DRIFT', BTN.B), b('ITEM', BTN.X)]),
+  snake: stick([]),
+  paddle: stick([]),
+  breakout: stick([main('START', BTN.A)]),
+  bomber: stick([main('BOM', BTN.A)]),
+  ghosts: stick([]),
+  blocks: stick([b('DRAAI', BTN.X, { main: true }), b('VAL', BTN.A)]),
+  invaders: stick([main('VUUR', BTN.A)]),
+  rocks: stick([main('VUUR', BTN.A), b('GAS', BTN.B)]),
+  penguins: stick([main('DUW', BTN.A)]),
+  fish: stick([main('HAP', BTN.A)]),
+  kladder: stick([main('DUW', BTN.A)]),
+  tumble: stick([main('SPRING', BTN.A), b('DUW', BTN.B)]),
+  brawl: stick([
+    main('SLA', BTN.A), b('SPRING', BTN.X), b('SPECIAAL', BTN.B),
+    shoulder('SMASH', BTN.R), b('SCHILD', BTN.Y), shoulder('GRIJP', BTN.L),
   ]),
-  duel: pad([
-    b('LICHT', BTN.A, { main: true }), b('ZWAAR', BTN.B), b('SPECIAAL', BTN.L),
+  duel: stick([
+    main('LICHT', BTN.A), b('ZWAAR', BTN.B), b('SPECIAAL', BTN.L),
     b('SPRING', BTN.X), b('BLOK', BTN.Y),
   ]),
-  invaders: pad([b('VUUR', BTN.A)]),
-  dogfight: pad([b('VUUR', BTN.A), b('ROL', BTN.B), b('RAKET', BTN.X)]),
-  // Phase 2: aiming or a second stick.
-  tanks: pad([b('VUUR', BTN.A)], { phone: false }),
-  paintball: pad([b('BUK', BTN.Y), b('LAAD', BTN.B), b('SPRING', BTN.X), b('VUUR', BTN.A)], { phone: false }),
-  hide: pad([b('VORM', BTN.X), b('WIEBEL', BTN.Y), b('TIK', BTN.A)], { phone: false }),
-  breakout: pad([b('START', BTN.A)], { phone: false }),
+  dogfight: stick([main('VUUR', BTN.A), b('ROL', BTN.B), b('RAKET', BTN.X)]),
+
+  // Stick + look around / aim.
+  tanks: pad('twin', [main('VUUR', BTN.A)], { look: 'stick' }),
+  paintball: pad('twin', [shoulder('BUK', BTN.Y), shoulder('LAAD', BTN.B), b('SPRING', BTN.X), main('VUUR', BTN.A)], { look: 'delta' }),
+  hide: pad('twin', [b('VORM', BTN.X), b('WIEBEL', BTN.Y), main('TIK', BTN.A)], { look: 'delta' }),
+
+  // Trackpad with a virtual arrow on the laptop (board games, cards, aiming).
+  tictactoe: pointer(),
+  connect4: pointer(),
+  checkers: pointer(),
+  checkers4: pointer(),
+  reversi: pointer(),
+  chess: pointer(),
+  ludo: pointer(),
+  goose: pointer(),
+  battleship: pointer(), // rotating a ship: the button in the side panel
+  memory: pointer(),
+  mines: pointer([main('OPEN', BTN.A), b('VLAG', BTN.B)]),
+  pesten: pointer(),
+  artillery: pointer([main('RICHT', BTN.A)]),
+  minigolf: pointer([main('SLAAN', BTN.A)]),
+  archery: pointer([main('SPAN', BTN.A)]),
+  duckshoot: pointer([main('SCHIET', BTN.A), b('HERLAAD', BTN.B)]),
+
+  // Big answer buttons.
+  quiz: pad('buttons', [b('A', BTN.A), b('B', BTN.B), b('C', BTN.X), b('D', BTN.Y)]),
 });
 
-// The layout for the phone, or null when this game is played on the screen.
+// The phone layout of a game, or null for an unknown id.
 export function phonePad(gameId) {
-  const p = Object.hasOwn(PADS, gameId) ? PADS[gameId] : null;
-  return p && p.phone !== false ? p : null;
+  return typeof gameId === 'string' && Object.hasOwn(PADS, gameId) ? PADS[gameId] : null;
 }
+
+// Quizkoorts: which answer (0..3) a button bit stands for.
+export const ANSWER_BITS = Object.freeze([BTN.A, BTN.B, BTN.X, BTN.Y]);
