@@ -11,6 +11,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `node tools/botclients.js --pad --chaos` – elke nep-speler koppelt ook een nep-telefoon als controller
 - `node tools/pad-browsercheck.js [--shots docs/img]` – Playwright: laptop + telefoon, speler beweegt met de telefoon
 - `node tools/brawl-balance.js [--games N] [--jobs 0] [--json f]` – Rammelrand-balans: bots headless tegen elkaar (zie `docs/brawl-balans.md`; alleen `tools/brawl/adapter.js` kent het roster)
+- `node tools/duel-balance.js [--games N] [--level hard] [--matrix]` – Kermisknokkers-balans: winstpercentage per knokker (bots, headless)
+- `node tools/duel-browsercheck.js [--shots docs/img]` – Playwright: Kermisknokkers met een desktop- en een telefoonpagina
 - Browsercheck: Playwright staat globaal; start de server en open twee pages (zie README "Testen").
 
 ## Harde regels
@@ -288,6 +290,24 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   LIVES of TIME (`this.mode`), `this.course` geeft het parcours aan; geen teams. Snapshot: alleen in de slow-sectie u16 (ronde,
   tijd-vlag, 3 podia) + n × u8 parcourspunten. Client: kaart in `public/games/brawl/course-hud.js`. Lobby-instellingen kunnen
   `showIf: { key: [waarden] }` hebben (`settingVisible` in `shared/settings.js`).
+- **Kermisknokkers** (`duel`): 1-tegen-1 vechtgame in 2D (vectorpoppetjes, `meta.pixelated: false`), plan in
+  `docs/plan-kermisknokkers.md`. Bewust een **eigen kleine motor**, los van Rammelrand (die is gebouwd op platforms,
+  procenten en terugslag): gedeelde fysica `shared/physics/duel.js` (lopen, springen, bukken, blokken, aanvallen, buffer,
+  cancels na een treffer, de beweging van een special; stand op 1/256, exact over de lijn), waarden/acties/basisaanvallen
+  in `shared/games/duel.js`, **het roster als data** in `shared/games/duel-roster.js` (10 knokkers, volgorde = nummer op de
+  draad, alleen achteraan toevoegen; per knokker `stats` en één `special` van een soort uit `SPECIAL_KINDS`: shot, rush,
+  rise, counter, grab, tele, heal, charge). Iedereen dezelfde knoppen: A licht, B zwaar, L speciaal, X springen (stick
+  omhoog ook), Y blokkeren; gebukt = laag (CLP/CHP), in de sprong = hoog (JLP/JHP). Staand blok houdt geen lage klap
+  tegen, gebukt geen hoge. De server (`server/games/duel.js` + `duel-hits.js`) beslist treffers (lag compensation met
+  `LagHistory`, kijktijd in `aim`), blokken, combo-schaling, knockdowns, projectielen, genezen, vertragen, tegenaanval,
+  pantser en duwen (lijven overlappen niet), en schrijft de uitkomst in de staat (`hurt`/`launch`/`blockHit`/`confirm`).
+  `GAME_LIMITS.duel = { min: 2, max: 2 }`: de rest kijkt mee. Kiezen in het aftellen van ronde 1 (`{ pick, ok }`), daarna
+  vast. Beste van 3/5 (`wins`), rondetijd (`time`); tijd op = meeste leven (in procenten) wint, gelijk = niemand.
+  Bots (`server/games/duel-bots.js`) zien de ander met een reactievertraging per niveau en gebruiken elke special op een
+  eigen manier. **Balans:** `test/duel-balance.test.js` eist 30–70 % winst per knokker (bots hard én normaal); verander je
+  een knokker, draai dan `node tools/duel-balance.js --games 10` op alle niveaus. Client: `rig.js` (poppetje), `looks.js`
+  (uiterlijk per knokker, zelfde volgorde als het roster, getest), `poses.js`, `stage.js` (kermisplein, twee lagen met
+  parallax), `hud.js` (balken, klok, kiezer), `shots.js`.
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 - **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen
   met beweging/kanteling/lopende band en gevaren veger/molen/hamer, periodes in hele ticks), fysica in
@@ -394,3 +414,4 @@ clientmodule, tests. Ingewikkelder besturing: een entry in `shared/controls.js`.
    (springen, trappen, gebouwen, 3 grote velden, pitch), reviewronde langs alle games ✅
 9. Telefoon als controller (MVP): QR koppelen, `/pad`, realtime games met stick + knoppen ✅. Fase 2: Quizkoorts,
    tweede stick (Spetterveld, Tank Tumult, Verstoppertje), Klaar in de lobby, trillen bij een treffer
+10. Kermisknokkers (1-tegen-1 vechtgame, 10 knokkers) ✅. Later: wachtrij-toernooi in één kamer, meer podia, grepen voor iedereen

@@ -102,6 +102,7 @@ try {
   await phone.locator('input:visible').first().fill('Bram');
   await phone.click('text=Doe mee');
   await phone.waitForSelector('.lobby [data-key=ready]');
+  await desk.evaluate(() => window.scrollTo(0, 0));
   await shot(desk, 'duel-lobby.png', 640);
   await phone.click('.lobby [data-key=ready]');
   await desk.click('text=Start spel');

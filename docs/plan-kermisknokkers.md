@@ -69,7 +69,8 @@ Daarnaast verschillen ze in snelheid, sprong, bereik, kracht en leven (90–110)
 
 `GAME_LIMITS.duel = { min: 2, max: 2 }`. Het kamermodel maakt van iedereen boven de 2 vanzelf een toeschouwer; een
 vrije plek vult de host met een bot. Een wachtrij-toernooi past niet in de huidige plekkenlogica (plekken wisselen
-tijdens een spel) en is voor later. In de party-lobby werkt het al: winnaars wisselen via het toernooi van de kamer.
+tijdens een spel) en is voor later. In een party-lobby met meer mensen kijken de laatste binnenkomers mee (`_fitSeats`);
+wie er speelt kiest de host met de gewone rolknoppen.
 
 ## Wire-formaat
 
@@ -93,3 +94,46 @@ snapshot-body; oude clients kennen de game niet en laden via de cache-buster de 
 ## Eerste versie: niet
 
 - Wachtrij-toernooi binnen één kamer, meer podia, grepen voor iedereen, supermeter, invoerreeksen, 3D.
+
+## Resultaat eerste versie
+
+Gebouwd zoals hierboven, met deze keuzes onderweg:
+
+- Toetsen: J/Z/Enter licht, K/X zwaar, L/C speciaal, spatie (of W/↑) springen, Shift blokkeren, S/↓ bukken.
+  Touch en telefoon: LICHT, ZWAAR, SPECIAAL, SPRING, BLOK plus de joystick (omlaag bukken, omhoog springen).
+- Snapshot ± 83 bytes (94 met een projectiel in de lucht), 20 Hz.
+- Een greep pakt niemand die net geraakt wordt of een klap blokt (anders kon Gerrit iemand op laten staan en meteen weer
+  grijpen); liggen en opstaan zijn onraakbaar.
+- `PROTOCOL_VERSION` is niet verhoogd: geen bestaand bericht is veranderd.
+
+### Balans
+
+`node tools/duel-balance.js --games 10 --level <niveau>` (bots tegen elkaar, elk paar 10× per kant = 180 potjes per
+knokker). Winstpercentages na het bijstellen:
+
+| Knokker | makkelijk | normaal | moeilijk |
+| --- | --- | --- | --- |
+| Ringo Ringwerper | 45 % | 49 % | 44 % |
+| Kees Kanonskogel | 52 % | 59 % | 55 % |
+| Zwier Zweefmolen | 53 % | 44 % | 49 % |
+| Madame Mirella | 47 % | 43 % | 55 % |
+| Gerrit Grijper | 62 % | 54 % | 56 % |
+| Suus Suikerspin | 47 % | 53 % | 48 % |
+| Goos Goochelaar | 43 % | 40 % | 48 % |
+| Oma Oliebol | 49 % | 54 % | 51 % |
+| Vonk Vuurpijl | 39 % | 46 % | 47 % |
+| Henk Hamer | 63 % | 57 % | 47 % |
+
+Wat er onderweg is bijgesteld: Gerrit (eerst 94 %: greep trager, korter, minder schade, langere afkoeltijd, geen greep
+op wie geraakt wordt of blokt), Mirella (eerst 86 %: korter venster, minder schade), Kees (stormloop korter), Henk
+(sneller opladen), projectielen iets sterker, en de bots leerden een greep te ontwijken in plaats van te blokken, niet in
+een glazen bol te slaan en als schutter afstand te houden. Bots zijn geen mensen: de echte toets is spelen.
+`test/duel-balance.test.js` keurt alles buiten 30–70 % af (hard en normaal, vaste seeds).
+
+### Beelden
+
+Gemaakt met `node tools/duel-browsercheck.js --shots docs/img` (desktop met toetsenbord, telefoon liggend met touch).
+
+![Kiezer op desktop](img/duel-kiezer.png)
+![Gevecht op desktop](img/duel-gevecht.png)
+![Gevecht op de telefoon](img/duel-gevecht-telefoon.png)
