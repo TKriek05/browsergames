@@ -12,6 +12,7 @@ import * as sfx from './core/audio.js';
 import { drawText, measureText } from './core/pixelfont.js';
 import { drawThumb } from './thumbs.js';
 import { Lobby } from './lobby.js';
+import { isTouchDevice } from './core/input.js';
 import * as stats from './core/stats.js';
 
 const session = new Session();
@@ -26,6 +27,8 @@ const gameHost = new GameHost(views.game, session, { onLeave: leaveRoom });
 const overlay = $('#conn-overlay');
 let current = 'hub';
 let lastGameId = null;
+// What the statistics call a close code (another tab took over: no error).
+const CLOSE_ERRORS = { [CLOSE.VERSION]: ERR.VERSION_MISMATCH, [CLOSE.KICKED]: ERR.KICKED, [CLOSE.REPLACED]: 'ANDER_TABBLAD' };
 
 // ---------------------------------------------------------------------------
 // Views
@@ -147,6 +150,7 @@ async function joinRoom(code) {
 }
 
 function handleRequestError(err, gameId) {
+  stats.failed(err.code ?? 'GEEN_VERBINDING');
   if (err.code) {
     if ([ERR.ROOM_NOT_FOUND, ERR.ROOM_FULL, ERR.ROOM_CLOSED, ERR.KICKED, ERR.JOIN_LIMITED].includes(err.code)) return errorMessage(err.code, { gameId });
     sfx.play('error');
@@ -166,6 +170,7 @@ function leaveRoom() {
 }
 
 session.on('joined', (room) => {
+  stats.device(isTouchDevice(), Math.max(screen.width, screen.height));
   lastGameId = room.game;
   setUrl(room.code);
   loadGameModule(room.game).catch(() => {}); // prefetch while in the lobby
@@ -182,8 +187,8 @@ session.on('start', (msg) => {
   gameHost.mount(msg);
 });
 
-session.on('room', ({ room }) => {
-  stats.partyMode(session);
+session.on('room', ({ room, prev }) => {
+  stats.roomChanged(session, prev);
   if (room.state === 'lobby') loadGameModule(room.game).catch(() => {}); // the host may have picked another game
   if (room.state === 'lobby' && current === 'game') {
     show('lobby');
@@ -201,6 +206,7 @@ session.on('end', (msg) => {
 });
 
 session.on('error', (msg) => {
+  stats.failed(msg.code);
   if ([ERR.ROOM_CLOSED, ERR.KICKED, ERR.ROOM_NOT_FOUND, ERR.JOIN_LIMITED].includes(msg.code) && current !== 'hub') {
     gameHost.unmount();
     hideOverlay();
@@ -250,8 +256,12 @@ session.on('status', ({ status, code, reconnected }) => {
     showOverlay('Verbinding verbroken', code === CLOSE.SERVER_RESTART ? 'De server wordt herstart. Even geduld…' : 'Opnieuw verbinden…');
   } else if (status === 'open') {
     if (!overlay.hidden) hideOverlay();
-    if (reconnected && inRoom) toast('Weer verbonden!', { type: 'ok' });
+    if (reconnected && inRoom) {
+      stats.reconnected(session);
+      toast('Weer verbonden!', { type: 'ok' });
+    }
   } else if (status === 'failed' && inRoom) {
+    stats.failed(CLOSE_ERRORS[code] ?? 'GEEN_VERBINDING');
     if (code === CLOSE.VERSION) {
       showOverlay('Nieuwe versie', ERROR_TEXT.VERSION_MISMATCH, [{ label: 'Ververs de pagina', primary: true, run: () => location.reload() }]);
     } else if (code === CLOSE.KICKED) {
