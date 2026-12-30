@@ -59,12 +59,12 @@ export function loadGameModule(id) {
 }
 
 export class GameHost {
-  // pane (splitscreen, split-host.js): { keyboard, focusGame, pads, music, ticker, header }
+  // pane (splitscreen, split-host.js): { keyboard, focusGame, pads, ticker, header }
   // keyboard: this player gets the keyboard (only the first on a screen);
   // focusGame: gives the focus back to that player (for the panes of the others);
-  // pads: the controllers it may read (Gamepads); music: start the track;
+  // pads: the controllers it may read (Gamepads);
   // ticker: shared animation frame; header: element for the 📱 button.
-  // Without pane the host builds its own HUD bar (one player on the screen).
+  // Without pane the host builds its own HUD bar and plays the music (one player on the screen).
   constructor(root, session, { onLeave, pane = null }) {
     this.root = root;
     this.session = session;
@@ -177,7 +177,7 @@ export class GameHost {
       ticker: this.pane?.ticker ?? null,
     });
     this.loop.start();
-    if (!this.pane || this.pane.music) music.playMusic(start.game);
+    if (!this.pane) music.playMusic(start.game);
     if (keyboard) this.view.canvas.focus?.();
   }
 
@@ -380,7 +380,7 @@ export class GameHost {
     this.mounted = false;
     this.loop?.stop();
     this.loop = null;
-    if (!this.pane || this.pane.music) music.stopMusic();
+    if (!this.pane) music.stopMusic();
     try {
       this.game?.unmount();
     } catch (err) {

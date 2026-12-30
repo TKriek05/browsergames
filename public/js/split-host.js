@@ -62,7 +62,8 @@ export class SplitHost {
     this.root.append(this.grid);
     const tested = SPLIT_TESTED.includes(start.game);
     if (!tested) this.root.append(h('p', { class: 'split__note' }, 'Dit spel is nog niet getest in splitscreen.'));
-    this.party.seatedSessions().forEach((s, i) => this._addPane(s, i, start));
+    music.playMusic(start.game); // of the screen, not of a pane: it plays on when a player stops
+    this.party.seatedSessions().forEach((s) => this._addPane(s, start));
     this.aspect = 16 / 9;
     this._layout();
     loadGameModule(start.game).then((mod) => {
@@ -83,7 +84,7 @@ export class SplitHost {
     }
   }
 
-  _addPane(session, index, start) {
+  _addPane(session, start) {
     const p = session.myPlayer;
     const head = h('div', { class: 'split__head' });
     const body = h('div', { class: 'split__body' });
@@ -98,7 +99,6 @@ export class SplitHost {
         keyboard: main,
         focusGame: main ? null : () => this._focusGame(), // the keyboard is the main player's
         pads,
-        music: index === 0,
         ticker,
         header: head,
       },
@@ -156,7 +156,7 @@ export class SplitHost {
     }
     for (const s of keep) {
       if (s.room?.state !== 'playing' || this.panes.some((p) => p.session === s)) continue;
-      this._addPane(s, this.panes.length, this.start);
+      this._addPane(s, this.start);
       changed = true;
     }
     if (changed && !this.panes.length) return this.onEmpty?.();
