@@ -10,3 +10,16 @@ test('first letter, upper case, also for accents, emoji and empty names', () => 
   assert.equal(initial(''), '?');
   assert.equal(initial(null), '?');
 });
+
+test('receipt headline: one winner, shared win, draw, empty', async () => {
+  const { receiptHeadline } = await import('../public/js/lobby-bits.js');
+  const one = receiptHeadline([{ name: 'Bo', rank: 1 }, { name: 'An', rank: 2 }]);
+  assert.equal(one.text, 'Bo wint');
+  assert.equal(one.winner.name, 'Bo');
+  const two = receiptHeadline([{ name: 'Bo', rank: 1 }, { name: 'An', rank: 1 }, { name: 'Cas', rank: 3 }]);
+  assert.deepEqual([two.text, two.winner, two.tied], ['Bo en An winnen', null, false]);
+  const draw = receiptHeadline([{ name: 'Bo', rank: 1 }, { name: 'An', rank: 1 }]);
+  assert.deepEqual([draw.text, draw.tied], ['Gelijkspel', true]);
+  assert.equal(receiptHeadline([]).text, '');
+  assert.equal(receiptHeadline([{ name: 'Solo', rank: 1 }]).text, 'Solo wint');
+});

@@ -19,7 +19,7 @@ import { localBlock } from './local-lobby.js';
 import { dotText } from './core/dots.js';
 import { icon } from './core/icons.js';
 
-import { initial } from './lobby-bits.js';
+import { initial, receiptHeadline } from './lobby-bits.js';
 // Votes count in vote mode and as advice in free mode; never with random draws.
 const votesShown = (room) => room.state === 'lobby' && (votesPick(room.party) || room.party.mode === 'free');
 
@@ -294,8 +294,7 @@ export class Lobby {
   // The receipt of the last game: stamp, winner, places in printer dots.
   _results(room) {
     const r = room.results;
-    const allTied = r.rows.length > 1 && r.rows.every((row) => row.rank === r.rows[0].rank); // a draw
-    const winners = r.rows.filter((row) => row.rank === 1);
+    const { text: headline, winner: top, tied: allTied } = receiptHeadline(r.rows);
     const title = getGame(r.game)?.title ?? r.title;
     const table = h('table', { class: 'results bon__tabel' },
       h('caption', { class: 'visually-hidden' }, r.title),
@@ -309,16 +308,12 @@ export class Lobby {
           h('span', { class: 'player__chip player__chip--small', dataset: { color: String(row.color) }, 'aria-hidden': 'true' }, initial(row.name)),
           row.name, row.id === this.session.me ? h('span', { class: 'muted bon__jij' }, ' (jij)') : null)),
         ...row.values.map((v) => h('td', { class: 'getal' }, String(v)))))));
-    const top = winners[0];
-    const headline = allTied ? 'Gelijkspel'
-      : winners.length > 1 ? `${winners.map((w) => w.name).join(' en ')} winnen`
-        : top ? `${top.name} wint` : '';
     return h('article', { class: 'bon papier', 'aria-labelledby': 'results-title' },
       h('header', { class: 'bon__kop' },
         dotText('Uitslag', { cls: 'bon__stempel dots--vet' }),
         h('h2', { id: 'results-title', class: 'bon__spel' }, title)),
       headline ? h('div', { class: 'bon__winnaar' },
-        top && !allTied ? h('span', { class: 'player__chip player__chip--groot', dataset: { color: String(top.color) }, 'aria-hidden': 'true' }, initial(top.name)) : null,
+        top ? h('span', { class: 'player__chip player__chip--groot', dataset: { color: String(top.color) }, 'aria-hidden': 'true' }, initial(top.name)) : null,
         h('p', { class: 'bon__wint' }, headline)) : null,
       table);
   }
