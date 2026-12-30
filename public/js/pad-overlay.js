@@ -1,7 +1,8 @@
-// In-game HUD button 📱 + overlay with the phone pairing block (pad-link.js).
+// In-game HUD button (phone icon) + overlay with the phone pairing block (pad-link.js).
 // The game keeps running underneath, like the controls overlay. The overlay
 // closes by itself once a phone is paired; the button then shows the state.
 import { h } from './core/ui.js';
+import { icon } from './core/icons.js';
 
 const used = new Set(); // splitscreen: one overlay per pane, each with its own id
 
@@ -16,13 +17,13 @@ export function createPadOverlay(link, { focusGame }) {
     'aria-expanded': 'false', 'aria-controls': OVERLAY_ID, 'aria-label': 'Telefoon als controller', title: 'Telefoon als controller',
     onmousedown: keepFocus,
     onclick: () => (isOpen() ? close() : open()),
-  }, '📱');
+  }, icon('telefoon'));
   const content = h('div', { class: 'pad-overlay__body' });
-  const panel = h('section', { class: 'ctl-overlay pad-overlay', id: OVERLAY_ID, 'aria-label': 'Telefoon als controller', hidden: true },
+  const panel = h('section', { class: 'ctl-overlay pad-overlay papier', id: OVERLAY_ID, 'aria-label': 'Telefoon als controller', hidden: true },
     h('button', {
       class: 'ctl-overlay__close pad-overlay__close', type: 'button', 'aria-label': 'Sluiten', title: 'Sluiten (Esc)',
       onmousedown: keepFocus, onclick: () => close(),
-    }, '×'),
+    }, icon('sluit')),
     content);
 
   function isOpen() {

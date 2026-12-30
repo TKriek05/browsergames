@@ -102,7 +102,8 @@ try {
   }));
   await host.goto(base);
   await host.fill('#nickname', NAMES[0]);
-  await host.click('#party-free');
+  await host.check('input[name=party-mode][value=free]', { force: true });
+  await host.click('#party-create');
   await host.click('[data-key=pick-kartrace]');
   const room = await until(() => [...app.rooms.rooms.values()][0], 'the room');
   await host.click('[data-key^=addbot]');

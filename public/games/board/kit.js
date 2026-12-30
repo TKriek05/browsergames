@@ -24,6 +24,7 @@
 // }
 import { h, clear, preserveFocus } from '../../js/core/ui.js';
 import { REACTIONS, C2S } from '../../../shared/messages.js';
+import { icon } from '../../js/core/icons.js';
 import { PLAYER_COLORS } from '../../../shared/constants.js';
 import { getGame } from '../../../shared/catalog.js';
 import { PAD_BUTTONS } from '../../../shared/gamepads.js';
@@ -373,10 +374,10 @@ class BoardClient {
       actions: h('div', { class: 'bp__actions' }),
     };
     const reactions = h('div', { class: 'bp__reactions', role: 'group', 'aria-label': 'Snelle reacties' },
-      ...REACTIONS.map((emoji, i) => h('button', {
-        class: 'reactions__btn reactions__btn--small', type: 'button', 'aria-label': `Reageer met ${emoji}`,
+      ...REACTIONS.map((text, i) => h('button', {
+        class: 'reactions__btn reactions__btn--small', type: 'button', 'aria-label': `Reageer: ${text}`,
         onclick: () => this.session.send(C2S.REACT, { r: i }),
-      }, emoji)));
+      }, text)));
     side.append(
       h('div', { class: 'bp__head' }, h('h2', { class: 'bp__title' }, this.game?.title ?? ''), this.el.round),
       this.el.seats, this.el.status, this.el.flash, this.el.extra, this.el.actions, reactions,
@@ -419,7 +420,8 @@ class BoardClient {
         h('span', { class: 'bp__seat-text' },
           h('strong', {}, p?.name ?? '?', seat === s.you ? ' (jij)' : ''),
           h('small', {}, this.spec.seatLabel(seat, f), p?.isBot || p?.bot ? ' · bot' : '', p && !p.connected ? ' · weg' : '')),
-        h('span', { class: 'bp__seat-score', title: 'Gewonnen potjes' }, won ? '🏆' : String(s.score[seat]?.wins ?? 0)),
+        h('span', { class: 'bp__seat-score', title: 'Gewonnen potjes' }, won ? icon('beker') : String(s.score[seat]?.wins ?? 0)),
+        won ? h('span', { class: 'visually-hidden' }, ' wint') : null,
         turn ? h('span', { class: 'visually-hidden' }, ' is aan de beurt') : null));
     });
   }
@@ -431,8 +433,8 @@ class BoardClient {
       let head;
       if (r.draw) head = 'Gelijkspel!';
       else if (!r.winners.length) head = 'Verloren!';
-      else if (r.winners.length === s.seats.length && s.seats.length > 1) head = 'Samen gewonnen! 🎉';
-      else if (r.winners.includes(s.you)) head = 'Jij wint! 🎉';
+      else if (r.winners.length === s.seats.length && s.seats.length > 1) head = 'Samen gewonnen!';
+      else if (r.winners.includes(s.you)) head = 'Jij wint!';
       else head = `${r.winners.map((w) => this._name(s.seats[w])).join(' en ')} ${r.winners.length > 1 ? 'winnen' : 'wint'}.`;
       return `${head} ${r.reason ?? ''}`.trim();
     }

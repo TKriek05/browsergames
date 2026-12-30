@@ -1,0 +1,400 @@
+/* Screen layouts for the prototype. Mobile first; breakpoints 768 and 1024.
+   Grid: 4 columns on phones, 8 on tablets, 12 on desktop, gutter 16/24. */
+
+/* === Hub ================================================================= */
+.hub { display: grid; gap: var(--s-8); }
+.hub__intro h1 { font-size: var(--t-28); max-width: 21ch; }
+.hub__lead { margin-top: var(--s-3); color: var(--groen-300); max-width: var(--measure); }
+
+.hub__kaartje { --strook: 56px; }
+.hub__kaartje .kaartje__strook { --dot-h: auto; }
+.dots--v { width: 14px; height: auto; }
+.kaartje__kop { font-size: var(--t-20); margin-bottom: var(--s-1); }
+.code { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-4) 0 var(--s-2); }
+.code__invoer {
+  flex: 1 1 7em; min-width: 7em; max-width: 9em; min-height: 56px;
+  font-size: var(--t-28); font-weight: 800; letter-spacing: 0.45em; text-transform: uppercase;
+  padding-left: calc(var(--s-3) + 0.3em);
+  font-variant-numeric: tabular-nums;
+}
+.code .btn { flex: 1 1 auto; min-height: 56px; }
+
+.hub__nieuw { display: grid; gap: var(--s-4); align-content: start; }
+.hub__naam { max-width: 320px; }
+.modi { border: 0; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+.modi legend { margin-bottom: var(--s-2); padding: 0; }
+.modus {
+  display: grid; grid-template-columns: 20px 1fr; column-gap: var(--s-3); align-items: start; align-content: start;
+  padding: var(--s-3) var(--s-4); min-height: var(--tap);
+  border: 2px solid var(--groen-700); border-radius: var(--r-btn); cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+.modus:hover { border-color: var(--groen-400); }
+.modus input { grid-row: span 2; margin: 3px 0 0; width: 20px; height: 20px; accent-color: var(--papier); }
+.modus__naam { font-weight: 700; }
+.modus__uitleg { font-size: var(--t-14); color: var(--groen-300); }
+.modus:has(input:checked) { border-color: var(--papier); background: var(--groen-900); }
+.modus:has(input:focus-visible) { outline: 3px solid var(--papier); outline-offset: 2px; }
+
+.rek { display: grid; gap: var(--s-4); padding-top: var(--s-4); border-top: 2px solid var(--groen-900); }
+.rek__kop h2 { font-size: var(--t-20); }
+.rek__filters { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--s-4) * -1); padding: 2px var(--s-4) var(--s-1); scrollbar-width: none; }
+.rek__filters button { flex: none; }
+.rek__nieuw, .rek__lijst { display: grid; gap: var(--s-2); }
+.spel {
+  display: grid; grid-template-columns: 72px 1fr; grid-template-areas: "img naam" "img info"; column-gap: var(--s-3);
+  align-items: center; padding: var(--s-2); min-height: 64px;
+  color: var(--papier); text-decoration: none; background: var(--groen-900);
+  border: 2px solid transparent; border-radius: var(--r-ticket);
+  transition: border-color var(--t-fast) var(--ease);
+}
+.spel:hover { border-color: var(--papier); }
+.spel__plaatje { grid-area: img; width: 72px; height: 48px; image-rendering: pixelated; border-radius: 2px; }
+.spel__naam { grid-area: naam; font-weight: 700; align-self: end; line-height: 1.25; }
+.spel__info { grid-area: info; font-size: var(--t-14); color: var(--groen-300); align-self: start; }
+.spel--breed { grid-template-columns: 96px 1fr; grid-template-areas: "img tekst"; align-items: start; padding: var(--s-3); }
+.spel--breed .spel__plaatje { width: 96px; height: 64px; }
+.spel__tekst { grid-area: tekst; display: grid; gap: var(--s-1); justify-items: start; }
+.spel__tekst > span { grid-area: auto; align-self: auto; }
+.spel--breed .spel__naam { font-size: var(--t-20); }
+.spel__regel { color: var(--groen-300); max-width: 52ch; font-size: var(--t-14); }
+.spel__nieuw { justify-self: start; font-size: var(--t-14); font-weight: 700; color: var(--inkt); background: var(--papier); padding: 0 var(--s-2); border-radius: 2px; }
+.voet { padding-top: var(--s-6); border-top: 2px solid var(--groen-900); }
+
+/* === Lobby =============================================================== */
+.kraam__verlaat { color: var(--groen-300); }
+@media (max-width: 767px) {
+  .kraam__verlaat-tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .kraam__verlaat { min-width: var(--tap); min-height: var(--tap); padding: 0; }
+  .kraam__verlaat .icon { width: 20px; height: 20px; }
+}
+.lobby { display: grid; gap: var(--s-8); padding-top: var(--s-6); padding-bottom: 120px; }
+.lobby__links, .lobby__rechts { display: grid; gap: var(--s-8); align-content: start; min-width: 0; }
+
+.kamerkaart { --strook: 56px; }
+.kamerkaart__plek { writing-mode: vertical-rl; transform: rotate(180deg); font-size: var(--t-14); font-weight: 700; color: var(--inkt-2); }
+.kamerkaart__lijf { display: grid; gap: var(--s-6); }
+.kamerkaart__label { font-size: var(--t-14); font-weight: 700; color: var(--inkt-2); }
+.kamerkaart__dots { --dot-h: 64px; margin: var(--s-2) 0 var(--s-3); max-width: 100%; }
+.kamerkaart__url { display: block; color: var(--inkt); font-weight: 600; overflow-wrap: anywhere; }
+.kamerkaart__acties { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-4); }
+.kamerkaart__qr { display: none; margin: 0; }
+.kamerkaart__qr img { width: 148px; height: 148px; image-rendering: pixelated; }
+.kamerkaart__qr figcaption { margin-top: var(--s-1); }
+
+.spelers { display: grid; gap: var(--s-3); }
+.spelers__lijst { display: grid; gap: 2px; }
+.speler {
+  display: grid; grid-template-columns: 36px 1fr auto; grid-template-areas: "fiche naam status" "fiche tags tools";
+  column-gap: var(--s-3); align-items: center; padding: var(--s-2) var(--s-3); min-height: 56px; background: var(--groen-900);
+}
+.speler:first-child { border-radius: var(--r-ticket) var(--r-ticket) 0 0; }
+.speler:last-child { border-radius: 0 0 var(--r-ticket) var(--r-ticket); }
+.speler .fiche { grid-area: fiche; }
+.speler__naam { grid-area: naam; font-weight: 700; overflow-wrap: anywhere; }
+.speler__tags { grid-area: tags; display: flex; flex-wrap: wrap; gap: var(--s-3); font-size: var(--t-14); color: var(--groen-300); }
+.speler__tags:empty { display: none; }
+.speler:not(:has(.tag)) { grid-template-areas: "fiche naam status"; }
+.tag { display: inline-flex; align-items: center; gap: var(--s-1); }
+.speler__status { grid-area: status; font-size: var(--t-14); color: var(--groen-300); text-align: right; display: inline-flex; align-items: center; gap: var(--s-1); justify-self: end; }
+.speler__status--klaar { color: var(--papier); font-weight: 700; }
+.speler__weg { grid-area: tools; justify-self: end; margin: calc(var(--s-2) * -1) calc(var(--s-2) * -1) calc(var(--s-2) * -1) 0; color: var(--groen-300); }
+.speler--ik { box-shadow: inset 4px 0 0 var(--papier); }
+.speler.speler--leeg { background: transparent; border: 2px dashed var(--groen-700); grid-template-areas: "fiche naam tools"; }
+.speler--leeg .speler__naam { color: var(--groen-300); font-weight: 600; }
+.speler__bot { grid-area: tools; }
+.reacties { margin-top: var(--s-2); }
+.knoppenrij--klein button { min-height: 36px; padding: 0 var(--s-3); font-size: var(--t-14); }
+
+.spelkaart { display: grid; grid-template-columns: 96px 1fr; gap: var(--s-2) var(--s-4); align-items: start; }
+.spelkaart__plaatje { width: 96px; height: 64px; image-rendering: pixelated; border-radius: 2px; }
+.spelkaart__tekst { display: grid; gap: var(--s-1); }
+.spelkaart h2 { font-size: var(--t-20); }
+.spelkaart__acties { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+
+.instellingen, .modus-kies { display: grid; gap: var(--s-3); }
+.instellingen__kop { font-size: var(--t-20); }
+.instellingen__velden { display: grid; gap: var(--s-4); }
+
+/* Start bar: sticks to the bottom on phones, so the main action is always under a thumb. */
+.startbalk {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-3);
+  padding: var(--s-3) var(--s-4) max(var(--s-3), env(safe-area-inset-bottom));
+  background: var(--papier); color: var(--inkt); box-shadow: var(--shadow-float);
+}
+.startbalk__reden { font-size: var(--t-14); font-weight: 600; }
+.startbalk__knop { min-height: 52px; font-size: var(--t-16); }
+
+/* === Party ================================================================ */
+.leider { display: grid; grid-template-columns: 96px 1fr; gap: var(--s-4); align-items: center; padding: var(--s-3); background: var(--papier); color: var(--inkt); border-radius: var(--r-ticket); }
+.leider__plaatje { width: 96px; height: 64px; image-rendering: pixelated; border-radius: 2px; }
+.leider__naam { font-size: var(--t-20); font-weight: 800; }
+.leider__fiches { display: flex; align-items: center; gap: var(--s-1); font-size: var(--t-14); color: var(--inkt-2); }
+.leider__fiches span:last-child { margin-left: var(--s-2); }
+
+.stemmen { display: grid; gap: var(--s-3); }
+.stemmen__lijst { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.stem {
+  position: relative; display: grid; gap: var(--s-1); align-content: start; width: 100%; height: 100%;
+  padding: var(--s-2); text-align: left; cursor: pointer;
+  background: var(--groen-900); color: var(--papier); border: 2px solid transparent; border-radius: var(--r-ticket);
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+.stem:hover:not(:disabled) { border-color: var(--groen-400); }
+.stem[aria-pressed="true"] { background: var(--papier); color: var(--inkt); }
+.stem__plaatje { width: 100%; height: auto; aspect-ratio: 3 / 2; image-rendering: pixelated; border-radius: 2px; }
+.stem__naam { font-weight: 700; font-size: var(--t-14); line-height: 1.25; }
+.stem__info { font-size: var(--t-14); color: var(--groen-300); }
+.stem__fiches { display: flex; gap: 2px; }
+.stem--past-niet { cursor: not-allowed; background: transparent; border: 2px dashed var(--groen-700); }
+.stem--past-niet .stem__plaatje { opacity: 0.35; filter: grayscale(1); }
+.stem--past-niet .stem__naam { color: var(--groen-300); }
+
+.trekking { --strook: 56px; }
+.trekking__venster {
+  position: relative; margin: var(--s-3) 0; padding: var(--s-2) 0;
+  border-top: 2px solid var(--inkt); border-bottom: 2px solid var(--inkt);
+}
+.trekking__rol { display: grid; gap: var(--s-3); }
+.trekking__vaag { --dot-h: 22px; color: var(--inkt-2); opacity: 0.45; }
+.trekking__nu { --dot-h: 40px; max-width: 100%; }
+.trekking__uit { font-size: var(--t-14); }
+.pot { display: grid; gap: var(--s-3); }
+.pot__bulk { display: flex; gap: var(--s-2); }
+.pot__lijst { display: grid; gap: 2px; max-height: 360px; overflow: auto; }
+.pot__item { display: grid; grid-template-columns: 20px 48px 1fr; gap: var(--s-3); align-items: center; min-height: var(--tap); padding: var(--s-1) var(--s-3); background: var(--groen-900); cursor: pointer; }
+.pot__item input { width: 20px; height: 20px; margin: 0; accent-color: var(--papier); }
+.pot__plaatje { width: 48px; height: 32px; image-rendering: pixelated; }
+.pot__item:has(input:not(:checked)) span { color: var(--groen-300); text-decoration: line-through; }
+.avond { display: grid; gap: var(--s-3); }
+.avond__lijst { display: grid; gap: 2px; }
+.avond__lijst li { display: grid; grid-template-columns: 24px 1fr auto; gap: var(--s-3); align-items: center; min-height: var(--tap); padding: 0 var(--s-3); background: var(--groen-900); }
+.avond__nr { --dot-h: 16px; color: var(--groen-300); }
+
+/* === Result: the receipt =================================================== */
+.uitslag { display: grid; gap: var(--s-8); }
+.bon {
+  position: relative; background: var(--papier); color: var(--inkt);
+  padding: var(--s-6) var(--s-4) var(--s-8); border-radius: var(--r-ticket) var(--r-ticket) 0 0;
+  margin-bottom: 10px;
+}
+.bon::after {   /* torn edge */
+  content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px;
+  background: linear-gradient(135deg, var(--papier) 50%, transparent 50%) 0 0 / 14px 10px repeat-x,
+              linear-gradient(225deg, var(--papier) 50%, transparent 50%) 0 0 / 14px 10px repeat-x;
+}
+.bon__kop { display: grid; gap: var(--s-1); padding-bottom: var(--s-4); border-bottom: 2px dashed var(--inkt-2); }
+.bon__stempel { --dot-h: 18px; color: var(--inkt-2); margin-bottom: var(--s-2); }
+.bon__spel { font-size: var(--t-28); }
+.bon__winnaar { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-6) 0; border-bottom: 2px dashed var(--inkt-2); }
+.fiche--groot { width: 64px; height: 64px; font-size: var(--t-28); box-shadow: inset 0 0 0 5px rgb(29 26 20 / 0.22); }
+.bon__wint { font-size: var(--t-40); font-weight: 800; line-height: var(--lh-tight); letter-spacing: -0.02em; }
+.bon__tabel, .stand { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.bon__tabel { margin-top: var(--s-2); }
+.bon__tabel th, .bon__tabel td, .stand th, .stand td { padding: var(--s-3) var(--s-2); text-align: left; border-bottom: 1px solid rgb(29 26 20 / 0.18); }
+.bon__tabel thead th, .stand thead th { font-size: var(--t-14); color: var(--inkt-2); font-weight: 600; }
+.stand thead th { color: var(--groen-300); }
+.stand th, .stand td { border-bottom-color: var(--groen-700); }
+.getal { text-align: right !important; }
+.bon__plaats { --dot-h: 21px; }
+.bon__speler { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 700; }
+.bon__ik { background: var(--papier-2); }
+@media (max-width: 767px) {
+  .bon { padding-inline: var(--s-3); }
+  .bon__tabel th, .bon__tabel td { padding: var(--s-3) var(--s-1); font-size: var(--t-14); }
+  .bon__tabel .bon__jij { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bon__wint { font-size: var(--t-28); }
+}
+.uitslag__rechts { display: grid; gap: var(--s-6); align-content: start; }
+.toernooi { display: grid; gap: var(--s-3); }
+.uitslag__acties { display: grid; gap: var(--s-2); }
+
+/* === Game bar + fighter picker ================================================ */
+.spelbalk {
+  display: flex; align-items: center; gap: var(--s-2); min-height: 56px;
+  padding: var(--s-1) var(--s-2); background: var(--groen-900); border-bottom: 2px solid var(--groen-700);
+}
+.spelbalk__titel { flex: 1; min-width: 0; font-size: var(--t-14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spelbalk__titel .zacht { display: none; }
+.spelbalk__knoppen { display: flex; }
+.spelbalk__knoppen .icon-btn:nth-child(4) { display: none; }
+
+.scherm-kiezer { background: #2a1c16; }  /* the game's own fairground at dusk, dimmed */
+.kiezer { max-width: var(--page); margin: 0 auto; padding: var(--s-4) var(--s-4) var(--s-12); display: grid; gap: var(--s-4); }
+.kiezer__kop { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
+.kiezer__kop h1 { font-size: var(--t-28); }
+.kiezer__klok { --dot-h: 28px; color: var(--papier); }
+.kiezer__duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--s-3); align-items: stretch; }
+.kiezer__vak { display: grid; grid-template-columns: 1fr; gap: var(--s-2); align-content: start; padding: var(--s-3); background: rgb(15 42 34 / 0.9); border-radius: var(--r-ticket); font-size: var(--t-14); }
+.kiezer__vak--ik { background: var(--papier); color: var(--inkt); }
+.kiezer__groot { width: 72px; height: 90px; object-fit: contain; }
+.kiezer__wie { display: flex; align-items: center; gap: var(--s-2); font-weight: 700; }
+.kiezer__naam { font-size: var(--t-16); font-weight: 800; margin: var(--s-1) 0; }
+.kiezer__vak--ik p:nth-of-type(3), .kiezer__vak--ik p:nth-of-type(4) { display: none; }
+.kiezer__tegen { align-self: center; --dot-h: 18px; color: var(--groen-300); }
+.kiezer__rooster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.knokker {
+  position: relative; display: grid; grid-template-columns: 48px 1fr; grid-template-areas: "img naam" "img streek";
+  column-gap: var(--s-2); align-items: center; width: 100%; height: 100%; min-height: 64px; padding: var(--s-1) var(--s-2);
+  background: var(--groen-950); color: var(--papier); text-align: left; cursor: pointer;
+  border: 2px solid var(--groen-700); border-radius: var(--r-ticket);
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+.knokker:hover { border-color: var(--papier); }
+.knokker[aria-pressed="true"] { background: var(--papier); color: var(--inkt); border-color: var(--papier); }
+.knokker[aria-pressed="true"] .knokker__streek { color: var(--inkt-2); }
+.knokker__beeld { grid-area: img; width: 48px; height: 60px; object-fit: contain; object-position: bottom; }
+.knokker__naam { grid-area: naam; font-weight: 700; font-size: var(--t-14); line-height: 1.2; align-self: end; }
+.knokker__streek { grid-area: streek; font-size: var(--t-14); color: var(--groen-300); align-self: start; }
+.knokker__ander { position: absolute; top: var(--s-1); left: var(--s-1); }
+.kiezer__actie { position: sticky; bottom: 0; display: grid; gap: var(--s-2); padding: var(--s-3) 0 max(var(--s-3), env(safe-area-inset-bottom)); background: #2a1c16; }
+.kiezer__actie .zacht { display: none; }
+
+/* === Phone: controller (/pad) ================================================== */
+.scherm-pad { overflow: hidden; touch-action: none; user-select: none; }
+.pad { position: relative; height: 100dvh; display: grid; grid-template-columns: 38% 1fr 38%; grid-template-rows: auto 1fr; }
+.pad__balk { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: max(var(--s-1), env(safe-area-inset-top)) max(var(--s-4), env(safe-area-inset-right)) 0 max(var(--s-4), env(safe-area-inset-left)); }
+.pad__wie { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-14); }
+.pad__stick { grid-column: 1; position: relative; display: grid; place-items: center; align-content: end; gap: var(--s-2); padding-bottom: var(--s-6); }
+.pad__ring { position: relative; width: 136px; height: 136px; border-radius: 50%; border: 2px dashed var(--groen-400); display: grid; place-items: center; }
+.pad__knop { width: 64px; height: 64px; border-radius: 50%; background: var(--groen-800); border: 2px solid var(--papier); }
+.pad__knoppen { grid-column: 3; position: relative; }
+.padknop {
+  position: absolute; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+  background: var(--groen-900); color: var(--papier); border: 2px solid var(--groen-400); --dot-h: 16px;
+  transition: background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.padknop:active { transform: scale(0.96); background: var(--groen-800); }
+.padknop--hoofd { right: max(var(--s-6), env(safe-area-inset-right)); bottom: var(--s-6); width: 96px; height: 96px; background: var(--rood); border-color: var(--rood); color: var(--wit); --dot-h: 22px; }
+.padknop--a { right: calc(96px + var(--s-6) + 20px); bottom: calc(var(--s-6) + 44px); width: 64px; height: 64px; }
+.padknop--b { right: calc(var(--s-6) + 32px); bottom: calc(96px + var(--s-6) + 20px); width: 64px; height: 64px; }
+
+.kraam--pad::after { display: none; }
+.padkoppel { display: grid; gap: var(--s-6); max-width: 520px; }
+.padkoppel__kaart { --strook: 48px; }
+.padkoppel__wie { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-3); }
+.padkoppel__draai { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4); border: 2px dashed var(--groen-400); border-radius: var(--r-ticket); font-weight: 600; }
+.padkoppel__inst { display: grid; gap: var(--s-4); }
+
+/* === Component sheet + overview ================================================== */
+.onderdelen { display: grid; gap: var(--s-8); }
+.onderdelen h1 { font-size: var(--t-28); }
+.ond { display: grid; gap: var(--s-3); }
+.ond h2 { font-size: var(--t-20); }
+.ond__rij { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; }
+.ond__papier { background: var(--papier); padding: var(--s-4); border-radius: var(--r-ticket); }
+.ond__iconen { gap: var(--s-2); }
+.ond__icon { display: grid; justify-items: center; gap: var(--s-1); width: 88px; padding: var(--s-2); background: var(--groen-900); border-radius: var(--r-ticket); }
+.ond__balk { border: 2px solid var(--groen-700); border-radius: var(--r-ticket); overflow: hidden; }
+.koppelblok { display: grid; grid-template-columns: 1fr; gap: var(--s-4); padding: var(--s-4); background: var(--wit); color: var(--inkt); border: 3px dashed var(--inkt); border-radius: var(--r-ticket); max-width: 560px; }
+.koppelblok img { width: 148px; height: 148px; image-rendering: pixelated; }
+.koppelblok__kop { display: flex; align-items: center; gap: var(--s-2); font-weight: 800; font-size: var(--t-20); margin-bottom: var(--s-2); }
+.koppelblok__let { margin-top: var(--s-2); font-weight: 700; }
+.split { display: grid; grid-template-columns: 1fr; gap: 2px; background: var(--groen-700); border: 2px solid var(--groen-700); border-radius: var(--r-ticket); overflow: hidden; }
+.split__vak { background: var(--groen-950); display: grid; grid-template-rows: auto 120px; }
+.split__kop { display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-1) 0 var(--s-2); background: var(--groen-900); box-shadow: inset 0 -4px 0 var(--pc); font-size: var(--t-14); }
+.split__weg { margin-left: auto; color: var(--groen-300); }
+.split__spel { display: grid; place-items: center; }
+.split__wacht { padding: var(--s-2) var(--s-4); background: var(--papier); color: var(--inkt); border-radius: var(--r-ticket); font-weight: 700; font-size: var(--t-14); }
+.ond__zwevend { padding: var(--s-4) 0; }
+.ond__dialoog { position: static; display: grid; gap: var(--s-3); }
+.dialoog__acties { display: flex; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-2); }
+
+.overzicht { display: grid; gap: var(--s-4); }
+.overzicht h1 { font-size: var(--t-28); }
+.overzicht__lead { max-width: var(--measure); }
+.overzicht__lijst { display: grid; gap: 2px; max-width: 720px; }
+.overzicht__lijst a { display: grid; gap: var(--s-1); padding: var(--s-3) var(--s-4); background: var(--groen-900); color: var(--papier); text-decoration: none; border-left: 4px solid transparent; }
+.overzicht__lijst a:hover { border-left-color: var(--papier); }
+.overzicht__naam { font-weight: 700; }
+
+/* === Tablet: 768 ================================================================= */
+@media (min-width: 768px) {
+  .pagina { padding: var(--s-12) var(--s-6) var(--s-16); }
+  .kraam { padding-inline: var(--s-6); }
+  .hub { grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: var(--s-6); }
+  .hub__intro { grid-column: 1 / -1; }
+  .hub__intro h1 { font-size: var(--t-40); }
+  .hub__nieuw { grid-column: 1 / 5; grid-row: 2; }
+  .hub__kaartje { grid-column: 5 / -1; grid-row: 2; align-self: start; --strook: 64px; }
+  .rek { grid-column: 1 / -1; }
+  .rek__filters { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+  .rek__nieuw { grid-template-columns: 1fr 1fr; gap: var(--s-4); }
+  .rek__lijst { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .voet { grid-column: 1 / -1; }
+
+  .kamerkaart, .trekking { --strook: 72px; }
+  .kamerkaart__lijf { grid-template-columns: 1fr auto; align-items: start; }
+  .kamerkaart__qr { display: block; }
+  .kamerkaart__qrknop { display: none; }
+  .kamerkaart__dots { --dot-h: 80px; }
+  .stemmen__lijst { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .instellingen__velden { grid-template-columns: 1fr 1fr; }
+  .instellingen__velden .schakel { grid-column: span 1; }
+  .bon { padding: var(--s-8) var(--s-8) var(--s-12); }
+  .uitslag__acties { grid-template-columns: auto auto; justify-content: start; }
+
+  .spelbalk__titel .zacht { display: inline; }
+  .spelbalk__knoppen .icon-btn:nth-child(4) { display: inline-grid; }
+  .kiezer__rooster { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .knokker { grid-template-columns: 1fr; grid-template-areas: "img" "naam" "streek"; padding: var(--s-2) var(--s-2) var(--s-3); row-gap: 2px; }
+  .knokker__beeld { width: 100%; height: 120px; }
+  .kiezer__groot { width: 120px; height: 150px; }
+  .kiezer__vak { grid-template-columns: auto 1fr; gap: var(--s-4); font-size: var(--t-16); }
+  .kiezer__vak--ik p:nth-of-type(3), .kiezer__vak--ik p:nth-of-type(4) { display: block; }
+  .kiezer__naam { font-size: var(--t-20); }
+  .kiezer__actie { grid-template-columns: 1fr auto; align-items: center; position: static; background: none; }
+  .kiezer__actie .zacht { display: block; }
+  .koppelblok { grid-template-columns: auto 1fr; }
+  .split { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* === Desktop: 1024+ ================================================================ */
+@media (min-width: 1024px) {
+  .hub { grid-template-columns: repeat(12, minmax(0, 1fr)); row-gap: var(--s-12); }
+  .hub__intro { grid-column: 1 / 8; }
+  .hub__nieuw { grid-column: 1 / 7; grid-row: 2; }
+  .hub__kaartje { grid-column: 8 / -1; grid-row: 1 / 3; align-self: center; transform: rotate(-1.5deg); }
+  .rek__nieuw { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spel--breed { grid-template-columns: 216px 1fr; padding: 0; overflow: hidden; column-gap: var(--s-4); }
+  .spel--breed .spel__plaatje { width: 216px; height: 144px; border-radius: 0; }
+  .spel--breed .spel__tekst { padding: var(--s-4) var(--s-4) var(--s-4) 0; }
+  .spel__regel { font-size: var(--t-16); }
+  .kraam__merk { --dot-h: 28px; }
+  .rek__lijst { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .modi { grid-template-columns: 1fr 1fr; }
+
+  .lobby { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s-6); padding-bottom: var(--s-16); }
+  .lobby__links { grid-column: 1 / 8; }
+  .lobby__rechts { grid-column: 8 / -1; position: sticky; top: var(--s-6); }
+  .lobby--party .lobby__links { grid-column: 1 / 6; }
+  .lobby--party .lobby__rechts { grid-column: 6 / -1; position: static; }
+  .lobby--party .kamerkaart__dots { --dot-h: 64px; }
+  .instellingen__velden { grid-template-columns: 1fr; }
+  .stemmen__lijst { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .lobby--party .lobby__links { position: sticky; top: var(--s-6); }
+  .pot__lijst { grid-template-columns: 1fr 1fr; gap: 2px; }
+  .startbalk { position: static; box-shadow: none; border-radius: var(--r-ticket); padding: var(--s-4); grid-template-columns: 1fr; }
+  .startbalk__knop { min-height: 56px; font-size: var(--t-20); }
+  .lobby--party .startbalk { grid-template-columns: 1fr auto; }
+
+  .uitslag { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--s-6); align-items: start; }
+  .bon { grid-column: 1 / 7; }
+  .uitslag__rechts { grid-column: 8 / -1; padding-top: var(--s-6); }
+
+  .kiezer { padding-top: var(--s-8); gap: var(--s-6); }
+  .kiezer__kop h1 { font-size: var(--t-40); }
+  .kiezer__klok { --dot-h: 40px; }
+}
+
+/* === Phone on its side: the picker fits without scrolling ========================= */
+@media (orientation: landscape) and (max-height: 500px) {
+  .kiezer { padding-top: var(--s-2); gap: var(--s-2); }
+  .kiezer__kop h1 { font-size: var(--t-20); }
+  .kiezer__klok { --dot-h: 20px; }
+  .kiezer__duel { display: none; }
+  .knokker__beeld { height: 56px; }
+  .knokker__streek { display: none; }
+  .kiezer__actie { padding-top: var(--s-1); }
+}

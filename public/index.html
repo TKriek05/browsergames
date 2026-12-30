@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0a0a16">
+  <meta name="theme-color" content="#173a2f">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="description" content="Timon's Arcade: klassiekers-geïnspireerde multiplayer browsergames voor 2 t/m 6 spelers. Maak een kamer, deel de code en speel.">
   <title>Timon's Arcade</title>
@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/v/__BUILD__/public/css/base.css">
   <link rel="stylesheet" href="/v/__BUILD__/public/css/hub.css">
   <link rel="stylesheet" href="/v/__BUILD__/public/css/lobby.css">
+  <link rel="stylesheet" href="/v/__BUILD__/public/css/party.css">
   <link rel="stylesheet" href="/v/__BUILD__/public/css/game.css">
   <link rel="stylesheet" href="/v/__BUILD__/public/css/board.css">
   <link rel="stylesheet" href="/v/__BUILD__/public/css/controls.css">
@@ -23,53 +24,72 @@
 <body data-view="hub">
   <a class="skip-link" href="#main">Naar de inhoud</a>
 
-  <header class="topbar">
-    <a class="topbar__brand" href="/" aria-label="Timon's Arcade, naar de startpagina">
-      <canvas id="logo" class="logo" width="86" height="11" aria-hidden="true"></canvas>
-    </a>
-    <button id="mute" class="icon-btn" type="button" aria-label="Geluid aan/uit" aria-pressed="false">🔊</button>
+  <header class="topbar kraam">
+    <div class="kraam__in">
+      <a class="topbar__brand kraam__merk" href="/" aria-label="Timon's Arcade, naar het begin">
+        <span id="logo" class="logo"></span>
+      </a>
+      <div class="kraam__plek">
+        <button id="mute" class="icon-btn icon-btn--mute" type="button" aria-label="Geluid uit" aria-pressed="false"></button>
+      </div>
+    </div>
   </header>
 
   <main id="main">
     <!-- Hub -->
-    <section id="view-hub" class="view view--hub" aria-labelledby="hub-title">
-      <div class="hero">
-        <div class="hero__text">
-          <p class="eyebrow">Multiplayer browser-arcade</p>
-          <h1 id="hub-title" class="hero__title">Speel samen. <span class="neon">Deel een code.</span></h1>
-          <p class="hero__lead">Maak een party-lobby en stuur de link naar je vrienden. Kies als host zelf de games, laat iedereen stemmen of laat de arcade kiezen. Of speel een toernooi: wie wint de meeste games? 2 t/m 6 spelers, lege plekken vul je met bots.</p>
-          <div class="hero__party" role="group" aria-label="Party-lobby maken">
-            <button id="party-free" class="btn btn--primary btn--big" type="button">🎉 Party-lobby</button>
-            <button id="party-vote" class="btn btn--big" type="button">🗳️ Stemmen</button>
-            <button id="party-random" class="btn btn--big" type="button">🎲 Willekeurig</button>
-            <button id="party-tournament" class="btn btn--big" type="button">🏆 Toernooi</button>
-          </div>
-        </div>
-        <div class="hero__forms">
-          <div class="field">
-            <label for="nickname">Jouw bijnaam</label>
-            <input id="nickname" class="input" type="text" autocomplete="nickname" placeholder="Bijvoorbeeld Timon" spellcheck="false">
-          </div>
-          <form id="join-form" class="join" autocomplete="off">
-            <label for="join-code">Heb je een code?</label>
-            <div class="join__row">
-              <input id="join-code" class="input input--code" type="text" inputmode="text" autocapitalize="characters"
-                     maxlength="4" placeholder="KXQF" spellcheck="false" aria-describedby="join-help">
-              <button class="btn btn--primary" type="submit">Join</button>
-            </div>
-            <p id="join-help" class="muted small">4 letters, zonder I, L en O.</p>
-          </form>
-        </div>
+    <section id="view-hub" class="view view--hub hub" aria-labelledby="hub-title">
+      <div class="hub__intro">
+        <h1 id="hub-title">Eén kamer, één code, en iedereen speelt mee.</h1>
+        <p id="hub-lead" class="hub__lead">Eigen spellen voor 2 tot 6 spelers, van Dammen tot Turbo Kart GP. Maak een kamer en stuur de link of de code naar wie er meedoet. Lege plekken vullen bots, en een telefoon kan controller zijn.</p>
       </div>
 
-      <h2 id="games-title" class="section-title" tabindex="-1">Of kies meteen een game</h2>
-      <ul id="games-playable" class="cards" aria-labelledby="games-title"></ul>
+      <form id="join-form" class="hub__kaartje kaartje papier" autocomplete="off" aria-labelledby="join-title">
+        <div class="kaartje__strook" id="join-stamp"></div>
+        <div class="kaartje__lijf">
+          <h2 id="join-title" class="kaartje__kop">Heb je een code?</h2>
+          <p class="muted">Vier letters, van wie de kamer maakte.</p>
+          <div class="code">
+            <label class="visually-hidden" for="join-code">Kamercode</label>
+            <input id="join-code" class="input code__input" type="text" inputmode="text" autocapitalize="characters"
+                   maxlength="4" placeholder="KXQF" spellcheck="false" aria-describedby="join-help">
+            <button class="btn btn--primary" type="submit">Doe mee</button>
+          </div>
+          <p id="join-help" class="muted small">Zonder I, L en O, dus geen gedoe met 1 en 0.</p>
+        </div>
+      </form>
 
-      <h2 id="soon-title" class="section-title section-title--soon">Binnenkort</h2>
-      <ul id="games-soon" class="cards cards--soon" aria-labelledby="soon-title"></ul>
+      <form id="new-form" class="hub__nieuw" aria-labelledby="new-title">
+        <h2 id="new-title" class="visually-hidden">Nieuwe kamer</h2>
+        <div class="field hub__naam">
+          <label for="nickname">Je speelt als</label>
+          <input id="nickname" class="input" type="text" autocomplete="nickname" placeholder="Bijvoorbeeld Timon" spellcheck="false">
+        </div>
+        <fieldset class="modi">
+          <legend class="field__label">Hoe kiezen jullie de spellen?</legend>
+          <label class="modus"><input type="radio" name="party-mode" value="free" checked><span class="modus__naam">Vrij kiezen</span><span class="modus__uitleg">De host kiest elk spel. Iedereen kan een voorkeur doorgeven.</span></label>
+          <label class="modus"><input type="radio" name="party-mode" value="vote"><span class="modus__naam">Stemmen</span><span class="modus__uitleg">Iedereen stemt, het spel met de meeste stemmen gaat door.</span></label>
+          <label class="modus"><input type="radio" name="party-mode" value="random"><span class="modus__naam">Willekeurig</span><span class="modus__uitleg">Na elk spel trekt de arcade een nieuw spel.</span></label>
+          <label class="modus"><input type="radio" name="party-mode" value="tournament"><span class="modus__naam">Toernooi</span><span class="modus__uitleg">3 tot 10 spellen. Wie de meeste wint, is kampioen.</span></label>
+        </fieldset>
+        <button id="party-create" class="btn btn--primary btn--big" type="submit">Maak een kamer</button>
+      </form>
 
-      <footer class="footer muted small">
-        <p>Eigen pixel art en eigen geluiden. Geen cookies, geen tracking. Je bijnaam blijft op dit apparaat.</p>
+      <section class="rek" aria-labelledby="games-title">
+        <div class="rek__kop">
+          <h2 id="games-title" class="rek__titel" tabindex="-1">Of begin meteen met een spel</h2>
+          <span id="games-count" class="panel__count"></span>
+        </div>
+        <div id="games-filter" class="knoppenrij rek__filters" role="group" aria-label="Filter de spellen"></div>
+        <ul id="games-new" class="rek__nieuw" aria-label="Nieuwe spellen"></ul>
+        <ul id="games-playable" class="rek__lijst" aria-labelledby="games-title"></ul>
+        <p id="games-empty" class="muted" hidden>Geen spellen in dit filter.</p>
+      </section>
+
+      <h2 id="soon-title" class="rek__titel">Binnenkort</h2>
+      <ul id="games-soon" class="rek__lijst rek__lijst--soon" aria-labelledby="soon-title"></ul>
+
+      <footer class="voet muted small">
+        <p>Eigen pixel art en eigen geluiden. Geen cookies, geen accounts. Je bijnaam blijft op dit apparaat.</p>
       </footer>
     </section>
 

@@ -14,6 +14,11 @@ import { h } from './core/ui.js';
 import { PAD_MODE } from '../../shared/binary.js';
 import { BTN } from '../../shared/messages.js';
 import { padLayout, labelSize } from './pad-layout.js';
+import { dotText } from './core/dots.js';
+
+// Dot label height per px of labelSize
+// (a wider label shrinks to the max width in pad.css, so it always fits).
+const DOT_HEIGHT = 1;
 
 const DEAD = 0.15; // stick dead zone (fraction of the radius)
 const TAP_MAX_MS = 900; // a touch shorter than this, without moving, is a click (before a long press)
@@ -220,9 +225,17 @@ export function createPadControls(area, spec, sender, { hand = 'right', size = '
 
   // --- Buttons -------------------------------------------------------------------
   function button(b) {
-    const el = h('div', { class: `pc__btn pc__btn--${b.kind}`, 'data-bit': String(b.bit) }, h('span', {}, b.label));
-    if (b.kind === 'answer') el.dataset.answer = b.label;
-    else el.style.fontSize = `${labelSize(b.label, b)}px`;
+    const answer = b.kind === 'answer';
+    // Labels in printer dots (the text stays for screen readers and tests);
+    // the dot height follows labelSize, so every label still fits its button.
+    const label = answer ? h('span', {}, b.label) : h('span', { class: 'pc__label' }, h('span', { class: 'visually-hidden' }, b.label), dotText(b.label, { cls: 'dots--vet' }));
+    const el = h('div', { class: `pc__btn pc__btn--${b.kind}`, 'data-bit': String(b.bit) }, label);
+    if (answer) el.dataset.answer = b.label;
+    else {
+      const size = labelSize(b.label, b);
+      el.style.fontSize = `${size}px`;
+      label.lastChild.style.height = `${Math.round(size * DOT_HEIGHT)}px`;
+    }
     place(el, b);
     const aims = b.kind === 'main' && spec.mode === 'twin';
     let id = null;

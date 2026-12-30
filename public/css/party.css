@@ -1,0 +1,94 @@
+/* Party lobby: how games are chosen, the game card with the vote strip, the
+   lottery ticket of a draw, the game grid (pick, vote, pool), the tournament. */
+.party-mode { display: grid; gap: var(--s-2); }
+.party-mode > * { margin: 0; }
+.party-mode__line { font-size: var(--t-16); }
+.party-mode__row { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.party-mode__row .field { margin: 0; flex: 1 1 160px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; }
+.seg > button { padding: 0 var(--s-3); }
+@media (min-width: 560px) { .seg { display: flex; } }
+
+/* --- The game card -------------------------------------------------------------- */
+.gamecard {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--s-3) var(--s-4); align-items: start;
+  padding: var(--s-3); background: var(--groen-900); border-radius: var(--r-ticket);
+}
+.gamecard__thumb { width: 96px; height: 64px; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 2px; }
+.gamecard__body { display: grid; gap: var(--s-1); min-width: 0; }
+.gamecard__body > * { margin: 0; }
+.gamecard__title { font-size: var(--t-20); font-weight: 800; line-height: var(--lh-tight); }
+.gamecard__tagline { font-size: var(--t-14); max-width: 52ch; }
+.gamecard__meta { font-size: var(--t-14); color: var(--fg); font-weight: 600; }
+.gamecard__warn { color: var(--papier); font-weight: 700; padding-left: var(--s-2); border-left: 3px solid var(--rood); }
+.gamecard__tools { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+@media (min-width: 768px) {
+  .gamecard { grid-template-columns: 144px minmax(0, 1fr); }
+  .gamecard__thumb { width: 144px; height: 96px; }
+}
+
+/* Vote strip: the games with votes, the leader on paper. */
+.stemstrook { grid-column: 1 / -1; display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 2px dashed var(--groen-700); }
+.stemstrook__kop { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--t-14); font-weight: 700; color: var(--fg-2); }
+.stemstrook__lijst { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.stemstrook__lijst li {
+  display: inline-flex; align-items: baseline; gap: var(--s-2); padding: 2px var(--s-2);
+  border: 2px solid var(--groen-700); border-radius: var(--r-ticket); font-size: var(--t-14);
+}
+.stemstrook__lijst li.is-current { background: var(--papier); border-color: var(--papier); color: var(--inkt); }
+.stemstrook__spel { font-weight: 700; }
+.stemstrook__tal { font-variant-numeric: tabular-nums; }
+
+/* --- The lottery ticket of a draw --------------------------------------------------- */
+.lot { --strook: 48px; padding: 0; background: var(--papier); grid-template-columns: var(--strook) minmax(0, 1fr); }
+.lot__lijf { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--s-4); align-items: center; }
+.lot__tekst { display: grid; gap: var(--s-2); min-width: 0; }
+.lot__tekst .gamecard__title { font-size: var(--t-14); color: var(--inkt-2); font-weight: 700; }
+.lot__naam { min-height: 28px; display: flex; align-items: center; overflow: hidden; }
+.lot__dots { --dot-h: 22px; color: var(--inkt); }
+@media (min-width: 768px) { .lot__lijf { grid-template-columns: 144px minmax(0, 1fr); } .lot__dots { --dot-h: 28px; } }
+
+/* --- Game grid: pick, vote, pool ---------------------------------------------------- */
+.game-grid { min-width: 0; }
+.game-grid__head { display: grid; gap: var(--s-2); }
+.game-grid__head > * { margin: 0; }
+.game-grid__bulk { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.picks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+@media (min-width: 560px) { .picks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .lobby--party .picks { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pick {
+  position: relative; width: 100%; height: 100%; display: grid; gap: 2px; align-content: start; justify-items: start;
+  padding: var(--s-2); text-align: left; cursor: pointer; color: var(--fg);
+  background: var(--groen-900); border: 2px solid transparent; border-radius: var(--r-ticket);
+  transition: border-color var(--t-fast) var(--ease);
+}
+.pick:hover { border-color: var(--groen-400); }
+.pick[aria-pressed="true"] { border-color: var(--papier); background: var(--groen-800); }
+.pick--off { border: 2px dashed var(--groen-700); }
+.pick--off .pick__thumb { opacity: 0.45; filter: grayscale(0.6); }
+.pick--current { box-shadow: inset 0 0 0 2px var(--papier); }
+.pick__thumb { width: 100%; height: auto; aspect-ratio: 3 / 2; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 2px; margin-bottom: var(--s-1); }
+.pick__title { font-weight: 700; font-size: var(--t-14); line-height: 1.25; }
+.pick__meta { font-size: var(--t-14); color: var(--fg-2); }
+.pick__now {
+  position: absolute; left: var(--s-3); top: var(--s-3); padding: 0 var(--s-2);
+  background: var(--papier); color: var(--inkt); font-size: var(--t-14); font-weight: 700; border-radius: 2px;
+}
+.pick__check {
+  position: absolute; right: var(--s-3); top: var(--s-3); width: 28px; height: 28px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--papier); color: var(--inkt);
+}
+.pick__votes { display: flex; align-items: center; gap: 2px; margin-top: var(--s-1); flex-wrap: wrap; }
+.player__chip--dot { width: 22px; height: 22px; font-size: 11px; box-shadow: inset 0 0 0 2px rgb(29 26 20 / 0.25); }
+.pick__count { margin-left: var(--s-1); font-size: var(--t-14); font-weight: 700; font-variant-numeric: tabular-nums; }
+.game-grid__hint { max-width: var(--measure); }
+
+/* --- Tournament ------------------------------------------------------------------- */
+.panel--tournament .panel__title { align-items: center; }
+.champion { font-size: var(--t-20); font-weight: 800; padding: var(--s-3) var(--s-4); background: var(--papier); color: var(--inkt); border-radius: var(--r-ticket); }
+.panel--tournament .results th, .panel--tournament .results td { border-bottom-color: var(--groen-700); }
+.panel--tournament .results thead th { color: var(--fg-2); }
+.panel--tournament .results tr.is-me { background: var(--groen-800); }
+.tgames { margin: 0; padding-left: var(--s-6); display: grid; gap: var(--s-1); font-size: var(--t-14); }
+.tgames li { display: flex; justify-content: space-between; gap: var(--s-3); }
+.tgames__winner { font-weight: 700; text-align: right; }

@@ -8,6 +8,8 @@
 // Input per pane: the first player keeps keyboard + mouse (+ its phone and
 // every controller nobody else has); the others only their own phone or the
 // controller they were given in the lobby. The keyboard never goes to a guest.
+import { icon } from './core/icons.js';
+import { initial } from './lobby-bits.js';
 import { getGame, SPLIT_TESTED } from '../../shared/catalog.js';
 import { PLAYER_COLORS } from '../../shared/constants.js';
 import { GameHost, loadGameModule } from './core/gamehost.js';
@@ -124,7 +126,7 @@ export class SplitHost {
     let name = pane.head.querySelector('.split__name');
     if (!name) {
       name = h('span', { class: 'split__name' });
-      pane.head.prepend(h('span', { class: 'player__chip player__chip--small', 'aria-hidden': 'true' }), name);
+      pane.head.prepend(h('span', { class: 'player__chip player__chip--small', 'aria-hidden': 'true' }, initial(player.name)), name);
       if (pane.session !== this.party.main) {
         pane.head.append(h('button', {
           class: 'hud__btn split__leave', type: 'button', 'data-pad': 'no', 'aria-label': `${player.name} stopt`, title: 'Deze speler stopt',
@@ -132,12 +134,14 @@ export class SplitHost {
             const who = pane.session.myPlayer?.name ?? 'Deze speler';
             if (await confirmDialog(`${who} stopt?`, 'Een bot neemt de plek over.', 'Stop')) this.party.remove(pane.session);
           },
-        }, '✕'));
+        }, icon('sluit')));
       }
       if (DEBUG) pane.head.append(h('span', { class: 'split__debug', 'aria-hidden': 'true' }, ''));
     }
-    pane.head.querySelector('.player__chip').dataset.color = String(player.color);
-    name.textContent = `${player.name} · ${colorName}`;
+    const chip = pane.head.querySelector('.player__chip');
+    chip.dataset.color = String(player.color);
+    chip.textContent = initial(player.name);
+    name.textContent = `${player.name}, ${colorName}`;
   }
 
   _labels() {
@@ -145,9 +149,9 @@ export class SplitHost {
     this._count();
   }
 
-  // 👥 n in the HUD: the panes that are there now (a player stopped or came back).
+  // "n op dit scherm" in the HUD: the panes that are there now (a player stopped or came back).
   _count() {
-    const text = `👥 ${this.panes.length}`;
+    const text = `${this.panes.length} op dit scherm`;
     if (this.countEl && this.countEl.textContent !== text) this.countEl.textContent = text;
   }
 
@@ -215,20 +219,21 @@ export class SplitHost {
     const game = getGame(start.game);
     clear(this.root);
     this.pingEl = h('span', { class: 'hud__ping', title: 'Vertraging naar de server' }, '… ms');
-    const muteBtn = h('button', { class: 'hud__btn', type: 'button', 'aria-pressed': String(sfx.isMuted()), onclick: () => sfx.setMuted(!sfx.isMuted()) }, sfx.isMuted() ? '🔇' : '🔊');
-    muteBtn.setAttribute('aria-label', 'Geluid aan/uit');
+    const muteBtn = h('button', { class: 'hud__btn hud__btn--mute', type: 'button', 'aria-pressed': String(sfx.isMuted()), onclick: () => sfx.setMuted(!sfx.isMuted()) }, icon(sfx.isMuted() ? 'geluid-uit' : 'geluid'));
+    muteBtn.setAttribute('aria-label', 'Geluid uit');
     this.cleanups.push(sfx.onMuteChange((m) => {
-      muteBtn.textContent = m ? '🔇' : '🔊';
+      muteBtn.replaceChildren(icon(m ? 'geluid-uit' : 'geluid'));
       muteBtn.setAttribute('aria-pressed', String(m));
     }));
     const musicBtn = h('button', {
       class: 'hud__btn hud__btn--music', type: 'button', 'aria-label': 'Muziek', title: 'Muziek aan/uit',
       'aria-pressed': String(music.isMusicOn()), onclick: () => music.setMusicOn(!music.isMusicOn()),
-    }, '🎵');
+    }, icon('muziek'));
     this.cleanups.push(music.onMusicChange((on) => musicBtn.setAttribute('aria-pressed', String(on))));
     const hud = h('div', { class: 'hud' },
       h('span', { class: 'hud__title' }, game?.title ?? ''),
-      (this.countEl = h('span', { class: 'hud__code', title: 'Spelers op dit scherm' }, '')),
+      h('span', { class: 'hud__code hud__code--tour', title: 'Spelers op dit scherm' }, icon('spelers', 'icon--16'),
+        (this.countEl = h('span', { class: 'hud__count' }, ''))),
       h('span', { class: 'hud__code', 'aria-label': `Kamercode ${main.room?.code ?? ''}` }, main.room?.code ?? ''),
       h('span', { class: 'hud__spacer' }),
       this.pingEl, musicBtn, muteBtn);
@@ -243,7 +248,7 @@ export class SplitHost {
       hud.append(h('button', {
         class: 'hud__btn', type: 'button', 'aria-label': 'Volledig scherm',
         onclick: () => (document.fullscreenElement ? document.exitFullscreen() : this.root.requestFullscreen()).catch(() => {}),
-      }, '⛶'));
+      }, icon('volscherm')));
     }
     const toLobby = async () => {
       if (await confirmDialog('Terug naar de lobby?', 'Het spel stopt voor iedereen.', 'Stop spel')) main.send('toLobby');

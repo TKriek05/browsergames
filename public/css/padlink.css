@@ -1,32 +1,34 @@
 /* Phone as controller on the laptop: the pairing block (lobby + in-game
-   overlay) and the HUD button. Warm yellow on purpose, so it never looks
-   like the cyan/white invite QR for friends. */
+   overlay) and the HUD button. White with a dashed ink edge on purpose, so it
+   never looks like the room ticket (paper yellow) whose QR invites friends. */
 .padlink {
-  display: grid; justify-items: start; gap: 8px; max-width: 420px;
-  padding: 12px 14px; border: 2px dashed var(--yellow); border-radius: var(--radius-sm);
-  background: rgba(255, 225, 77, 0.06);
+  display: grid; justify-items: start; gap: var(--s-2); max-width: 440px;
+  padding: var(--s-4); border: 2px dashed var(--inkt); border-radius: var(--r-ticket);
+  background: var(--wit); --field: var(--wit); --hover: var(--papier-3);
 }
-.padlink__title { margin: 0; font-size: 1rem; color: var(--yellow); }
-.padlink__status { margin: 0; }
-.padlink__status[data-state="on"]::before { content: '● '; color: var(--green); }
-.padlink__status[data-state="lost"]::before { content: '● '; color: var(--yellow); }
-.padlink__warn { margin: 0; font-weight: 600; font-size: 0.9rem; }
-.qr--pad { border: 4px solid var(--yellow); }
-.lobby__qr-title { margin: 0; font-size: 1rem; }
+.padlink > * { margin: 0; }
+.padlink__title { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-16); }
+.padlink__status { font-weight: 600; }
+.padlink__status[data-state="on"]::before { content: '● '; color: var(--p3); }
+.padlink__status[data-state="lost"]::before { content: '○ '; }
+.padlink__warn { font-weight: 600; font-size: var(--t-14); }
+.padlink__warn--stop { padding-left: var(--s-3); border-left: 4px solid var(--rood); }
+.qr--pad { width: 184px; border: 0; }
+.lobby__qr-title { margin: 0; font-size: var(--t-16); }
 
-.btn--pad[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
+.btn--pad[aria-pressed="true"] { background: var(--wit); border-color: var(--inkt); color: var(--inkt); }
 
 .pad-toggle { position: relative; }
 .pad-toggle[data-pad="on"]::after,
 .pad-toggle[data-pad="lost"]::after {
-  content: ''; position: absolute; right: 3px; top: 3px; width: 8px; height: 8px; border-radius: 50%;
-  background: var(--green);
+  content: ''; position: absolute; right: 4px; top: 4px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--groen-300); box-shadow: 0 0 0 2px var(--groen-900);
 }
-.pad-toggle[data-pad="lost"]::after { background: var(--yellow); }
+.pad-toggle[data-pad="lost"]::after { background: transparent; box-shadow: inset 0 0 0 2px var(--papier), 0 0 0 2px var(--groen-900); }
 
-.pad-overlay { width: min(340px, calc(100% - 24px)); padding-top: 12px; }
+.pad-overlay { width: min(360px, calc(100% - 24px)); padding-top: var(--s-4); background: var(--wit); }
 .pad-overlay .padlink { border: 0; padding: 0; background: none; }
-.pad-overlay__close { position: absolute; right: 10px; top: 10px; }
+.pad-overlay__close { position: absolute; right: var(--s-3); top: var(--s-3); }
 
 /* A touch laptop with a paired phone: the phone is the controller. */
 .view--game[data-pad="on"] .touch { display: none; }
@@ -35,7 +37,7 @@
    player's colour, drawn above the game, never in the way of a real click. */
 .vpointer {
   position: fixed; left: 0; top: 0; z-index: 40; width: 22px; height: 28px; pointer-events: none;
-  background: var(--pc, #fff); clip-path: polygon(0 0, 100% 72%, 56% 70%, 74% 100%, 58% 100%, 40% 74%, 0 96%);
+  background: var(--pc, var(--wit)); clip-path: polygon(0 0, 100% 72%, 56% 70%, 74% 100%, 58% 100%, 40% 74%, 0 96%);
   filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
   transition: opacity 0.4s;
 }

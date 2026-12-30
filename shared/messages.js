@@ -137,5 +137,6 @@ export const ERROR_TEXT = Object.freeze({
   SEAT_GONE: 'Deze plek bestaat niet meer.',
 });
 
-// Quick reactions (index is sent over the wire, never free text).
-export const REACTIONS = Object.freeze(['👍', '😂', '😮', '😡', '🎉', '👏', '🤔', '😭']);
+// Quick reactions as short texts (the index is sent over the wire, never free
+// text; still 8 entries, so the wire format did not change). Max 13 characters.
+export const REACTIONS = Object.freeze(['Kom op!', 'Haha', 'Wauw', 'Wacht even', 'Hoera!', 'Goed gespeeld', 'Nog één!', 'Nee hè']);

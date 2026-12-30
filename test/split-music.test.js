@@ -32,7 +32,7 @@ test('unmounting a pane leaves the music on, an ordinary game stops it', async (
   }
 });
 
-test('the 👥 n in the HUD follows the panes: a player stops, another comes back', async () => {
+test('the player count in the HUD follows the panes: a player stops, another comes back', async () => {
   const dom = installFakeDom();
   try {
     const { SplitHost } = await import('../public/js/split-host.js');
@@ -47,10 +47,10 @@ test('the 👥 n in the HUD follows the panes: a player stops, another comes bac
     host._addPane = (s) => host.panes.push(pane(s));
     host._layout = () => {};
     host._sync();
-    assert.equal(host.countEl.textContent, '👥 2', 'c stopped');
+    assert.equal(host.countEl.textContent, '2 op dit scherm', 'c stopped');
     seated = [a, b, c];
     host._sync();
-    assert.equal(host.countEl.textContent, '👥 3', 'c came back after a reload');
+    assert.equal(host.countEl.textContent, '3 op dit scherm', 'c came back after a reload');
   } finally {
     dom.restore();
   }

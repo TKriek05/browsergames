@@ -5,44 +5,50 @@ body[data-view="game"] main { padding: 0; }
 
 .view--game {
   position: fixed; inset: 0; z-index: 10; max-width: none;
-  display: flex; flex-direction: column; background: #05050d;
+  display: flex; flex-direction: column; background: var(--groen-950);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
+/* The game bar: the stall's green strip; the games keep their own look below it. */
 .hud {
-  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-  background: rgba(16, 16, 42, 0.9); border-bottom: 1px solid var(--line);
-  font-size: 0.9rem;
+  display: flex; align-items: center; gap: var(--s-2); min-height: 52px; padding: var(--s-1) var(--s-3);
+  background: var(--groen-900); color: var(--papier); font-size: var(--t-14);
 }
-.hud__title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud__title { font-weight: 800; font-size: var(--t-16); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .hud__code {
-  font-family: var(--mono); letter-spacing: 0.2em; color: var(--cyan);
-  border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px;
+  display: inline-flex; align-items: center; gap: var(--s-1); white-space: nowrap;
+  font-weight: 800; letter-spacing: 0.18em; padding: 2px var(--s-2); border-radius: 2px;
+  background: var(--papier); color: var(--inkt);
 }
+.hud__code--tour { letter-spacing: 0; background: transparent; color: var(--papier); box-shadow: inset 0 0 0 2px var(--groen-700); }
 .hud__spacer { flex: 1; }
-.hud__ping { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.hud__ping { font-size: var(--t-14); color: var(--groen-300); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hud__ping::before {
   content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%;
-  background: var(--muted); vertical-align: 0;
+  background: var(--groen-400); vertical-align: 0;
 }
-.hud__ping[data-quality="good"]::before { background: var(--green); }
-.hud__ping[data-quality="ok"]::before { background: var(--yellow); }
-.hud__ping[data-quality="bad"]::before { background: var(--red); }
+/* Quality also in words (title) and as a shape: good = filled, ok = ring, bad = red. */
+.hud__ping[data-quality="good"]::before { background: var(--groen-300); }
+.hud__ping[data-quality="ok"]::before { background: transparent; box-shadow: inset 0 0 0 2px var(--papier); }
+.hud__ping[data-quality="bad"]::before { background: var(--rood); }
 .hud__btn {
-  min-width: 40px; height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer;
-  background: var(--panel); border: 1px solid var(--line);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1);
+  min-width: 40px; height: 40px; padding: 0 var(--s-2); border-radius: var(--r-btn); cursor: pointer;
+  background: transparent; color: var(--papier); border: 2px solid transparent;
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
-.hud__btn:hover { border-color: var(--cyan); }
-.hud__btn--text { font-weight: 650; font-size: 0.85rem; }
-.hud__btn--music[aria-pressed="false"] { opacity: 0.45; filter: grayscale(1); }
+.hud__btn:hover { background: var(--groen-800); border-color: var(--groen-400); }
+.hud__btn--text { font-weight: 700; font-size: var(--t-14); border-color: var(--groen-700); padding: 0 var(--s-3); }
+.hud__btn--music[aria-pressed="false"], .hud__btn--mute[aria-pressed="true"] { color: var(--groen-400); }
+@media (pointer: coarse) { .hud__btn { min-width: var(--tap); height: var(--tap); } }
 
 .game__stage {
   flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden;
 }
-.game-canvas { outline: none; border-radius: 4px; box-shadow: 0 0 0 1px var(--line), 0 10px 34px rgba(0, 0, 0, 0.45); }
+.game-canvas { outline: none; border-radius: 2px; }
 .game-canvas--pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
 /* 3D games: WebGL canvas with a transparent 2D HUD canvas on top. */
-.game-stack { position: relative; line-height: 0; border-radius: 4px; box-shadow: 0 0 0 1px var(--line), 0 10px 34px rgba(0, 0, 0, 0.45); }
+.game-stack { position: relative; line-height: 0; border-radius: 2px; }
 .game-stack > .game-canvas { box-shadow: none; }
 .game-canvas--hud { position: absolute; left: 0; top: 0; background: transparent; }
 /* Aim games (Kwek Kwek Knal): the crosshair is drawn in the canvas. */
@@ -98,11 +104,16 @@ body[data-view="game"] main { padding: 0; }
 .touch__buttons--arc .touch__btn { position: absolute; pointer-events: auto; }
 .touch__btn.is-down { background: rgba(255, 255, 255, 0.45); color: #1a1a22; text-shadow: none; }
 
-.game__rotate-hint { display: none; margin: 0; padding: 8px 12px; text-align: center; font-size: 0.85rem; color: var(--muted); }
+.game__rotate-hint { display: none; margin: 0; padding: var(--s-2) var(--s-3); font-size: var(--t-14); color: var(--groen-300); background: var(--groen-900); }
 @media (orientation: portrait) and (pointer: coarse) {
   .game__rotate-hint { display: block; }
 }
 
+/* Phone upright: no title or ping, smaller buttons; a second row before anything is cut off. */
 @media (max-width: 520px) {
-  .hud__title { display: none; }
+  .hud { flex-wrap: wrap; row-gap: 0; gap: 2px; padding: 2px var(--s-2); }
+  .hud__title, .hud__ping { display: none; }
+  .hud__code { letter-spacing: 0.1em; }
+  .hud .hud__btn { min-width: 40px; height: 40px; padding: 0 6px; }
+  .hud .hud__btn--text { padding: 0 var(--s-2); }
 }

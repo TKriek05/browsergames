@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#173a2f">
+  <title>Knokkerkiezer – ontwerp Timon's Arcade</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="schermen.css">
+</head>
+<body class="scherm-kiezer">
+<a class="skip-link" href="#main">Naar de inhoud</a>
+<header class="spelbalk">
+  <a class="btn btn--kaal btn--klein kraam__verlaat" href="lobby.html"><svg class="icon icon--16" aria-hidden="true"><use href="icons.svg#terug"/></svg><span class="kraam__verlaat-tekst">Lobby</span></a>
+  <p class="spelbalk__titel"><strong>Kermisknokkers</strong> <span class="zacht">Ronde 1, beste van 3</span></p>
+  <div class="spelbalk__knoppen">
+    <button class="icon-btn" type="button" aria-label="Besturing (H)"><svg class="icon " aria-hidden="true"><use href="icons.svg#toetsen"/></svg></button>
+    <button class="icon-btn" type="button" aria-label="Telefoon als controller"><svg class="icon " aria-hidden="true"><use href="icons.svg#telefoon"/></svg></button>
+    <button class="icon-btn" type="button" aria-label="Geluid" aria-pressed="true"><svg class="icon " aria-hidden="true"><use href="icons.svg#geluid"/></svg></button>
+    <button class="icon-btn" type="button" aria-label="Volledig scherm"><svg class="icon " aria-hidden="true"><use href="icons.svg#volscherm"/></svg></button>
+  </div>
+</header>
+<main id="main" class="kiezer">
+  <div class="kiezer__kop">
+    <h1>Kies je knokker</h1>
+    <p class="kiezer__klok" role="timer" aria-label="Nog 8 seconden"><svg class="dots " viewBox="0 0 23 7" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path d="M1.5 0.5h0M2.5 0.5h0M3.5 0.5h0M0.5 1.5h0M4.5 1.5h0M0.5 2.5h0M3.5 2.5h0M4.5 2.5h0M0.5 3.5h0M2.5 3.5h0M4.5 3.5h0M0.5 4.5h0M1.5 4.5h0M4.5 4.5h0M0.5 5.5h0M4.5 5.5h0M1.5 6.5h0M2.5 6.5h0M3.5 6.5h0M7.5 1.5h0M8.5 1.5h0M7.5 2.5h0M8.5 2.5h0M7.5 4.5h0M8.5 4.5h0M7.5 5.5h0M8.5 5.5h0M13.5 0.5h0M14.5 0.5h0M15.5 0.5h0M12.5 1.5h0M16.5 1.5h0M12.5 2.5h0M15.5 2.5h0M16.5 2.5h0M12.5 3.5h0M14.5 3.5h0M16.5 3.5h0M12.5 4.5h0M13.5 4.5h0M16.5 4.5h0M12.5 5.5h0M16.5 5.5h0M13.5 6.5h0M14.5 6.5h0M15.5 6.5h0M19.5 0.5h0M20.5 0.5h0M21.5 0.5h0M18.5 1.5h0M22.5 1.5h0M18.5 2.5h0M22.5 2.5h0M19.5 3.5h0M20.5 3.5h0M21.5 3.5h0M18.5 4.5h0M22.5 4.5h0M18.5 5.5h0M22.5 5.5h0M19.5 6.5h0M20.5 6.5h0M21.5 6.5h0"/></svg></p>
+  </div>
+  <div class="kiezer__duel">
+    <section class="kiezer__vak kiezer__vak--ik op-papier" aria-label="Jouw keuze">
+      <img class="kiezer__groot" src="knokkers/oma.png" width="240" height="300" alt="">
+      <div>
+        <p class="kiezer__wie"><span class="fiche fiche--klein" data-color="0" aria-hidden="true">T</span>Timon</p>
+        <p class="kiezer__naam">Oma Oliebol</p>
+        <p><strong>Oliebol:</strong> Eet een oliebol en knapt op.</p>
+        <p class="zacht klein">105 leven, iets sterker, iets trager.</p>
+      </div>
+    </section>
+    <p class="kiezer__tegen" aria-hidden="true"><svg class="dots dots--vet" viewBox="0 0 11 7" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path d="M0.5 0.5h0M4.5 0.5h0M0.5 1.5h0M4.5 1.5h0M0.5 2.5h0M4.5 2.5h0M0.5 3.5h0M4.5 3.5h0M0.5 4.5h0M4.5 4.5h0M1.5 5.5h0M3.5 5.5h0M2.5 6.5h0M7.5 0.5h0M8.5 0.5h0M9.5 0.5h0M10.5 0.5h0M6.5 1.5h0M6.5 2.5h0M7.5 3.5h0M8.5 3.5h0M9.5 3.5h0M10.5 4.5h0M10.5 5.5h0M6.5 6.5h0M7.5 6.5h0M8.5 6.5h0M9.5 6.5h0"/></svg></p>
+    <section class="kiezer__vak" aria-label="Sanne">
+      <div>
+        <p class="kiezer__wie"><span class="fiche fiche--klein" data-color="1" aria-hidden="true">S</span>Sanne</p>
+        <p class="kiezer__naam zacht">Kiest nog</p>
+      </div>
+    </section>
+  </div>
+  <ul class="kiezer__rooster" aria-label="Knokkers"><li><button class="knokker" type="button" aria-pressed="false">
+    <img class="knokker__beeld" src="knokkers/ringo.png" width="240" height="300" alt="">
+    <span class="knokker__naam">Ringo Ringwerper</span>
+    <span class="knokker__streek">Werpring</span>
+    <span class="knokker__ander" title="Sanne kijkt hier"><span class="fiche fiche--klein" data-color="1" aria-hidden="true">S</span><span class="visually-hidden">Sanne kijkt naar deze knokker</span></span>
+  </button></li><li><button class="knokker" type="button" aria-pressed="false">
+    <img class="knokker__beeld" src="knokkers/kees.png" width="240" height="300" alt="">
+    <span class="knokker__naam">Kees Kanonskogel</span>
+    <span class="knokker__streek">Kanonsprong</span>
+    
+  </button></li><li><button class="knokker" type="button" aria-pressed="false">
+    <img class="knokker__beeld" src="knokkers/zwier.png" width="240" height="300" alt="">
+    <span class="knokker__naam">Zwier Zweefmolen</span>
+    <span class="knokker__streek">Draaimolen</span>
+    
+  </button></li><li><button class="knokker" type="button" aria-pressed="false">
+    <img class="knokker__beeld" src="knokkers/mirella.png" width="240" height="300" alt="">
+    <span class="knokker__naam">Madame Mirella</span>
+    <span class="knokker__streek">Glazen bol</span>
+    
+  </button></li><li><button class="knokker" type="button" aria-pressed="false">
+    <img class="knokker__beeld" src="knokkers/gerrit.png" width="240" height="300" alt="">
+    <span class="knokker__naam">Gerrit Grijper</span>
+    <span class="knokker__streek">Grijpklauw</span>
+    
+  </button></li><li><button class="knokker" type="button" aria-pressed="false">
+    <img class="knokker__beeld" src="knokkers/suus.png" width="240" height="300" alt="">
+    <span class="knokker__naam">Suus Suikerspin</span>
+    <span class="knokker__streek">Plakwolk</span>
+    
+  </button></li><li><button class="knokker" type="button" aria-pressed="false">
+    <img class="knokker__beeld" src="knokkers/goos.png" width="240" height="300" alt="">
+    <span class="knokker__naam">Goos Goochelaar</span>
+    <span class="knokker__streek">Verdwijntruc</span>
+    
+  </button></li><li><button class="knokker" type="button" aria-pressed="true">
+    <img class="knokker__beeld" src="knokkers/oma.png" width="240" height="300" alt="">
+    <span class="knokker__naam">Oma Oliebol</span>
+    <span class="knokker__streek">Oliebol</span>
+    
+  </button></li><li><button class="knokker" type="button" aria-pressed="false">
+    <img class="knokker__beeld" src="knokkers/vonk.png" width="240" height="300" alt="">
+    <span class="knokker__naam">Vonk Vuurpijl</span>
+    <span class="knokker__streek">Vuurpijl</span>
+    
+  </button></li><li><button class="knokker" type="button" aria-pressed="false">
+    <img class="knokker__beeld" src="knokkers/henk.png" width="240" height="300" alt="">
+    <span class="knokker__naam">Henk Hamer</span>
+    <span class="knokker__streek">Mokerslag</span>
+    
+  </button></li></ul>
+  <div class="kiezer__actie">
+    <p class="zacht klein">Pijltjes of stick om te kiezen, A of Enter om vast te zetten.</p>
+    <button class="btn btn--actie btn--groot" type="button">Kies Oma Oliebol</button>
+  </div>
+</main>
+</body>
+</html>

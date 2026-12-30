@@ -318,10 +318,10 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, b
     if (pads.connected === seen) return;
     seen = pads.connected;
     if (pane) return; // the nav of the page says it
-    if (seen) toast(`🎮 ${pads.name} verbonden. ${padLabel('A', pads.kind).text} = kiezen, ${padLabel('B', pads.kind).text} = terug.`, { type: 'ok' });
+    if (seen) toast(`${pads.name} verbonden. ${padLabel('A', pads.kind).text} = kiezen, ${padLabel('B', pads.kind).text} = terug.`, { type: 'ok' });
     else {
       delete document.body.dataset.input;
-      toast('🎮 Controller weg.');
+      toast('Controller weg.');
     }
   });
   const poll = () => pads.poll();
@@ -360,7 +360,7 @@ export function gamepadBlock(pads = gamepads) {
       ...options.map(([v, text]) => h('option', { value: String(v), selected: String(v) === String(value) }, text))));
   const list = pads.list();
   return h('section', { class: 'gp-block', 'aria-labelledby': 'gp-title' },
-    h('h4', { id: 'gp-title', class: 'ctl-block__title' }, `🎮 ${pads.name}`),
+    h('h3', { id: 'gp-title', class: 'ctl-block__title' }, `Controller: ${pads.name}`),
     list.length > 1 ? select('index', 'Welke controller', [[-1, 'De laatst gebruikte'], ...list.map((p, i) => [p.index, `${i + 1}. ${p.id.replace(/\s*\(.*$/, '').slice(0, 40) || 'Controller'}`])], pads.chosen, (v) => pads.choose(Number(v))) : null,
     select('sens', 'Kijksnelheid', Object.entries(SENS_LABELS), pads.settings.sens, (v) => pads.set('sens', v)),
     select('dead', 'Dode zone', Object.entries(DEAD_LABELS), pads.settings.dead, (v) => pads.set('dead', v)),

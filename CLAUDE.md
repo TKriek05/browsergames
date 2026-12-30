@@ -153,8 +153,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   (38–62 % van de breedte), tikdoelen ≥ 56 px (hoofdactie ≥ 72), ≥ 12 px ertussen; linkshandig spiegelt, drie knopgroottes
   (`local 'padSettings'`, ook de snelheid van pijltje en kijken). Labels max. 7 tekens, `labelSize` maakt ze passend. Twin: slepen rechts = kijken/richten, ook vanaf de vuurknop. Trackpad: slepen (versneld) = pijltje,
   tik = klik, lang drukken = rechterknop (alleen als de game BTN.B heeft), hoofdknop vasthouden + slepen = slepen.
-- Laptop: koppelblok in `public/js/pad-link.js` (geel, "niet doorsturen", anders dan de uitnodigings-QR), HUD-knop
-  📱 in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
+- Laptop: koppelblok in `public/js/pad-link.js` (wit met inkt-stippelrand, "niet doorsturen" met rode streep, anders dan het gele kamerkaartje met de uitnodigings-QR), HUD-knop
+  met telefoonicoon in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
 - Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Kermisknokkers, Krochtkruipers, Spetterveld, Tuimelrace, Vier op een rij,
   Quizkoorts, Mijnenveger, linkshandig).
 
@@ -273,7 +273,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   Tank Tumult = legerterreinen per arena (`public/games/tanks/theme.js`), bordspellen = hout/vilt/papier/karton.
 - Bordspellen: gebruik de oppervlakken uit `public/games/board/draw.js` (`woodTable`, `woodSquare`, `boardFrame`,
   `feltTable`, `dropShadow`) in plaats van een donkere achtergrond met glow.
-- De site zelf (hub, lobby, zijpaneel) houdt de Timon's Arcade-huisstijl.
+- De site zelf (hub, lobby, zijpaneel, overlays, /pad) houdt de huisstijl "de kaartjeskraam" (`docs/ontwerp-ui/`): tokens in `base.css`, iconen uit `core/icons.js`, puntjestekst uit `core/dots.js`, papier = klasse `papier`, rood alleen voor de ene actie. Geen emoji als icoon.
 - **Pixel of scherp:** pixel-art alleen waar het de stijl is (Neon Tikkertje, Kwek Kwek Knal, Ruimtegolf).
   Alle andere games gebruiken `meta.pixelated: false`: 3D op schermresolutie met anti-aliasing, 2D met
   vectorvormen, `drawText` uit `core/hudtext.js` (gewone letter, zelfde aanroep als de pixelfont),

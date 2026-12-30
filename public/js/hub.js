@@ -2,15 +2,16 @@
 // between hub, lobby, game and message views. One page, one WebSocket.
 import { ROOM_CODE_PATTERN, ROOM_CODE_ALPHABET, NAME_MAX_LENGTH } from '../../shared/constants.js';
 import { ERR, ERROR_TEXT, CLOSE } from '../../shared/messages.js';
-import { CATALOG, getGame } from '../../shared/catalog.js';
+import { getGame } from '../../shared/catalog.js';
 import { sanitizeName } from '../../shared/names.js';
 import { Session } from './core/session.js';
 import { GameHost, loadGameModule } from './core/gamehost.js';
 import { h, $, clear, toast, dialog } from './core/ui.js';
 import { local } from './core/storage.js';
 import * as sfx from './core/audio.js';
-import { drawText, measureText } from './core/pixelfont.js';
-import { drawThumb } from './thumbs.js';
+import { dotText } from './core/dots.js';
+import { icon } from './core/icons.js';
+import { renderRack } from './hub-rack.js';
 import { Lobby } from './lobby.js';
 import { isTouchDevice } from './core/input.js';
 import * as stats from './core/stats.js';
@@ -256,7 +257,7 @@ session.on('outdated', () => {
 // ---------------------------------------------------------------------------
 function showOverlay(title, text, actions = []) {
   clear(overlay);
-  overlay.append(h('div', { class: 'overlay__box', role: 'alertdialog', 'aria-live': 'assertive', 'aria-labelledby': 'ov-title' },
+  overlay.append(h('div', { class: 'overlay__box papier', role: 'alertdialog', 'aria-live': 'assertive', 'aria-labelledby': 'ov-title' },
     h('div', { class: 'spinner', 'aria-hidden': 'true', hidden: actions.length > 0 }),
     h('h2', { id: 'ov-title' }, title),
     h('p', {}, text),
@@ -308,13 +309,7 @@ session.on('status', ({ status, code, reconnected }) => {
 // Hub rendering
 // ---------------------------------------------------------------------------
 function drawLogo() {
-  const canvas = $('#logo');
-  if (!canvas) return;
-  const text = "TIMON'S ARCADE";
-  canvas.width = measureText(text) + 4;
-  canvas.height = 11;
-  const ctx = canvas.getContext('2d');
-  drawText(ctx, text, 2, 2, { color: '#3ef0ff', shadow: '#ff3ea5' });
+  $('#logo')?.replaceChildren(dotText("Timon's Arcade", { cls: 'dots--vet' }));
 }
 
 function renderHub() {
@@ -346,29 +341,29 @@ function renderHub() {
     joinRoom(code);
   });
 
-  $('#party-free').addEventListener('click', () => {
-    lobby.party.openOnJoin = 'pick'; // the host starts by choosing a game
-    createRoom(null, false, 'free');
+  // New room: the four ways of choosing games (radio), one action.
+  const modeForm = $('#new-form');
+  const lastMode = local.get('partyMode', 'free');
+  const radio = modeForm.querySelector(`input[value="${CSS.escape(String(lastMode))}"]`);
+  if (radio) radio.checked = true;
+  // Enter in the name field must not create a room by surprise.
+  $('#nickname').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+  modeForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const mode = new FormData(modeForm).get('party-mode') ?? 'free';
+    local.set('partyMode', mode);
+    if (mode === 'free') lobby.party.openOnJoin = 'pick'; // the host starts by choosing a game
+    else if (mode === 'vote') lobby.party.openOnJoin = 'vote';
+    createRoom(null, false, mode);
   });
-  $('#party-vote').addEventListener('click', () => {
-    lobby.party.openOnJoin = 'vote';
-    createRoom(null, false, 'vote');
-  });
-  $('#party-random').addEventListener('click', () => createRoom(null, false, 'random'));
-  $('#party-tournament').addEventListener('click', () => createRoom(null, false, 'tournament'));
 
-  const games = Object.values(CATALOG).sort((a, b) => Number(b.available) - Number(a.available) || a.phase - b.phase);
-  const playable = $('#games-playable');
-  const soon = $('#games-soon');
-  for (const game of games) (game.available ? playable : soon).append(gameCard(game));
-  // Nothing left to announce: hide the empty "Binnenkort" section.
-  const nothingSoon = !soon.children.length;
-  soon.hidden = nothingSoon;
-  $('#soon-title').hidden = nothingSoon;
+  $('#join-stamp').append(dotText('Kamer', { vertical: true }));
+
+  renderRack({ createRoom });
 
   const mute = $('#mute');
   const syncMute = (m) => {
-    mute.textContent = m ? '🔇' : '🔊';
+    mute.replaceChildren(icon(m ? 'geluid-uit' : 'geluid'));
     mute.setAttribute('aria-pressed', String(m));
   };
   syncMute(sfx.isMuted());
@@ -376,29 +371,6 @@ function renderHub() {
   sfx.onMuteChange(syncMute);
 }
 
-function gameCard(game) {
-  const thumb = h('canvas', { class: 'card__thumb', 'aria-hidden': 'true' });
-  drawThumb(thumb, game.id);
-  const players = game.min === game.max ? `${game.max} spelers` : `${Math.max(1, game.min)}–${game.max} spelers`;
-  const meta = h('ul', { class: 'card__meta' },
-    h('li', {}, players),
-    game.bots ? h('li', {}, 'Bots') : null,
-    !game.available ? h('li', { class: 'card__soon' }, game.phase <= 4 ? `Fase ${game.phase}` : 'Extra') : null);
-  const actions = game.available
-    ? h('div', { class: 'card__actions' },
-      h('button', { class: 'btn btn--primary', type: 'button', onclick: () => createRoom(game.id) }, 'Maak kamer'),
-      game.bots ? h('button', { class: 'btn', type: 'button', onclick: () => createRoom(game.id, true), 'aria-label': `${game.title} solo tegen bots` }, 'Solo') : null)
-    : h('p', { class: 'card__coming muted small' }, 'Binnenkort speelbaar');
-  return h('li', { class: `card ${game.available ? '' : 'card--soon'}` },
-    thumb,
-    h('div', { class: 'card__body' },
-      h('h3', { class: 'card__title' }, game.title),
-      h('p', { class: 'card__tagline' }, game.tagline),
-      meta,
-      actions));
-}
-
-// Opened an invite link without a saved nickname: ask for it inline.
 function showInvite(code) {
   const input = h('input', {
     id: 'invite-name', class: 'input input--big', maxlength: String(NAME_MAX_LENGTH), autocomplete: 'nickname',
@@ -418,12 +390,14 @@ function showInvite(code) {
   h('label', { for: 'invite-name' }, 'Bijnaam'),
   h('div', { class: 'invite__row' }, input, h('button', { class: 'btn btn--primary', type: 'submit' }, 'Doe mee')));
   clear(views.message);
-  views.message.append(h('div', { class: 'message panel' },
-    h('p', { class: 'eyebrow' }, 'Uitnodiging'),
-    h('h2', { class: 'message__title' }, `Kamer ${code}`),
-    h('p', { class: 'message__text' }, 'Vul een bijnaam in en je zit meteen in de lobby.'),
-    form,
-    h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => goHub() }, 'Naar de arcade')));
+  views.message.append(h('div', { class: 'message invite-kaart kaartje papier' },
+    h('div', { class: 'kaartje__strook' }, dotText('Kamer', { vertical: true })),
+    h('div', { class: 'kaartje__lijf' },
+      h('h2', { class: 'message__title' }, 'Je bent uitgenodigd'),
+      dotText(code, { label: `Kamer ${code.split('').join(' ')}`, cls: 'invite-kaart__code' }),
+      h('p', { class: 'message__text' }, 'Vul een bijnaam in en je zit meteen in de lobby.'),
+      form,
+      h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => goHub() }, 'Naar de arcade'))));
   show('message', { focus: false });
   input.focus();
 }

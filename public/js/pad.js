@@ -12,6 +12,9 @@ import { session as store, local } from './core/storage.js';
 import { createPadControls, PAD_SPEEDS } from './pad-controls.js';
 import { createPadSender } from './pad-sender.js';
 import { PAD_SIZES } from './pad-layout.js';
+import { icon } from './core/icons.js';
+import { dotText } from './core/dots.js';
+import { initial } from './lobby-bits.js';
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 const RESUME_KEY = 'padResume';
@@ -57,7 +60,7 @@ function pairRequest() {
   } else if (typeof resume === 'string') {
     net.send(C2S.PAD_PAIR, { resume });
   } else {
-    stop('Geen koppelcode', 'Open de controller door de QR-code op je scherm te scannen (knop 📱 Telefoon als controller).');
+    stop('Geen koppelcode', 'Open de controller door de QR-code op je scherm te scannen (knop ‘Telefoon als controller’ in de lobby).');
   }
 }
 
@@ -128,13 +131,16 @@ function renderHead() {
 }
 
 function buildHead() {
+  const game = info ? getGame(info.game) : null;
   return h('header', { class: 'pad__head' },
-    h('span', { class: 'pad__chip', 'data-color': String(info?.color ?? 0), 'aria-hidden': 'true' }),
-    h('span', { class: 'pad__name' }, info?.name ?? ''),
+    info ? h('span', { class: 'pad__chip', 'data-color': String(info.color ?? 0), 'aria-hidden': 'true' }, initial(info.name)) : null,
+    h('span', { class: 'pad__who' },
+      h('span', { class: 'pad__name' }, info?.name ?? ''),
+      game && info?.phase === 'playing' ? h('span', { class: 'pad__game' }, game.title) : null),
     h('span', { class: 'pad__rtt', title: 'Verbinding', 'aria-hidden': 'true' }),
     h('span', { class: 'pad__spacer' }),
-    info?.phase === 'playing' ? h('button', { class: 'btn btn--small', type: 'button', 'aria-label': 'Instellingen en uitleg', title: 'Instellingen en uitleg', onclick: openSettings }, '⚙') : null,
-    document.fullscreenEnabled ? h('button', { class: 'btn btn--small', type: 'button', 'aria-label': 'Volledig scherm', title: 'Volledig scherm', onclick: fullscreen }, '⛶') : null,
+    info?.phase === 'playing' ? h('button', { class: 'btn btn--small', type: 'button', 'aria-label': 'Instellingen en uitleg', title: 'Instellingen en uitleg', onclick: openSettings }, icon('instellingen')) : null,
+    document.fullscreenEnabled ? h('button', { class: 'btn btn--small', type: 'button', 'aria-label': 'Volledig scherm', title: 'Volledig scherm', onclick: fullscreen }, icon('volscherm')) : null,
     h('button', { class: 'btn btn--small', type: 'button', onclick: askStop }, 'Stoppen'));
 }
 
@@ -154,21 +160,13 @@ function render() {
     root.append(h('p', { class: 'pad__message' }, 'Verbinding kwijt. Opnieuw verbinden…'));
   } else if (info.phase === 'watching') {
     screen = 'watching';
-    root.append(h('div', { class: 'pad__message' },
-      h('p', { class: 'pad__big' }, 'Je kijkt mee: kijk naar het scherm'),
-      h('p', { class: 'muted' }, game?.title ?? ''),
-      h('p', { class: 'muted small' }, 'Doe je het volgende potje mee, dan verschijnen hier je knoppen.')));
+    root.append(pairedTicket(game, 'Je kijkt mee: kijk naar het scherm', 'Doe je het volgende potje mee, dan verschijnen hier je knoppen.'));
   } else if (info.phase !== 'playing') {
     screen = 'lobby';
-    root.append(h('div', { class: 'pad__message' },
-      h('p', { class: 'pad__big' }, 'In de lobby: kijk naar het scherm'),
-      h('p', { class: 'muted' }, game ? `Volgende game: ${game.title}.` : ''),
-      h('p', { class: 'muted small' }, 'Zodra het spel begint, verschijnen hier je knoppen.')));
+    root.append(pairedTicket(game, 'In de lobby: kijk naar het scherm', 'Zodra het spel begint, verschijnen hier je knoppen. Deze telefoon is alleen knoppen: je ziet het spel op het scherm.'));
   } else if (!pad) {
     screen = 'screen-only';
-    root.append(h('div', { class: 'pad__message' },
-      h('p', { class: 'pad__big' }, 'Dit spel speel je op het scherm'),
-      h('p', { class: 'muted' }, game?.title ?? '')));
+    root.append(pairedTicket(game, 'Dit spel speel je op het scherm', ''));
   } else {
     screen = 'pad';
     const area = h('div', { class: 'pad__area', 'data-color': String(info.color) });
@@ -178,6 +176,18 @@ function render() {
   }
   if (screen !== 'pad') sender.stop();
   root.dataset.screen = screen;
+}
+
+// The pairing ticket between games: who this phone belongs to, what is next
+// and what the phone does. Never game content.
+function pairedTicket(game, big, text) {
+  return h('section', { class: 'pad__message pad__kaartje kaartje papier', 'aria-label': 'Koppeling' },
+    h('div', { class: 'kaartje__strook' }, dotText('Pad', { vertical: true })),
+    h('div', { class: 'kaartje__lijf' },
+      h('p', { class: 'pad__gekoppeld' }, `Gekoppeld met ${info?.name ?? ''}`),
+      h('p', { class: 'pad__big' }, big),
+      game ? h('p', { class: 'pad__volgend' }, info?.phase === 'playing' ? game.title : `Volgend spel: ${game.title}`) : null,
+      text ? h('p', { class: 'small pad__uitleg' }, text) : null));
 }
 
 // Settings (left-handed, button size) and help, in a small dialog.
@@ -209,7 +219,7 @@ function choice(name, value, options, onPick) {
 function openSettings() {
   const pad = info ? phonePad(info.game) : null;
   closeSettings();
-  const dialog = h('dialog', { class: 'pad__settings', 'aria-label': 'Instellingen en uitleg' },
+  const dialog = h('dialog', { class: 'pad__settings papier', 'aria-label': 'Instellingen en uitleg' },
     h('h2', {}, 'Instellingen'),
     choice('Hand', settings.hand, [['right', 'Rechtshandig'], ['left', 'Linkshandig']], (v) => { settings.hand = v; }),
     choice('Knoppen', settings.size, [['S', 'Klein'], ['M', 'Normaal'], ['L', 'Groot']], (v) => { settings.size = v; }),

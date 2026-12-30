@@ -32,6 +32,8 @@ const G = {
   '_': [0, 0, 0, 0, 0, 0, 0x1f], '"': [0x0a, 0x0a, 0, 0, 0, 0, 0], '×': [0, 0x11, 0x0a, 0x04, 0x0a, 0x11, 0],
 };
 
+// The glyph table, also drawn as printer dots on the site (dots.js).
+export const GLYPHS = G;
 export const GLYPH_W = 5;
 export const GLYPH_H = 7;
 const ADVANCE = 6; // 5 px glyph + 1 px spacing
