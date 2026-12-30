@@ -31,6 +31,10 @@ export const PADS = Object.freeze({
     b('SLA', BTN.A), b('SPRING', BTN.X), b('SPECIAAL', BTN.B),
     b('SMASH', BTN.R), b('SCHILD', BTN.Y), b('GRIJP', BTN.L),
   ]),
+  duel: pad([
+    b('LICHT', BTN.A), b('ZWAAR', BTN.B), b('SPECIAAL', BTN.L),
+    b('SPRING', BTN.X), b('BLOK', BTN.Y),
+  ]),
   invaders: pad([b('VUUR', BTN.A)]),
   dogfight: pad([b('VUUR', BTN.A), b('ROL', BTN.B), b('RAKET', BTN.X)]),
   // Phase 2: aiming or a second stick.

@@ -359,6 +359,25 @@ const DRAW = {
     R(ctx, 35, 13, 1, 2, C.white); R(ctx, 35, 18, 1, 2, C.white); R(ctx, 36, 16, 3, 1, C.white);
     R(ctx, 40, 19, 5, 4, '#3ec5ff'); R(ctx, 41, 16, 4, 3, '#f0b894'); R(ctx, 41, 18, 4, 2, '#f6f3ea'); R(ctx, 41, 14, 5, 2, '#3ec5ff'); R(ctx, 43, 12, 3, 2, '#3ec5ff'); R(ctx, 45, 11, 2, 1, '#3ec5ff');
   },
+  duel(ctx) {
+    // Dusk on the fairground: a big wheel, two life bars, a kick meets a mallet.
+    for (let y = 0; y < 26; y++) R(ctx, 0, y, 48, 1, y < 8 ? '#2a2c5c' : y < 16 ? '#6a3f78' : '#e0785a');
+    disc(ctx, 12, 12, 8, '#3a2350'); disc(ctx, 12, 12, 7, '#6a3f78');
+    for (const [x, y] of [[12, 4], [20, 12], [12, 20], [4, 12], [18, 6], [6, 18], [18, 18], [6, 6]]) R(ctx, x, y, 1, 1, '#ffd23e');
+    R(ctx, 0, 26, 48, 6, '#8c6f5a'); R(ctx, 0, 26, 48, 1, '#b39176');
+    R(ctx, 2, 2, 18, 2, '#ffd23e'); R(ctx, 28, 2, 18, 2, '#ffd23e'); R(ctx, 28, 2, 7, 2, '#ff5a5a');
+    // Left: striped shirt, kicking.
+    R(ctx, 15, 14, 4, 6, '#d8333f'); R(ctx, 15, 16, 4, 1, '#fff4e6'); R(ctx, 15, 18, 4, 1, '#fff4e6');
+    disc(ctx, 17, 12, 2, '#f1c49a'); R(ctx, 15, 9, 5, 2, '#3b2f2a');
+    R(ctx, 15, 20, 2, 6, '#2f3b5c'); R(ctx, 18, 19, 7, 2, '#2f3b5c'); R(ctx, 25, 19, 2, 2, '#2a2220');
+    // Right: the mallet man in his vest, swinging.
+    R(ctx, 31, 14, 5, 7, '#f4f1ea'); R(ctx, 31, 17, 5, 1, '#d8333f');
+    disc(ctx, 33, 12, 2, '#e3a982'); R(ctx, 31, 12, 2, 1, '#2a1d16');
+    R(ctx, 31, 21, 2, 5, '#3d2f28'); R(ctx, 34, 21, 2, 5, '#3d2f28');
+    R(ctx, 35, 8, 1, 7, '#a0703f'); R(ctx, 33, 5, 6, 4, '#7a4f2a');
+    // The spark where they meet.
+    R(ctx, 27, 17, 3, 1, C.white); R(ctx, 28, 16, 1, 3, C.white); R(ctx, 26, 15, 1, 1, '#ffd23e'); R(ctx, 30, 19, 1, 1, '#ffd23e');
+  },
 };
 
 export function drawThumb(canvas, gameId) {

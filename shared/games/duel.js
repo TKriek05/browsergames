@@ -88,7 +88,7 @@ const scaled = (m, F) => {
 
 // A roster entry → the full fighter the engine reads.
 export function buildFighter(def, index) {
-  const F = { ...STAT_DEFAULTS, ...def.stats, id: def.id, name: def.name, line: def.line, index };
+  const F = { ...STAT_DEFAULTS, ...def.stats, id: def.id, name: def.name, move: def.move, line: def.line, index };
   F.moves = [];
   for (const [act, m] of Object.entries(NORMALS)) {
     const own = def.moves?.[act];

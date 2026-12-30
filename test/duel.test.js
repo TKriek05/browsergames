@@ -1,0 +1,251 @@
+// Kermisknokkers: roster, shared physics, the server's hits and specials,
+// rounds, picking, and the snapshot as the client reads it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import duel from '../server/games/duel.js';
+import { DUEL, ACT, FIGHTERS, ROSTER, SPECIAL_KINDS, blocks, LVL, viewTimeToAim, aimToViewTime } from '../shared/games/duel.js';
+import { createFighter, stepFighter, placeFighter, copyFighter, STATE_KEYS } from '../shared/physics/duel.js';
+import { BTN } from '../shared/messages.js';
+import { ByteWriter, ByteReader } from '../shared/binary.js';
+import { ARCADE_PHASE } from '../shared/games/arcade.js';
+import { playMatch } from '../tools/duel/sim.js';
+import { decode } from '../public/games/duel/client.js';
+import { LOOKS } from '../public/games/duel/looks.js';
+
+const idx = (id) => FIGHTERS.findIndex((f) => f.id === id);
+const DT = 1 / 30;
+
+// --- A game with two humans whose inputs the test sends -------------------------------
+function makeGame(a, b, { gap = 1.2 } = {}) {
+  const players = [0, 1].map((slot) => ({ id: `p${slot}`, name: `P${slot}`, slot, color: slot, isBot: false, connected: true, role: 'player' }));
+  let now = 1000;
+  const events = [];
+  const room = {
+    settings: {}, gamePlayers: () => players, now: () => now, sendTo() {},
+    emit: (e, d) => events.push({ e, ...d }), endGame: () => {},
+  };
+  const game = duel.create(room, { seed: 7 });
+  game.ents[0].fighter = idx(a);
+  game.ents[1].fighter = idx(b);
+  game._placeAll();
+  game.phase = ARCADE_PHASE.PLAY;
+  game.onStart();
+  placeFighter(game.ents[0].s, -gap / 2, 1);
+  placeFighter(game.ents[1].s, gap / 2, -1);
+  const seq = [0, 0];
+  // inputs: [[ax, ay, buttons], [ax, ay, buttons]] for one tick.
+  const tick = (inputs = [[0, 0, 0], [0, 0, 0]]) => {
+    now += DT * 1000;
+    for (const i of [0, 1]) {
+      const [ax, ay, buttons] = inputs[i] ?? [0, 0, 0];
+      seq[i] = (seq[i] + 1) & 0xffff;
+      game.onInput(players[i], { seq: seq[i], ax, ay, buttons, aim: viewTimeToAim(now) });
+    }
+    game.tick(DT);
+  };
+  const run = (n, inputs) => { for (let i = 0; i < n; i++) tick(typeof inputs === 'function' ? inputs(i) : inputs); };
+  return { game, A: game.ents[0], B: game.ents[1], tick, run, events };
+}
+const press = (b) => (i) => [i === 0 ? [0, 0, b] : [0, 0, 0], [0, 0, 0]];
+
+test('roster: ten characters with own names and one special each', () => {
+  assert.equal(FIGHTERS.length, 10);
+  assert.equal(new Set(FIGHTERS.map((f) => f.id)).size, 10);
+  assert.equal(new Set(FIGHTERS.map((f) => f.name)).size, 10);
+  const signature = new Set();
+  for (const F of FIGHTERS) {
+    assert.ok(SPECIAL_KINDS.includes(F.special.kind), `${F.id}: unknown special ${F.special.kind}`);
+    assert.ok(F.move && F.line.length <= 34, `${F.id}: move name and a short line`);
+    assert.ok(F.hp >= 90 && F.hp <= 110, `${F.id}: hp`);
+    const sh = F.special.shot;
+    signature.add(`${F.special.kind}:${sh ? `${sh.slow > 0}${sh.area > 0}${sh.grav > 0}` : ''}`);
+  }
+  assert.equal(signature.size, 10, 'every special has its own property');
+  assert.deepEqual(LOOKS.map((l) => l.id), ROSTER.map((r) => r.id), 'looks.js in roster order');
+});
+
+test('shared physics uses no randomness or trigonometry', () => {
+  for (const f of ['shared/physics/duel.js', 'shared/games/duel.js', 'shared/games/duel-roster.js']) {
+    const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+    assert.ok(!/Math\.(random|sin|cos|tan|atan|atan2|pow|exp|log|hypot)\b/.test(src), f);
+  }
+});
+
+test('physics: deterministic, exact on 1/256, inside the fences', () => {
+  let r = 12345;
+  const rnd = () => ((r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const inputs = Array.from({ length: 900 }, () => [Math.round(rnd() * 2 - 1), Math.round(rnd() * 2 - 1), rnd() < 0.3 ? 1 << Math.floor(rnd() * 5) : 0]);
+  const bits = [BTN.A, BTN.B, BTN.X, BTN.Y, BTN.L];
+  for (const F of FIGHTERS) {
+    const runOnce = () => {
+      const s = createFighter();
+      placeFighter(s, -2, 1);
+      for (const [ax, ay, b] of inputs) {
+        stepFighter(s, F, ax, ay, b ? bits[Math.log2(b)] : 0, 2);
+        for (const k of ['x', 'y', 'vx', 'vy']) assert.ok(Number.isInteger(s[k] * 256), `${F.id}: ${k} on 1/256`);
+        assert.ok(Math.abs(s.x) <= DUEL.WALL - DUEL.HW && s.y >= 0, `${F.id}: inside`);
+      }
+      return s;
+    };
+    assert.deepEqual(runOnce(), runOnce(), F.id);
+  }
+  const a = createFighter();
+  const b = createFighter();
+  a.x = 1.5;
+  a.act = ACT.HP;
+  copyFighter(b, a);
+  assert.deepEqual(b, a);
+  assert.deepEqual(STATE_KEYS, Object.keys(a));
+});
+
+test('view time survives the aim field', () => {
+  const now = 123_456_789;
+  for (const back of [0, 100, 349]) assert.equal(aimToViewTime(viewTimeToAim(now - back), now), now - back);
+});
+
+test('a light punch hits, a block stops it, a sweep goes under a standing block', () => {
+  let g = makeGame('ringo', 'ringo');
+  g.run(12, press(BTN.A));
+  assert.equal(g.B.hp, FIGHTERS[idx('ringo')].hp - 5);
+  assert.ok(g.events.some((e) => e.e === 'hit'));
+
+  g = makeGame('ringo', 'ringo');
+  g.run(14, (i) => [[0, 0, i === 0 ? BTN.A : 0], [0, 0, BTN.Y]]);
+  assert.equal(g.B.hp, FIGHTERS[idx('ringo')].hp, 'blocked');
+
+  g = makeGame('ringo', 'ringo');
+  g.run(16, (i) => [[0, 1, i === 0 ? BTN.B : 0], [0, 0, BTN.Y]]);
+  assert.ok(g.B.hp < 100, 'a low sweep beats a standing block');
+  assert.ok([ACT.AIRHURT, ACT.DOWN].includes(g.B.s.act), 'and knocks down');
+
+  g = makeGame('ringo', 'ringo');
+  g.run(16, (i) => [[0, 1, i === 0 ? BTN.B : 0], [0, 1, BTN.Y]]);
+  assert.equal(g.B.hp, 100 - 1, 'a crouching block stops it (chip only)');
+  assert.ok(blocks(ACT.BLOCK, LVL.HIGH) && !blocks(ACT.CBLOCK, LVL.HIGH) && blocks(ACT.CBLOCK, LVL.LOW));
+});
+
+test('a combo: light into heavy, the second hit does less', () => {
+  const g = makeGame('ringo', 'ringo', { gap: 1.1 });
+  g.run(24, (i) => [[0, 0, i === 0 ? BTN.A : i === 7 ? BTN.B : 0], [0, 0, 0]]);
+  const hits = g.events.filter((e) => e.e === 'hit');
+  assert.equal(hits.length, 2);
+  assert.equal(hits[1].c, 2);
+  assert.ok(hits[1].d < FIGHTERS[0].moves[ACT.HP].dmg);
+});
+
+test('Gerrit grabs through a block, but not who jumps', () => {
+  let g = makeGame('gerrit', 'ringo', { gap: 1.8 });
+  g.run(16, (i) => [[0, 0, i === 0 ? BTN.L : 0], [0, 0, BTN.Y]]);
+  assert.ok(g.B.hp < FIGHTERS[idx('ringo')].hp, 'through the block');
+  g = makeGame('gerrit', 'ringo', { gap: 1.8 });
+  g.run(16, (i) => [[0, 0, i === 0 ? BTN.L : 0], [0, 0, i === 3 ? BTN.X : 0]]);
+  assert.equal(g.B.hp, FIGHTERS[idx('ringo')].hp, 'missed in the air');
+});
+
+test('Mirella counters a blow, Kees runs through one', () => {
+  let g = makeGame('ringo', 'mirella');
+  g.run(14, (i) => [[0, 0, i === 2 ? BTN.A : 0], [0, 0, i === 0 ? BTN.L : 0]]);
+  assert.equal(g.B.hp, FIGHTERS[idx('mirella')].hp, 'no damage');
+  assert.equal(g.A.hp, FIGHTERS[idx('ringo')].hp - FIGHTERS[idx('mirella')].special.dmg, 'the attacker gets it back');
+  assert.ok(g.events.some((e) => e.e === 'counter'));
+
+  // Ringo throws a ring, Kees runs into it and keeps going.
+  g = makeGame('kees', 'ringo', { gap: 4 });
+  let armored = false;
+  g.run(34, (i) => {
+    if (g.A.s.act === ACT.SPEC && g.A.hp < FIGHTERS[idx('kees')].hp) armored = true;
+    return [[0, 0, i === 8 ? BTN.L : 0], [0, 0, i === 0 ? BTN.L : 0]];
+  });
+  assert.ok(armored, 'hit during the run and still running');
+  assert.ok(g.B.hp < FIGHTERS[idx('ringo')].hp, 'and the run hits');
+});
+
+test('Oma heals, Goos appears behind, Henk at full charge goes through a block', () => {
+  let g = makeGame('oma', 'ringo', { gap: 5 });
+  g.A.hp = 50;
+  g.run(40, press(BTN.L));
+  assert.equal(g.A.hp, 50 + FIGHTERS[idx('oma')].special.heal);
+
+  g = makeGame('goos', 'ringo', { gap: 3 });
+  g.run(14, press(BTN.L));
+  assert.ok(g.A.s.x > g.B.s.x, 'now on the other side');
+  assert.equal(g.A.s.face, -1);
+
+  g = makeGame('henk', 'ringo', { gap: 1.2 });
+  const max = FIGHTERS[idx('henk')].special.max;
+  g.run(max + 14, (i) => [[0, 0, i <= max ? BTN.L : 0], [0, 0, BTN.Y]]);
+  assert.equal(g.B.hp, FIGHTERS[idx('ringo')].hp - FIGHTERS[idx('henk')].special.dmgFull, 'full blow, unblockable');
+});
+
+test('shots: Ringo hits from afar, Suus slows, Vonk bursts', () => {
+  let g = makeGame('ringo', 'kees', { gap: 5 });
+  g.run(40, press(BTN.L));
+  assert.equal(g.B.hp, FIGHTERS[idx('kees')].hp - 9);
+
+  g = makeGame('suus', 'kees', { gap: 3.5 });
+  g.run(45, press(BTN.L));
+  assert.ok(g.B.s.sl > 0, 'slowed');
+  const x0 = g.B.s.x;
+  g.run(10, [[0, 0, 0], [1, 0, 0]]);
+  assert.ok(g.B.s.x - x0 < FIGHTERS[idx('kees')].walk * 10 * 0.7, 'walks slower');
+
+  g = makeGame('vonk', 'kees', { gap: 4.5 });
+  g.run(60, press(BTN.L));
+  assert.ok(g.events.some((e) => e.e === 'boom'));
+  assert.ok(g.B.hp < FIGHTERS[idx('kees')].hp);
+});
+
+test('bodies do not overlap on the ground', () => {
+  const g = makeGame('ringo', 'kees', { gap: 2 });
+  g.run(40, [[1, 0, 0], [-1, 0, 0]]);
+  assert.ok(g.B.s.x - g.A.s.x >= DUEL.HW * 2 - 1e-6);
+});
+
+test('a match: best of three with bots, results and the end', () => {
+  const r = playMatch(idx('ringo'), idx('henk'), { seed: 3 });
+  assert.ok(r.done);
+  assert.ok(Math.max(...r.wins) === 2 || r.winner === -1);
+  assert.ok(r.rounds >= 2 && r.rounds <= 5);
+});
+
+test('picking: only before round 1, everyone ready shortens the countdown', () => {
+  const players = [0, 1].map((slot) => ({ id: `p${slot}`, name: 'x', slot, color: slot, isBot: slot === 1, botLevel: 'easy', connected: true }));
+  const room = { settings: {}, gamePlayers: () => players, now: () => 0, sendTo() {}, emit() {}, endGame() {} };
+  const game = duel.create(room, { seed: 1 });
+  game.onAction(players[0], { pick: 99 });
+  game.onAction(players[0], { pick: 'x' });
+  game.onAction(players[0], { pick: idx('oma') });
+  assert.equal(game.ents[0].fighter, idx('oma'));
+  assert.equal(game.ents[0].hp, FIGHTERS[idx('oma')].hp);
+  game.onAction(players[0], { pick: idx('oma'), ok: 1 });
+  assert.ok(game.phaseEnd <= game.time + DUEL.READY_S);
+  game.round = 2;
+  game.onAction(players[0], { pick: idx('henk') });
+  assert.equal(game.ents[0].fighter, idx('oma'), 'no change after round 1');
+});
+
+test('the client reads the snapshot exactly', () => {
+  const g = makeGame('vonk', 'suus', { gap: 4 });
+  g.run(20, press(BTN.L));
+  const w = new ByteWriter(64);
+  g.game.snapshot(w);
+  const bytes = w.toBytes();
+  assert.ok(bytes.length < 120, `small: ${bytes.length} bytes`);
+  const s = decode(new ByteReader(bytes), 0);
+  assert.equal(s.ents.length, 2);
+  for (const [i, e] of s.ents.entries()) {
+    const src = g.game.ents[i];
+    for (const k of STATE_KEYS) assert.equal(e[k], src.s[k], `${k}`);
+    assert.equal(e.hp, src.hp);
+    assert.equal(e.fighter, src.fighter);
+  }
+  assert.equal(s.shots.length, g.game.shots.length);
+});
+
+test('someone leaves: the other one wins', () => {
+  const g = makeGame('ringo', 'kees');
+  g.game.onLeave(g.B.player);
+  assert.equal(g.game.phase, ARCADE_PHASE.END);
+  assert.ok(g.events.some((e) => e.e === 'end' && e.s === 0));
+});

@@ -148,7 +148,7 @@ class DuelGame extends ArcadeGame {
     if (gap <= 0 || A.y >= B.y + bodyHeight(B) - 0.2 || B.y >= A.y + bodyHeight(A) - 0.2) return;
     if (A.act === ACT.KO || B.act === ACT.KO) return;
     const dir = dx > 0 ? 1 : dx < 0 ? -1 : A.face;
-    const lim = DUEL.WALL - DUEL.HW;
+    const lim = q(DUEL.WALL - DUEL.HW);
     let ax = A.x - (dir * gap) / 2;
     let bx = B.x + (dir * gap) / 2;
     if (Math.abs(ax) > lim) {

@@ -583,6 +583,57 @@ export const CONTROLS = {
       'Parcours: drie podia na elkaar met dezelfde vechter. Per podium krijgt de top drie 3, 2 en 1 punt; bij gelijke punten wint wie de meeste anderen eraf sloeg. Wie later instapt, eindigt onder wie alles meespeelde.',
     ],
   },
+  duel: {
+    groups: [
+      {
+        title: 'Bewegen', rows: [
+          { keys: [['A', 'D'], ['←', '→']], text: 'Lopen (achteruit gaat iets langzamer)' },
+          { keys: ['S', '↓'], text: 'Bukken' },
+          { keys: ['Spatie', 'W', '↑'], text: 'Springen (met een richting: schuin)' },
+        ],
+      },
+      {
+        title: 'Klappen', rows: [
+          { keys: ['J', 'Z', 'Enter'], text: 'Lichte klap: snel. Gebukt laag, in de sprong van boven' },
+          { keys: ['K', 'X'], text: 'Zware klap: een trap. Gebukt een veeg die omver gooit' },
+          { keys: ['L', 'C'], text: 'Speciale streek: elke knokker heeft een eigen' },
+        ],
+      },
+      {
+        title: 'Verdedigen', rows: [
+          { keys: ['Shift'], text: 'Blokkeren (houdt geen lage klappen tegen)' },
+          { keys: [['Shift', 'S']], text: 'Gebukt blokkeren (houdt geen sprongklappen tegen)' },
+        ],
+      },
+      {
+        title: "Combo's", rows: [
+          { keys: [['J', 'K'], ['J', 'L']], text: 'Raakt een lichte klap? Druk meteen K of L erachteraan' },
+          { keys: [['J', 'J']], text: 'Of nog een lichte klap, na de eerste' },
+        ],
+      },
+      {
+        title: 'Knokker kiezen', rows: [
+          { keys: [['A', 'D', 'W', 'S'], ['←', '→', '↑', '↓']], text: 'Andere knokker' },
+          { keys: ['J', 'Spatie', 'Klik'], text: 'Klaar' },
+        ],
+      },
+      {
+        title: 'Touch', device: 'touch', rows: [
+          { keys: ['Joystick'], text: 'Lopen; omlaag bukken, omhoog springen' },
+          { keys: ['LICHT'], text: 'Lichte klap' },
+          { keys: ['ZWAAR'], text: 'Zware klap' },
+          { keys: ['SPECIAAL'], text: 'Speciale streek' },
+          { keys: ['SPRING'], text: 'Springen' },
+          { keys: ['BLOK'], text: 'Blokkeren (met de joystick omlaag: gebukt)' },
+        ],
+      },
+    ],
+    tips: [
+      'Een ronde wint wie de levensbalk van de ander leegslaat, of wie het meeste leven over heeft als de tijd op is.',
+      'De streken: Ringo gooit een ring, Kees stormt door klappen heen, Zwier draait omhoog en is dan onraakbaar, Mirella slaat een klap terug, Gerrit grijpt door je blok, Suus maakt je traag, Goos verschijnt achter je, Oma eet een oliebol tegen schade, Vonk schiet een vuurpijl in een boog en Henk laadt zijn hamer op (vol gaat hij door je blok).',
+      'Liggen en opstaan: dan raakt niemand je. Een greep pakt je niet als je net geraakt wordt of een klap blokt.',
+    ],
+  },
 };
 
 // The controls of one game, or null when it has none (simple controls).

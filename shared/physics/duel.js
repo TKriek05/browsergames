@@ -16,9 +16,8 @@ import { BTN } from '../messages.js';
 import { DUEL, ACT, PRESS, isAttack, moveTotal } from '../games/duel.js';
 
 const BUTTONS = BTN.A | BTN.B | BTN.X | BTN.Y | BTN.L;
-const LIM = DUEL.WALL - DUEL.HW;
-
 export const q = (v) => Math.fround(Math.round(v * 256) / 256) + 0; // + 0: never -0
+const LIM = q(DUEL.WALL - DUEL.HW);
 
 export function createFighter() {
   return { x: 0, y: 0, vx: 0, vy: 0, face: 1, act: ACT.IDLE, t: 0, stun: 0, prev: 0, hb: 0, hbt: 0, hit: 0, ch: 0, sl: 0, cd: 0, once: 0 };
@@ -143,7 +142,7 @@ function attacking(s, F, side, down, ox) {
       s.vy = q(sp.vy);
       s.vx = q(s.face * sp.vx);
     } else if (sp.kind === 'tele' && s.t === sp.s) {
-      s.x = q(Math.max(-LIM, Math.min(LIM, ox - s.face * sp.d)));
+      s.x = q(Math.max(-LIM, Math.min(LIM, ox + s.face * sp.d)));
       s.face = -s.face;
     }
   }
