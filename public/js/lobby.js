@@ -19,8 +19,7 @@ import { localBlock } from './local-lobby.js';
 import { dotText } from './core/dots.js';
 import { icon } from './core/icons.js';
 
-// First letter for the player's fiche (colour is never the only cue).
-export const initial = (name) => (Array.from(String(name ?? '').trim())[0] ?? '?').toUpperCase();
+import { initial } from './lobby-bits.js';
 // Votes count in vote mode and as advice in free mode; never with random draws.
 const votesShown = (room) => room.state === 'lobby' && (votesPick(room.party) || room.party.mode === 'free');
 
