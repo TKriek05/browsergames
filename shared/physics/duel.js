@@ -205,6 +205,7 @@ export function stepFighter(s, F, ax, ay, buttons, ox) {
   const airborne = s.y > 0 || s.vy > 0;
   if (!airborne && (s.act === ACT.HURT || s.act === ACT.BSTUN || s.act === ACT.CBSTUN || s.act === ACT.DOWN || s.act === ACT.KO || s.act === ACT.RISE)) {
     s.vx = q(s.vx * DUEL.FRICTION);
+    if (s.vx < DUEL.STOP && s.vx > -DUEL.STOP) s.vx = 0; // rounding would keep 2/256 sliding forever
   }
   s.x = q(s.x + s.vx);
   if (s.x > LIM) s.x = LIM;

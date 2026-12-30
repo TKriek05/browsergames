@@ -23,6 +23,7 @@ export const DUEL = {
   DOWN_T: 26, // ticks lying down after a knockdown (cannot be hit)
   RISE_T: 10, // getting up (cannot be hit)
   FRICTION: 0.8, // speed left per tick while sliding (hit, block, lying)
+  STOP: 3 / 256, // slower than this: stand still
   COMBO_STEP: 0.1, // every next hit in a combo does 10 % less …
   COMBO_MIN: 0.5, // … but never less than half
   MAX_SHOTS: 4,

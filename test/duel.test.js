@@ -249,3 +249,15 @@ test('someone leaves: the other one wins', () => {
   assert.equal(g.game.phase, ARCADE_PHASE.END);
   assert.ok(g.events.some((e) => e.e === 'end' && e.s === 0));
 });
+
+test('sliding stops: a knocked-down fighter comes to rest', () => {
+  const s = createFighter();
+  placeFighter(s, 0, 1);
+  s.act = ACT.DOWN;
+  s.vx = 2 / 256;
+  for (let i = 0; i < 3; i++) stepFighter(s, FIGHTERS[0], 0, 0, 0, 3);
+  assert.equal(s.vx, 0);
+  const x = s.x;
+  for (let i = 0; i < 20; i++) stepFighter(s, FIGHTERS[0], 0, 0, 0, 3);
+  assert.equal(s.x, x);
+});
