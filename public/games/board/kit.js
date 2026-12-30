@@ -373,10 +373,10 @@ class BoardClient {
       actions: h('div', { class: 'bp__actions' }),
     };
     const reactions = h('div', { class: 'bp__reactions', role: 'group', 'aria-label': 'Snelle reacties' },
-      ...REACTIONS.map((emoji, i) => h('button', {
-        class: 'reactions__btn reactions__btn--small', type: 'button', 'aria-label': `Reageer met ${emoji}`,
+      ...REACTIONS.map((text, i) => h('button', {
+        class: 'reactions__btn reactions__btn--small', type: 'button', 'aria-label': `Reageer: ${text}`,
         onclick: () => this.session.send(C2S.REACT, { r: i }),
-      }, emoji)));
+      }, text)));
     side.append(
       h('div', { class: 'bp__head' }, h('h2', { class: 'bp__title' }, this.game?.title ?? ''), this.el.round),
       this.el.seats, this.el.status, this.el.flash, this.el.extra, this.el.actions, reactions,
