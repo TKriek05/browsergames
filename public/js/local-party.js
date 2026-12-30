@@ -20,6 +20,7 @@ import { gamepads, Gamepads } from './core/gamepad.js';
 import { padLinkFor } from './pad-link.js';
 
 const TOKEN_WAIT_MS = 5000;
+const JOIN_WAIT_MS = 10000;
 const PAD_WAIT_MS = 15000;
 const PAD_POLL_MS = 50;
 
@@ -78,18 +79,38 @@ export class LocalParty {
       const token = await this._askToken();
       const name = this._nextName();
       const guest = new Session({ seatKey: null, name });
-      try {
-        await guest.joinLocal(this.main.room.code, name, { local: token });
-      } catch (err) {
-        guest.net?.close(); // no half-open connection counting against the address
-        guest.net = null;
-        throw err;
-      }
+      await this._join(guest, this.main.room.code, name, { local: token });
       this._adopt(guest);
       return guest;
     } finally {
       this.busy = false;
       this._changed();
+    }
+  }
+
+  // A guest takes its seat, or this rejects: refused, no answer, or the
+  // connection went away before the answer (the one-time token is used by
+  // then, so waiting for a reconnect makes no sense).
+  async _join(guest, code, name, how) {
+    let timer = 0;
+    let off = null;
+    const lost = new Promise((_, reject) => {
+      let opened = false;
+      timer = setTimeout(() => reject(new Error('timeout')), JOIN_WAIT_MS);
+      off = guest.on('status', ({ status }) => {
+        if (status === 'open') opened = true;
+        else if (opened) reject(new Error('connection lost'));
+      });
+    });
+    try {
+      await Promise.race([guest.joinLocal(code, name, how), lost]);
+    } catch (err) {
+      guest.net?.close(); // no half-open connection counting against the address
+      guest.net = null;
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      off();
     }
   }
 
@@ -191,10 +212,9 @@ export class LocalParty {
       for (const s of mine.slice(0, MAX_LOCAL_PER_GROUP - 1)) {
         const guest = new Session({ seatKey: null, name: typeof s.name === 'string' ? s.name : null });
         try {
-          await guest.joinLocal(room.code, guest.fixedName ?? '', { token: s.token });
+          await this._join(guest, room.code, guest.fixedName ?? '', { token: s.token });
         } catch {
-          guest.net?.close(); // the seat is gone (grace period over): no new player
-          continue;
+          continue; // the seat is gone (grace period over): no new player
         }
         if (this.main.room?.code !== room.code) { // the main player left meanwhile
           guest.leave();

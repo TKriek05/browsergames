@@ -135,6 +135,45 @@ test('after a reload: restored resolves once every guest is back, and not when w
   }
 });
 
+test('the connection goes while a player is added: the button comes back', async (ctx) => {
+  ctx.mock.timers.enable({ apis: ['setTimeout'] });
+  const t = setup([]);
+  const { party, main } = t;
+  main.send = () => main.emit('localToken', { token: 'x' });
+  const old = Session.prototype.joinLocal;
+  let guest = null;
+  let closed = 0;
+  Session.prototype.joinLocal = function () {
+    guest = this;
+    this.net = { close: () => closed++ };
+    return new Promise(() => {}); // JOINED never comes
+  };
+  const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+  try {
+    const lost = party.add();
+    await flush();
+    assert.equal(party.busy, true);
+    guest.emit('status', { status: 'reconnecting' }); // still connecting: Net tries again
+    guest.emit('status', { status: 'open' });
+    await flush();
+    assert.equal(party.busy, true);
+    guest.emit('status', { status: 'reconnecting' });
+    await assert.rejects(lost, /connection lost/);
+    assert.equal(party.busy, false);
+
+    const silent = party.add(); // connected, but no answer at all
+    await flush();
+    ctx.mock.timers.tick(10000);
+    await assert.rejects(silent, /timeout/);
+    assert.equal(party.busy, false);
+    assert.equal(closed, 2, 'no connection stays behind');
+    assert.equal(party.guests.length, 0);
+  } finally {
+    Session.prototype.joinLocal = old;
+    t.done();
+  }
+});
+
 test('after "Opnieuw proberen" the guests that gave up try again too', () => {
   const t = setup(['p2', 'p3', 'p4']);
   const retried = [];
