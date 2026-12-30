@@ -15,12 +15,15 @@ import { local } from './core/storage.js';
 import { gamepads } from './core/gamepad.js';
 import { padLinkFor, isLocalHost, LOCALHOST_TEXT } from './pad-link.js';
 import * as sfx from './core/audio.js';
+import { localBlock } from './local-lobby.js';
 
 export class Lobby {
-  constructor(root, session, { onLeave }) {
+  constructor(root, session, { onLeave, party = null }) {
     this.root = root;
     this.session = session;
     this.onLeave = onLeave;
+    this.local = party; // splitscreen: the other players on this screen (local-party.js)
+    party?.onChange(() => !this.root.hidden && this.render());
     this.showQr = false;
     this.botLevel = local.get('botLevel', 'normal');
     this.party = new PartyUi(this);
@@ -97,6 +100,7 @@ export class Lobby {
     wrap.append(head);
     if (this.showQr) wrap.append(this._qr());
     if (this.pad.isOpen || this.session.pad.paired) wrap.append(this.pad.element());
+    if (this.local && (!me?.group)) wrap.append(localBlock(this.local));
 
     // Last game's results next to the tournament standings.
     const tournament = this.party.tournament(room, isHost);
@@ -225,9 +229,10 @@ export class Lobby {
 
   _playerRow(p, room, isHost) {
     const isMe = p.id === this.session.me;
+    const here = !isMe && !!p.group && (p.group === this.session.me || p.group === this.session.myPlayer?.group); // on this screen
     const color = PLAYER_COLORS[p.color];
     const chip = h('span', { class: 'player__chip', 'aria-hidden': 'true', dataset: { color: String(p.color) } }, String(p.slot + 1));
-    const nameEl = h('span', { class: 'player__name' }, p.name, isMe ? h('span', { class: 'muted' }, ' (jij)') : null);
+    const nameEl = h('span', { class: 'player__name' }, p.name, isMe ? h('span', { class: 'muted' }, ' (jij)') : here ? h('span', { class: 'muted' }, ' (dit scherm)') : null);
     const badges = h('span', { class: 'player__badges' });
     if (p.id === room.hostId) badges.append(h('span', { class: 'badge badge--host' }, '👑 Host'));
     if (p.bot) badges.append(h('span', { class: 'badge' }, `Bot · ${BOT_LEVEL_LABELS[p.bot]}`));
@@ -249,7 +254,7 @@ export class Lobby {
         }, ...BOT_LEVELS.map((l) => h('option', { value: l, selected: l === p.bot }, BOT_LEVEL_LABELS[l]))),
         h('button', { class: 'btn btn--small btn--ghost', type: 'button', 'data-key': `rm-${p.id}`, 'aria-label': `Verwijder ${p.name}`, onclick: () => this.send(C2S.REMOVE_BOT, { id: p.id }) }, '✕'),
       );
-    } else if (isHost && !isMe && !p.bot) {
+    } else if (isHost && !isMe && !here && !p.bot) {
       tools.append(h('button', {
         class: 'btn btn--small btn--ghost', type: 'button', 'data-key': `kick-${p.id}`, 'aria-label': `Verwijder ${p.name} uit de kamer`,
         onclick: async () => {
@@ -264,7 +269,7 @@ export class Lobby {
     }
 
     return h('li', {
-      class: `player ${isMe ? 'player--me' : ''} ${p.connected ? '' : 'player--away'}`,
+      class: `player ${isMe || here ? 'player--me' : ''} ${p.connected ? '' : 'player--away'}`,
       dataset: { player: p.id },
       'aria-label': `${p.name}, kleur ${color.name}${p.id === room.hostId ? ', host' : ''}`,
     }, chip, nameEl, badges, status, tools);

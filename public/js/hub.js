@@ -16,16 +16,26 @@ import { isTouchDevice } from './core/input.js';
 import * as stats from './core/stats.js';
 import { gamepads } from './core/gamepad.js';
 import { createGamepadNav } from './gamepad-nav.js';
+import { LocalParty } from './local-party.js';
+import { SplitHost } from './split-host.js';
 
 const session = new Session();
+const party = new LocalParty(session); // splitscreen: the other players on this screen
 const views = {
   hub: $('#view-hub'),
   lobby: $('#view-lobby'),
   game: $('#view-game'),
   message: $('#view-message'),
 };
-const lobby = new Lobby(views.lobby, session, { onLeave: leaveRoom });
+const lobby = new Lobby(views.lobby, session, { onLeave: leaveRoom, party });
 const gameHost = new GameHost(views.game, session, { onLeave: leaveRoom });
+const splitHost = new SplitHost(views.game, party, { onLeave: leaveRoom });
+// The host that runs the game now (gamepad-nav asks it for the controller).
+const activeHost = () => (splitHost.active ? splitHost : gameHost);
+const unmountGame = () => {
+  gameHost.unmount();
+  splitHost.unmount();
+};
 const overlay = $('#conn-overlay');
 let current = 'hub';
 let lastGameId = null;
@@ -39,7 +49,7 @@ function show(name, { focus = true } = {}) {
   for (const [key, el] of Object.entries(views)) el.hidden = key !== name;
   current = name;
   document.body.dataset.view = name;
-  if (name !== 'game') gameHost.unmount();
+  if (name !== 'game') unmountGame();
   if (focus) {
     const target = views[name].querySelector('h1, h2, [data-autofocus]');
     if (target) {
@@ -171,8 +181,8 @@ function handleRequestError(err, gameId) {
 }
 
 function leaveRoom() {
-  session.leave();
-  gameHost.unmount();
+  session.leave(); // local guests leave with us (server and LocalParty)
+  unmountGame();
   goHub();
 }
 
@@ -189,9 +199,10 @@ session.on('joined', (room) => {
 
 session.on('start', (msg) => {
   stats.gameStarted(session, msg);
-  if (gameHost.active && current === 'game') return; // already running (reconnect)
+  if ((gameHost.active || splitHost.active) && current === 'game') return; // already running (reconnect)
   show('game', { focus: false });
-  gameHost.mount(msg);
+  if (splitHost.wants()) splitHost.mount(msg);
+  else gameHost.mount(msg);
 });
 
 session.on('room', ({ room, prev }) => {
@@ -215,7 +226,7 @@ session.on('end', (msg) => {
 session.on('error', (msg) => {
   stats.failed(msg.code);
   if ([ERR.ROOM_CLOSED, ERR.KICKED, ERR.ROOM_NOT_FOUND, ERR.JOIN_LIMITED].includes(msg.code) && current !== 'hub') {
-    gameHost.unmount();
+    unmountGame();
     hideOverlay();
     setUrl(null);
     return errorMessage(msg.code);
@@ -229,7 +240,7 @@ session.on('notice', (msg) => toast(msg.text));
 // token brings you back into your room); during a game we ask, so nobody
 // loses a match, and never load new game code into the old page.
 session.on('outdated', () => {
-  if (!gameHost.mounted) {
+  if (!gameHost.mounted && !splitHost.mounted) {
     setTimeout(() => location.reload(), 300);
     return;
   }
@@ -418,7 +429,15 @@ function showInvite(code) {
 // ---------------------------------------------------------------------------
 drawLogo();
 renderHub();
-createGamepadNav({ host: gameHost, overlay, sfx });
+createGamepadNav({
+  host: {
+    padScope: () => activeHost().padScope(),
+    padSystem: (went) => activeHost().padSystem(went),
+    onGamepad: (went, step, dt) => activeHost().onGamepad(went, step, dt),
+  },
+  overlay,
+  sfx,
+});
 
 const params = new URLSearchParams(location.search);
 const roomParam = params.get('room');
