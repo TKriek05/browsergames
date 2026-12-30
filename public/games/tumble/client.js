@@ -65,7 +65,8 @@ function decode(r, time) {
   return s;
 }
 
-export function createGame() {
+// makeScene: the tests pass a stand-in (no WebGL there).
+export function createGame({ makeScene = createTumbleScene } = {}) {
   let view, ctx, input, sfx, scene, reduced, look;
   let camera = createCamera();
   let prevButtons = 0;
@@ -198,6 +199,7 @@ export function createGame() {
   function turnCamera(dt) {
     const m = look.take();
     const p = input.takeLook(); // phone look pad
+    if (!scene) return; // the 2D view does not turn, so the stick may not either
     const s = input.state;
     const keys = (input.pressed('turnRight') ? 1 : 0) - (input.pressed('turnLeft') ? 1 : 0);
     camera.turn(
@@ -291,7 +293,7 @@ export function createGame() {
       sfx = c.sfx;
       reduced = c.reducedMotion;
       core.mount(net, c);
-      scene = view.glCanvas ? createTumbleScene(view.glCanvas, { reducedMotion: reduced }) : null;
+      scene = view.glCanvas ? makeScene(view.glCanvas, { reducedMotion: reduced }) : null;
       if (!scene) view.glCanvas?.remove();
       const canvas = view.canvas;
       camera = createCamera({ reducedMotion: reduced });
