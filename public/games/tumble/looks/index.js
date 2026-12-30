@@ -8,6 +8,8 @@
 //   hazards   { look: (m, h, col, theme) => … } the whole moving part, local
 //             space with the pivot at the origin
 //   scenery   (m, C, theme, rnd) => … everything around the course
+import * as snoep from './snoep.js';
 
 export const LOOKS = {
+  snoep,
 };

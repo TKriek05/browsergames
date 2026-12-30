@@ -6,6 +6,7 @@ import { createRng } from '../../../shared/rng.js';
 import { HZ } from '../../../shared/physics/tumble.js';
 import { THEMES as BASE, RAINBOW } from './themes.js';
 import { LOOKS } from './looks/index.js';
+import { wheelArms } from './looks/parts.js';
 import { scenery } from './scenery.js';
 
 // Every course's theme: the first six in themes.js, the others in looks/<id>.js.
@@ -190,27 +191,7 @@ export function hazardMesh(h, theme) {
     }
     m.color(theme.bars.post).cylinder(0, -0.2, 0, 0.6, h.post - h.z0 + 0.2, 10, { top: col });
   } else if (h.type === HZ.WHEEL) {
-    for (let a = 0; a < h.arms; a++) {
-      const ang = (a / (2 * h.arms)) * Math.PI * 2;
-      const c = Math.cos(ang);
-      const s = Math.sin(ang);
-      // An arm from -L to L along (c, s) in the x/y plane, depth 2w.
-      const p = (t, n) => [t * c - n * s, t * s + n * c];
-      const r = h.r;
-      const [ax, ay] = p(-h.L, -r);
-      const [bx, by] = p(h.L, -r);
-      const [cx, cy] = p(h.L, r);
-      const [dx, dy] = p(-h.L, r);
-      m.color(col);
-      const z0 = -h.w;
-      const z1 = h.w;
-      m.face([[ax, ay, z1], [bx, by, z1], [cx, cy, z1], [dx, dy, z1]], [0, 0, 1]);
-      m.face([[ax, ay, z0], [dx, dy, z0], [cx, cy, z0], [bx, by, z0]], [0, 0, -1]);
-      m.face([[ax, ay, z0], [bx, by, z0], [bx, by, z1], [ax, ay, z1]], [s, -c, 0]);
-      m.face([[dx, dy, z0], [dx, dy, z1], [cx, cy, z1], [cx, cy, z0]], [-s, c, 0]);
-      m.face([[bx, by, z0], [cx, cy, z0], [cx, cy, z1], [bx, by, z1]], [c, s, 0]);
-      m.face([[ax, ay, z0], [ax, ay, z1], [dx, dy, z1], [dx, dy, z0]], [-c, -s, 0]);
-    }
+    wheelArms(m, h, col);
     m.color('#ffffff').wheel(0, 0, 0, 0.9, h.w * 2 + 0.4, 10, theme.bars.post);
   } else {
     // Hammer/ball on an arm hanging down from the pivot.
