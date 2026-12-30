@@ -23,7 +23,7 @@ export function localBlock(party) {
     onclick: () => addGuest(party),
   }, party.busy ? 'Speler toevoegen…' : '👥 Speler toevoegen op dit scherm');
   const secret = game?.split === false && party.guests.length
-    ? h('p', { class: 'padlink__warn' }, 'Dit spel heeft geheime informatie: met meer spelers op één scherm kan het niet starten. Laat de extra spelers meekijken of kies een ander spel.')
+    ? h('p', { class: 'padlink__warn' }, 'Dit spel heeft geheime informatie: met meer spelers op één scherm kan het niet starten. Zet de extra spelers op ‘Kijk mee’ of kies een ander spel.')
     : null;
   return h('section', { class: 'panel local', 'aria-labelledby': 'local-title' },
     h('h3', { id: 'local-title', class: 'panel__title' }, '👥 Spelers op dit scherm'),
@@ -66,6 +66,10 @@ function guestRow(party, g, n) {
       class: 'btn btn--small', type: 'button', 'data-key': `local-gp-${p.id}`, 'aria-pressed': String(waiting),
       onclick: () => (waiting ? party.cancelPad() : pad >= 0 ? party.releasePad(g) : party.assignPad(g).then((i) => i < 0 || toast(`🎮 Controller ${i + 1} is van ${g.myPlayer?.name ?? 'deze speler'}.`, { type: 'ok' }))),
     }, waiting ? 'Druk op een knop…' : pad >= 0 ? '🎮 Los' : '🎮 Controller') : null,
+    h('button', {
+      class: 'btn btn--small', type: 'button', 'data-key': `local-role-${p.id}`, 'aria-label': p.role === 'player' ? `Kijk mee: ${p.name}` : `Speel mee: ${p.name}`,
+      onclick: () => g.send(C2S.ROLE, { role: p.role === 'player' ? 'spectator' : 'player' }),
+    }, p.role === 'player' ? 'Kijk mee' : 'Speel mee'),
     h('button', { class: 'btn btn--small', type: 'button', 'data-key': `local-color-${p.id}`, 'aria-label': `Andere kleur voor ${p.name}`, onclick: () => g.send(C2S.COLOR) }, 'Kleur'),
     h('button', { class: 'btn btn--small', type: 'button', 'data-key': `local-name-${p.id}`, 'aria-label': `Naam van ${p.name} wijzigen`, onclick: () => rename(party, g) }, 'Naam'),
     h('button', {

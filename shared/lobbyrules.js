@@ -20,7 +20,7 @@ export function largestSeatedGroup(room) {
   return max;
 }
 
-export const SPLIT_SECRET_REASON = 'Dit spel heeft geheime informatie: niet te spelen met meerdere spelers op één scherm. Laat de extra spelers meekijken of kies een ander spel.';
+export const SPLIT_SECRET_REASON = 'Dit spel heeft geheime informatie: niet te spelen met meerdere spelers op één scherm. Zet de extra spelers op ‘Kijk mee’ of kies een ander spel.';
 
 export function checkCanStart(room) {
   const game = getGame(room.game);

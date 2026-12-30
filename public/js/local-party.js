@@ -31,6 +31,7 @@ export class LocalParty {
     this.pads = new Map(); // player id → controller index
     this.waitingPad = null; // { session, timer, base, resolve }
     this.busy = false;
+    this.onGuestError = null; // (guest, msg): the server refused something a guest asked
     this.restored = Promise.resolve(); // done when the guests of before a reload are back (or gone)
     main.on('joined', (room) => {
       if (!this.restoring) this.restored = this._restore(room);
@@ -127,6 +128,7 @@ export class LocalParty {
     });
     guest.on('padState', () => this._changed());
     link.onChange(() => this._changed());
+    guest.on('error', (msg) => this.onGuestError?.(guest, msg));
     guest.on('left', () => this._drop(guest));
     this.save();
     this._followReady();

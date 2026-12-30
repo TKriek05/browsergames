@@ -21,6 +21,10 @@ import { SplitHost } from './split-host.js';
 
 const session = new Session();
 const party = new LocalParty(session); // splitscreen: the other players on this screen
+// 'Speel mee' for a guest while every seat is taken by people.
+party.onGuestError = (guest, msg) => {
+  if (msg.code === ERR.NO_SEAT) toast(`${guest.myPlayer?.name ?? 'Speler'}: ${ERROR_TEXT[msg.code]}`, { type: 'error' });
+};
 const views = {
   hub: $('#view-hub'),
   lobby: $('#view-lobby'),
