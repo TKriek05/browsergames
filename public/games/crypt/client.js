@@ -44,6 +44,15 @@ const SOUND = ['throw', 'shoot', 'throw', 'marker', 'pop', 'gun'];
 const SOUND_FAR = ['markerFar', 'markerFar', 'markerFar', 'markerFar', 'markerFar', 'gunFar'];
 const BOOM = ['#ff9a3e', '#ff8a5a', '#e9ecd8', '#a0e1ff', '#c79bff']; // per kind of boom
 
+// Does the mouse aim? Once it moved it keeps aiming, also when it rests with a button
+// held or while Q/E fire a skill. Only an attack from the keyboard or a controller
+// (no mouse button down) after MOUSE_IDLE_MS of rest hands aiming back to the auto-aim.
+export function mouseAims(mouse, buttons, t) {
+  if (mouse.left || mouse.right) return true;
+  if (buttons & BTN.A && t - mouse.at >= MOUSE_IDLE_MS) mouse.on = false;
+  return mouse.on;
+}
+
 export function decode(r, time) {
   const s = { time, phase: r.u8(), endsAt: time + r.f32() * 1000, seed: r.u32(), depth: r.u8(), rooms: r.u8(), wave: 0, waves: 0, dark: false, ents: [], foes: [], shots: [], helpers: [], zones: [] };
   const wv = r.u8();
@@ -118,7 +127,7 @@ export function createGame() {
   let touchRoom = 0; // logical px at the right that the touch buttons cover
   const touch = isTouchDevice();
   const zoom = touch ? TOUCH_ZOOM : 1; // of the room, not of the HUD
-  const mouse = { x: 0, y: 0, at: -1e9, left: false, right: false };
+  const mouse = { x: 0, y: 0, at: -1e9, on: false, left: false, right: false };
   const cleanups = [];
   const heroes = new Map(); // slot → { swing, last, x, y, moving, shown, rec }
   const foes = new Map(); // key → { hp, hit, x, y, left, walk, type, seen }
@@ -212,7 +221,7 @@ export function createGame() {
   function chooseAim(inp) {
     const s = predictor.state;
     if (Math.hypot(inp.rx, inp.ry) > 0.3) return Math.atan2(inp.ry, inp.rx);
-    if (performance.now() - mouse.at < MOUSE_IDLE_MS) return Math.atan2(mouse.y / zoom + cam.y - (s.y - 6), mouse.x / zoom + cam.x - s.x);
+    if (mouseAims(mouse, inp.buttons, performance.now())) return Math.atan2(mouse.y / zoom + cam.y - (s.y - 6), mouse.x / zoom + cam.x - s.x);
     let best = null;
     let bestD = CRYPT.AUTO_AIM_R;
     for (const f of core.latest.foes) {
@@ -346,6 +355,7 @@ export function createGame() {
         mouse.x = p.x;
         mouse.y = p.y;
         mouse.at = performance.now();
+        mouse.on = true;
       };
       const down = (e) => {
         move(e);
@@ -647,7 +657,7 @@ export function createGame() {
       } else if (banner && t < banner.until) drawBanner(ctx, view.width, view.height, banner.text, banner.sub, banner.color);
       if (me < 0) drawHint(ctx, view.width, view.height, 'JE KIJKT MEE');
       else if (mine && mine.flags & F.DOWN && L.phase === ARCADE_PHASE.PLAY) drawHint(ctx, view.width, view.height, 'Je ligt neer. Wacht op je maat', '#ff8a7a');
-      else if (mine && L.phase === ARCADE_PHASE.PLAY && performance.now() - mouse.at < MOUSE_IDLE_MS) crosshair(ctx, mouse.x, mouse.y, core.hex(me));
+      else if (mine && L.phase === ARCADE_PHASE.PLAY && (mouse.on || mouse.left || mouse.right)) crosshair(ctx, mouse.x, mouse.y, core.hex(me));
     },
 
     unmount() {
