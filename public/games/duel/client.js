@@ -17,7 +17,7 @@ import { drawPuppet } from './rig.js';
 import { LOOKS } from './looks.js';
 import { createPose, poseFor } from './poses.js';
 import { drawShot, shotTrail } from './shots.js';
-import { drawPicker, pickHit, readyHit, drawBars, drawBanner, drawHint } from './hud.js';
+import { drawPicker, pickHit, readyHit, tapIsForPicker, drawBars, drawBanner, drawHint } from './hud.js';
 
 export const meta = {
   width: 480,
@@ -214,7 +214,7 @@ export function createGame() {
       stage = createStage(view);
       core.mount(net, c);
       const down = (e) => {
-        if (e.button !== 0 || !picking()) return;
+        if (e.button !== 0 || !picking() || !tapIsForPicker(e.target, view.canvas)) return;
         const p = view.toLogical(e.clientX, e.clientY);
         clickPick(p.x, p.y);
       };

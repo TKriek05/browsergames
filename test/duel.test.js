@@ -13,6 +13,8 @@ import { playMatch } from '../tools/duel/sim.js';
 import { decode } from '../public/games/duel/client.js';
 import { Predictor } from '../public/js/core/predict.js';
 import { LOOKS } from '../public/games/duel/looks.js';
+import { tapIsForPicker } from '../public/games/duel/hud.js';
+import { installFakeDom } from './fake-dom.js';
 
 const idx = (id) => FIGHTERS.findIndex((f) => f.id === id);
 const DT = 1 / 30;
@@ -225,6 +227,30 @@ test('picking: only before round 1, everyone ready shortens the countdown', () =
   game.round = 2;
   game.onAction(players[0], { pick: idx('henk') });
   assert.equal(game.ents[0].fighter, idx('oma'), 'no change after round 1');
+});
+
+test('picker on touch: only taps on the canvas or the touch layer count, not on panels over it', () => {
+  const { restore } = installFakeDom();
+  try {
+    const el = (tag, cls, parent) => {
+      const n = document.createElement(tag);
+      n.setAttribute('class', cls);
+      parent?.append(n);
+      return n;
+    };
+    const root = el('section', 'view--game');
+    const canvas = el('canvas', 'game-canvas', root);
+    const zone = el('div', 'touch__zone', el('div', 'touch', root));
+    assert.ok(tapIsForPicker(canvas, canvas));
+    assert.ok(tapIsForPicker(zone, canvas));
+    const controls = el('section', 'ctl-overlay', root);
+    const pad = el('section', 'ctl-overlay pad-overlay', root);
+    const over = [controls, el('li', 'ctl__row', controls), el('button', 'ctl-overlay__close', controls), pad, el('div', 'pad-overlay__body', pad),
+      el('button', 'hud__btn', root), el('dialog', 'dialog', root), root, null];
+    for (const n of over) assert.ok(!tapIsForPicker(n, canvas), n?.className);
+  } finally {
+    restore();
+  }
 });
 
 test('the client reads the snapshot exactly', () => {
