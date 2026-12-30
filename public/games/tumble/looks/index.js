@@ -15,6 +15,7 @@ import * as daken from './daken.js';
 import * as kermis from './kermis.js';
 import * as woestijn from './woestijn.js';
 import * as koraal from './koraal.js';
+import * as klok from './klok.js';
 
 export const LOOKS = {
   snoep,
@@ -24,4 +25,5 @@ export const LOOKS = {
   kermis,
   woestijn,
   koraal,
+  klok,
 };
