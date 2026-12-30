@@ -224,6 +224,10 @@ test('picking: only before round 1, everyone ready shortens the countdown', () =
   assert.equal(game.ents[0].hp, FIGHTERS[idx('oma')].hp);
   game.onAction(players[0], { pick: idx('oma'), ok: 1 });
   assert.ok(game.phaseEnd <= game.time + DUEL.READY_S);
+  game.onAction(players[0], { pick: idx('henk') });
+  game.onAction(players[0], { pick: idx('henk'), ok: 1 });
+  assert.equal(game.ents[0].fighter, idx('oma'), 'ready is final');
+  game.ents[0].picked = false;
   game.round = 2;
   game.onAction(players[0], { pick: idx('henk') });
   assert.equal(game.ents[0].fighter, idx('oma'), 'no change after round 1');

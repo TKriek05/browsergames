@@ -142,8 +142,13 @@ export function createGame() {
     if (!mine) return;
     if (!pickSent) {
       pickSent = true;
-      if (pick >= 0 && pick < FIGHTERS.length && pick !== mine.fighter) sendPick(false);
+      if (!mine.picked && pick >= 0 && pick < FIGHTERS.length && pick !== mine.fighter) sendPick(false);
       else pick = mine.fighter;
+    }
+    // Confirmed on the server (also after a page reload): the choice is final.
+    if (mine.picked) {
+      picked = true;
+      pick = mine.fighter;
     }
     if (picked) return;
     const dir = inp.ax > 0.5 ? 1 : inp.ax < -0.5 ? -1 : inp.ay > 0.5 ? 5 : inp.ay < -0.5 ? -5 : 0;

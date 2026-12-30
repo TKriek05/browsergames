@@ -73,10 +73,10 @@ class DuelGame extends ArcadeGame {
     e.picked = true;
   }
 
-  // { pick: fighter, ok?: 1 }: choose your fighter before round 1.
+  // { pick: fighter, ok?: 1 }: choose your fighter before round 1; ok = final.
   onAction(player, data) {
     const e = this.ent(player.id);
-    if (!e || this.round !== 1 || this.phase !== ARCADE_PHASE.COUNTDOWN || !data || typeof data !== 'object') return;
+    if (!e || e.picked || this.round !== 1 || this.phase !== ARCADE_PHASE.COUNTDOWN || !data || typeof data !== 'object') return;
     const n = data.pick;
     if (!Number.isInteger(n) || n < 0 || n >= FIGHTERS.length) return;
     if (e.fighter !== n) {
