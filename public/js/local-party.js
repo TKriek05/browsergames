@@ -31,7 +31,10 @@ export class LocalParty {
     this.pads = new Map(); // player id → controller index
     this.waitingPad = null; // { session, timer, base, resolve }
     this.busy = false;
-    main.on('joined', (room) => this._restore(room));
+    this.restored = Promise.resolve(); // done when the guests of before a reload are back (or gone)
+    main.on('joined', (room) => {
+      if (!this.restoring) this.restored = this._restore(room);
+    });
     main.on('room', () => this._followReady());
     main.on('left', () => this._dropAll());
   }
@@ -181,6 +184,10 @@ export class LocalParty {
         } catch {
           guest.net?.close(); // the seat is gone (grace period over): no new player
           continue;
+        }
+        if (this.main.room?.code !== room.code) { // the main player left meanwhile
+          guest.leave();
+          break;
         }
         if (Number.isInteger(s.pad) && s.pad >= 0) this.pads.set(guest.me, s.pad);
         this._adopt(guest);

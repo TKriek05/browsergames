@@ -37,6 +37,7 @@ const unmountGame = () => {
   splitHost.unmount();
 };
 const overlay = $('#conn-overlay');
+const RESTORE_WAIT_MS = 4000; // after a reload during a game: wait this long for the other players on this screen
 let current = 'hub';
 let lastGameId = null;
 // What the statistics call a close code (another tab took over: no error).
@@ -201,8 +202,26 @@ session.on('start', (msg) => {
   stats.gameStarted(session, msg);
   if ((gameHost.active || splitHost.active) && current === 'game') return; // already running (reconnect)
   show('game', { focus: false });
+  if (!party.restoring) return mountGame(msg);
+  // Page reloaded during a game: the other players of this screen are on their
+  // way back to their seats, wait for them (not for ever).
+  views.game.replaceChildren(h('p', { class: 'game__wait', role: 'status' }, 'De spelers op dit scherm komen terug…'));
+  Promise.race([party.restored, new Promise((r) => setTimeout(r, RESTORE_WAIT_MS))]).then(() => {
+    if (current === 'game' && session.lastStart === msg && !gameHost.active && !splitHost.active) mountGame(msg);
+  });
+});
+
+function mountGame(msg) {
   if (splitHost.wants()) splitHost.mount(msg);
   else gameHost.mount(msg);
+}
+
+// Someone of this screen came back later than that: split the screen after all.
+party.onChange(() => {
+  if (current !== 'game' || !gameHost.active || !session.lastStart || !splitHost.wants()) return;
+  if (party.seatedSessions().some((s) => s.room.state !== 'playing')) return; // the game is just ending
+  gameHost.unmount();
+  splitHost.mount(session.lastStart);
 });
 
 session.on('room', ({ room, prev }) => {

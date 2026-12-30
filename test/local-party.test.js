@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDom } from './fake-dom.js';
 import { LocalParty } from '../public/js/local-party.js';
+import { Session } from '../public/js/core/session.js';
 
 class FakeSession {
   constructor(me) {
@@ -92,4 +93,44 @@ test('guests of someone who is not the host follow the ready button', () => {
   t.main.setRoom(room({ p1: false, p2: false }));
   assert.equal(guest.sent.length, 0);
   t.done();
+});
+
+test('after a reload: restored resolves once every guest is back, and not when we left meanwhile', async () => {
+  const t = setup();
+  const { party, main, saved } = t;
+  assert.equal(saved().length, 1, 'the seat of the guest is stored');
+  const old = Session.prototype.joinLocal;
+  const waiting = [];
+  Session.prototype.joinLocal = function (code) {
+    return new Promise((resolve) => waiting.push(() => {
+      this.me = 'p2';
+      this.seat = { code, token: 'token-p2' };
+      this.room = { ...roomOf({ p1: false, p2: false }, { state: 'playing' }), code };
+      resolve(this.room);
+    }));
+  };
+  try {
+    const page = new LocalParty(main); // the same page after a reload
+    main.emit('joined', main.room);
+    assert.equal(page.restoring, true, 'known right away: START follows JOINED at once');
+    let back = false;
+    const done = page.restored.then(() => { back = true; });
+    await Promise.resolve();
+    assert.equal(back, false);
+    waiting.shift()();
+    await done;
+    assert.equal(page.restoring, false);
+    assert.deepEqual(page.seatedSessions().map((s) => s.me), ['p1', 'p2']);
+
+    const gone = new LocalParty(main);
+    main.emit('joined', main.room);
+    main.room = null;
+    waiting.shift()();
+    await gone.restored;
+    assert.equal(gone.guests.length, 0, 'a guest never stays without its main player');
+  } finally {
+    Session.prototype.joinLocal = old;
+    party.guests.length = 0;
+    t.done();
+  }
 });

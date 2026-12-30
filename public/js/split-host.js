@@ -70,9 +70,10 @@ export class SplitHost {
     const ro = new ResizeObserver(() => this._layout());
     ro.observe(this.grid);
     this.cleanups.push(() => ro.disconnect());
-    // A guest left (✕, its main player removed it, kicked): its pane goes.
-    this.cleanups.push(this.party.onChange(() => this._prune()));
-    for (const s of this.party.sessions) this.cleanups.push(s.on('room', () => this._labels()));
+    // A guest left (✕, its main player removed it, kicked): its pane goes. One
+    // that came back late after a reload gets its pane.
+    this.cleanups.push(this.party.onChange(() => this._sync()));
+    this.cleanups.push(this.party.main.on('room', () => this._labels()));
     if (DEBUG) {
       const t = setInterval(() => this._showTiming(), 500);
       this.cleanups.push(() => clearInterval(t));
@@ -134,7 +135,7 @@ export class SplitHost {
     for (const pane of this.panes) this._label(pane);
   }
 
-  _prune() {
+  _sync() {
     const keep = new Set(this.party.seatedSessions());
     let changed = false;
     for (const pane of [...this.panes]) {
@@ -144,10 +145,13 @@ export class SplitHost {
       this.panes.splice(this.panes.indexOf(pane), 1);
       changed = true;
     }
-    if (changed) {
-      this._layout();
-      this._labels();
+    for (const s of keep) {
+      if (s.room?.state !== 'playing' || this.panes.some((p) => p.session === s)) continue;
+      this._addPane(s, this.panes.length, this.start);
+      changed = true;
     }
+    if (changed) this._layout();
+    this._labels();
   }
 
   _layout() {
