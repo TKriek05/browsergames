@@ -13,7 +13,7 @@
 //   controllers  two fake controllers and the keyboard: everyone drives only their own pane
 // Headless Chromium draws 3D in software: this checks that it works, not how fast.
 //
-//   node tools/split-browsercheck.js                     # everything, two at a time
+//   node tools/split-browsercheck.js                     # everything (about 2 minutes)
 //   node tools/split-browsercheck.js --only kartrace,reeks # some of them
 //   node tools/split-browsercheck.js --shots docs/img    # also save small screenshots
 //
@@ -281,10 +281,10 @@ const todo = [
   { id: 'reeks', run: rounds },
   { id: 'controllers', run: controllers },
 ].filter((t) => !ONLY || ONLY.includes(t.id));
-// Two at a time: more pages with software WebGL would starve each other.
-const worker = async () => {
-  while (todo.length) {
-    const { id, run } = todo.shift();
+// One at a time: three 3D panes in software WebGL need the whole machine, next
+// to another page the players hardly move and the check fails for nothing.
+try {
+  for (const { id, run } of todo) {
     const log = (text) => console.log(`${id}: ${text}`);
     try {
       await run({ browser, base, app, problems, log, until, sleep, fail, watchConsole });
@@ -293,9 +293,6 @@ const worker = async () => {
       console.error(`FOUT (${id}): ${err.message}`);
     }
   }
-};
-try {
-  await Promise.all([worker(), worker()]);
 } finally {
   await browser.close();
   await app.close();
