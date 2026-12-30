@@ -89,9 +89,11 @@ test('with config: one external script tag with the right attributes', async () 
   assert.ok(tag.startsWith('<script defer '));
   assert.ok(tag.includes(`src="${URL_}/script.js"`));
   assert.ok(tag.includes(`data-website-id="${ID}"`));
-  for (const attr of ['data-auto-track', 'data-do-not-track', 'data-exclude-search', 'data-exclude-hash']) {
+  for (const attr of ['data-do-not-track', 'data-exclude-search', 'data-exclude-hash']) {
     assert.ok(tag.includes(`${attr}="true"`), attr);
   }
+  // Page views come from stats.js only (virtual paths), never automatically.
+  assert.ok(tag.includes('data-auto-track="false"'));
   // No inline code: the tag is empty and the hub module is still there.
   assert.ok(html.includes(`${tag}</script>`));
   assert.ok(html.includes('/v/umamion/public/js/hub.js'));

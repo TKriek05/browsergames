@@ -411,6 +411,7 @@ function showInvite(code) {
 // ---------------------------------------------------------------------------
 drawLogo();
 renderHub();
+stats.pageLoaded();
 
 const params = new URLSearchParams(location.search);
 const roomParam = params.get('room');
