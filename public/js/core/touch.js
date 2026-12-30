@@ -6,7 +6,7 @@ import { BTN } from '../../../shared/messages.js';
 
 const STICK_RADIUS = 52; // px
 
-// buttons: [{ label: 'A', bit: BTN.A }]; stickRadius in px; onPress(bit) after a button goes down.
+// buttons: [{ label: 'A', bit: BTN.A, main? }]; stickRadius in px; onPress(bit) after a button goes down.
 export function createTouchControls(container, input, { buttons = [{ label: 'A', bit: BTN.A }], stickRadius = STICK_RADIUS, onPress = null } = {}) {
   const root = h('div', { class: 'touch', 'aria-hidden': 'true' });
   const zone = h('div', { class: 'touch__zone' });
@@ -63,7 +63,7 @@ export function createTouchControls(container, input, { buttons = [{ label: 'A',
   zone.addEventListener('pointercancel', endStick);
 
   for (const b of buttons) {
-    const btn = h('div', { class: 'touch__btn' }, b.label);
+    const btn = h('div', { class: b.main ? 'touch__btn touch__btn--main' : 'touch__btn' }, b.label);
     const on = (e) => { pressed |= b.bit; btn.classList.add('is-down'); push(); onPress?.(b.bit); e.preventDefault(); };
     const off = () => { pressed &= ~b.bit; btn.classList.remove('is-down'); push(); };
     btn.addEventListener('pointerdown', on);

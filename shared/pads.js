@@ -48,6 +48,10 @@ export const PADS = Object.freeze({
     main('SLA', BTN.A), b('SPRING', BTN.X), b('SPECIAAL', BTN.B),
     shoulder('SMASH', BTN.R), b('SCHILD', BTN.Y), shoulder('GRIJP', BTN.L),
   ]),
+  duel: stick([
+    main('LICHT', BTN.A), b('ZWAAR', BTN.B), b('SPECIAAL', BTN.L),
+    b('SPRING', BTN.X), b('BLOK', BTN.Y),
+  ]),
   dogfight: stick([main('VUUR', BTN.A), b('ROL', BTN.B), b('RAKET', BTN.X)]),
 
   // Stick + look around / aim.

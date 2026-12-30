@@ -184,6 +184,11 @@ export const GAME_MUSIC = {
     style: 'action', root: 45, scale: 'dorian', bpm: 156, chords: [0, 3, 0, 6, 0, 3, 5, 4], bass: at(SND.funkBass, 0),
     bassPattern: '0.00..3.0.00.2a.', drums: { kick: 'x..x..x.x..x....', snare: '....x..o....x..o', clap: '....x.......x...', hat: 'o.xoo.xoo.xoo.xo' }, fill: 'xxxx',
   },
+  // A fairground organ at fighting speed: minor key, driving drums.
+  duel: {
+    style: 'carnival', root: 43, scale: 'harmonic', bpm: 148, chords: [0, 0, 5, 4, 0, 3, 4, 4],
+    drums: { kick: 'x...x...x...x.x.', snare: '....x.......x..o', hat: '..x...x...x...x.' }, vol: 0.9,
+  },
 };
 
 // Stable 32-bit seed from a game id (FNV-1a).

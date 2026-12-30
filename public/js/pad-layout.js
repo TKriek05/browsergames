@@ -43,12 +43,11 @@ export function circleGap(a, b) {
   return d - a.w / 2 - b.w / 2;
 }
 
-function arcButtons(list, s, w, h, m) {
+function arcButtons(list, s, w, h, m, g = BASE.gap * s) {
   const main = list.find((b) => b.main) ?? list[0];
   const rest = list.filter((b) => b !== main);
   const D = BASE.main * s;
   const d = BASE.btn * s;
-  const g = BASE.gap * s;
   const cx = w - m - D / 2;
   const cy = h - m - D / 2;
   const out = [];
@@ -157,6 +156,12 @@ export function padLayout(spec, { w, h, hand = 'right', size = 'M' } = {}) {
   // edge. Slide a shoulder button inward along the top edge, past the arc
   // buttons under it; it stays at the top, out of the middle.
   if (bad(buttons, w, h)) buttons = slideShoulders(buttons, s);
+  // Four buttons on the arc of a small phone (Kermisknokkers): the smallest
+  // gap keeps them out of the middle of the screen.
+  if (bad(buttons, w, h)) {
+    const tight = [...arcButtons(arcList, s, w, h, m, MIN_GAP + 0.01), ...shoulderButtons(shoulders, s, w, m)];
+    if (!bad(tight, w, h)) buttons = tight;
+  }
   out.scale = s;
   out.buttons = buttons;
 

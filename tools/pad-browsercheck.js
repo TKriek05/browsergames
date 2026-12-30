@@ -4,6 +4,7 @@
 // token and plays a bit of several kinds of game with it, checking on the
 // server that it worked:
 //   Turbo Kart GP  stick game: hold GAS, the kart drives
+//   Kermisknokkers stick game: pick a fighter, hold and let go of BLOK
 //   Spetterveld    twin: drag to look (the yaw changes) and fire (ammo drops)
 //   Vier op een rij trackpad: move the arrow to a column, tap = a move
 //   Quizkoorts     answer buttons: the answer arrives
@@ -24,6 +25,7 @@ import { pathToFileURL } from 'node:url';
 import { startServer } from '../server/app.js';
 import { loadConfig } from '../server/config.js';
 import { createLogger } from '../server/log.js';
+import { BTN } from '../shared/messages.js';
 
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
@@ -188,6 +190,40 @@ const GAMES = [
         await phone.setViewportSize(PHONE);
         await sleep(300);
       }
+    },
+  },
+  {
+    id: 'duel', title: 'Kermisknokkers', countdown: 1200,
+    async play({ app, name, phone, touch }) {
+      const ent = () => { const s = serverSide(app, name); return s.game.ent(s.player.id); };
+      // Picker on the laptop: the stick moves to the next card, LICHT confirms.
+      const before = ent().fighter;
+      const [zx, zy] = center(await boxOf(phone, '.pc__zone--stick'));
+      await touch.down(1, zx, zy);
+      await touch.move(1, zx + 70, zy, 4);
+      await until(() => ent().fighter !== before, 'the stick picks another fighter');
+      await touch.up(1);
+      await sleep(200);
+      const picked = ent().fighter;
+      await touch.tap(...center(await boxOf(phone, '.pc__btn--main')));
+      await until(() => ent().picked, 'LICHT confirms the fighter');
+      await until(() => serverSide(app, name).game.phase === 1, 'the fight starts');
+      if (ent().fighter !== picked) fail('another fighter than picked');
+      // Hold BLOK; locking the phone (page hidden) lets go of it.
+      const blok = phone.locator('.pc__btn', { hasText: 'BLOK' });
+      await touch.down(2, ...center(await blok.boundingBox()));
+      await until(() => (ent().s.prev & BTN.Y) !== 0, 'BLOK held');
+      await phone.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await until(() => (ent().s.prev & BTN.Y) === 0, 'BLOK let go while the finger is still down');
+      await touch.up(2);
+      await phone.evaluate(() => {
+        delete document.visibilityState;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      console.log('  picked a fighter and blocked with the phone');
     },
   },
   {
