@@ -115,7 +115,10 @@ export const hitMethods = {
     if (!h.unblock && vs.face === -dir && blocks(vs.act, h.lvl)) {
       blockHit(vs, dir * h.push, h.bs);
       if (!shot) this._fencePush(a, v, dir, h.push);
-      if (h.chip) v.hp = Math.max(1, v.hp - h.chip);
+      if (h.chip) {
+        v.hp = Math.max(1, v.hp - h.chip);
+        v.hurtThisRound = true;
+      }
       this.room.emit('block', { s: v.player.slot, x: Math.round(vs.x * 10), y: Math.round((vs.y + 1.2) * 10) });
       return true;
     }
@@ -123,6 +126,7 @@ export const hitMethods = {
     // Kees's cannon run: the blow hurts, but he keeps going.
     if (vs.act === ACT.SPEC && vsp.armor && vs.t >= vsp.armor[0] && vs.t < vsp.armor[1]) {
       v.hp -= n;
+      v.hurtThisRound = true;
       if (a) a.dealt += n;
       this.room.emit('hit', { s: v.player.slot, x: Math.round(vs.x * 10), y: Math.round((vs.y + 1.2) * 10), d: n, k: 3 });
       if (v.hp <= 0) knockOut(vs, dir * KO_VX, KO_VY);
@@ -145,6 +149,7 @@ export const hitMethods = {
   _damage(a, v, n, dir, kd, hs, push = 0.15, kind = 2) {
     const vs = v.s;
     v.hp -= n;
+    v.hurtThisRound = true;
     v.combo++;
     if (a) a.dealt += n;
     if (v.hp <= 0) knockOut(vs, dir * KO_VX, KO_VY);

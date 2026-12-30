@@ -98,6 +98,10 @@ body[data-view="game"] main { padding: 0; }
 .touch__buttons:has(> :nth-child(5):last-child) .touch__btn[data-long]:not(.touch__btn--main) { font-size: 0.66rem; }
 /* Four buttons with the main action first (Krochtkruipers): it goes in the thumb corner. */
 .touch__buttons:has(> .touch__btn--main:first-child):has(> :nth-child(4):last-child) { flex-flow: row-reverse wrap-reverse; }
+/* PADS touch: 'arc' (Kart, Luchtgevecht): touch.js puts every button where the
+   phone controller has it (pad-layout.js): main action in the thumb corner. */
+.touch__buttons--arc { inset: 0; width: auto; display: block; pointer-events: none; }
+.touch__buttons--arc .touch__btn { position: absolute; pointer-events: auto; }
 .touch__btn.is-down { background: rgba(255, 255, 255, 0.45); color: #1a1a22; text-shadow: none; }
 
 .game__rotate-hint { display: none; margin: 0; padding: var(--s-2) var(--s-3); font-size: var(--t-14); color: var(--groen-300); background: var(--groen-900); }

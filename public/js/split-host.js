@@ -66,6 +66,7 @@ export class SplitHost {
     if (!tested) this.root.append(h('p', { class: 'split__note' }, 'Dit spel is nog niet getest in splitscreen.'));
     music.playMusic(start.game); // of the screen, not of a pane: it plays on when a player stops
     this.party.seatedSessions().forEach((s) => this._addPane(s, start));
+    this._count();
     this.aspect = 16 / 9;
     this._layout();
     loadGameModule(start.game).then((mod) => {
@@ -145,6 +146,13 @@ export class SplitHost {
 
   _labels() {
     for (const pane of this.panes) this._label(pane);
+    this._count();
+  }
+
+  // "n op dit scherm" in the HUD: the panes that are there now (a player stopped or came back).
+  _count() {
+    const text = `${this.panes.length} op dit scherm`;
+    if (this.countEl && this.countEl.textContent !== text) this.countEl.textContent = text;
   }
 
   _sync() {
@@ -224,7 +232,8 @@ export class SplitHost {
     this.cleanups.push(music.onMusicChange((on) => musicBtn.setAttribute('aria-pressed', String(on))));
     const hud = h('div', { class: 'hud' },
       h('span', { class: 'hud__title' }, game?.title ?? ''),
-      h('span', { class: 'hud__code hud__code--tour', title: 'Spelers op dit scherm' }, icon('spelers', 'icon--16'), `${this.party.seatedSessions().length} op dit scherm`),
+      h('span', { class: 'hud__code hud__code--tour', title: 'Spelers op dit scherm' }, icon('spelers', 'icon--16'),
+        (this.countEl = h('span', { class: 'hud__count' }, ''))),
       h('span', { class: 'hud__code', 'aria-label': `Kamercode ${main.room?.code ?? ''}` }, main.room?.code ?? ''),
       h('span', { class: 'hud__spacer' }),
       this.pingEl, musicBtn, muteBtn);

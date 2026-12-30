@@ -1,5 +1,5 @@
 // Splitscreen: the music belongs to the screen (split-host.js), a pane that
-// goes must not stop it.
+// goes must not stop it. And the HUD of the screen keeps up with its panes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDom } from './fake-dom.js';
@@ -28,6 +28,30 @@ test('unmounting a pane leaves the music on, an ordinary game stops it', async (
   } finally {
     globalThis.setInterval = old.set;
     globalThis.clearInterval = old.clear;
+    dom.restore();
+  }
+});
+
+test('the player count in the HUD follows the panes: a player stops, another comes back', async () => {
+  const dom = installFakeDom();
+  try {
+    const { SplitHost } = await import('../public/js/split-host.js');
+    const host = Object.create(SplitHost.prototype);
+    const session = (id) => ({ id, room: { state: 'playing' } });
+    const [a, b, c] = [session('a'), session('b'), session('c')];
+    const pane = (s) => ({ session: s, nav: { destroy() {} }, host: { unmount() {} }, el: { remove() {} } });
+    let seated = [a, b];
+    host.party = { seatedSessions: () => seated, main: a };
+    host.panes = [pane(a), pane(b), pane(c)];
+    host.countEl = dom.doc.createElement('span');
+    host._addPane = (s) => host.panes.push(pane(s));
+    host._layout = () => {};
+    host._sync();
+    assert.equal(host.countEl.textContent, '2 op dit scherm', 'c stopped');
+    seated = [a, b, c];
+    host._sync();
+    assert.equal(host.countEl.textContent, '3 op dit scherm', 'c came back after a reload');
+  } finally {
     dom.restore();
   }
 });

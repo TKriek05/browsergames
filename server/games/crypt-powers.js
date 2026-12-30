@@ -54,7 +54,7 @@ export const powerMethods = {
     f.hp -= d;
     if (e) {
       e.dealt += d;
-      if (e.ups[up.dorst] && !e.down) this.heal(e, d * 0.03 * e.ups[up.dorst], null);
+      if (kind !== 'rot' && e.ups[up.dorst] && !e.down) this.heal(e, d * 0.03 * e.ups[up.dorst], null);
     }
     if (f.hp > 0.01) return;
     if (e) e.kills++;

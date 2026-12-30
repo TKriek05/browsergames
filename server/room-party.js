@@ -44,17 +44,22 @@ export const partyMethods = {
   },
 
   // People who want to play (not watching by choice) and the bots.
-  // `shared`: a local guest wants to play too (splitscreen), so games with
-  // secret information are no option.
+  // `shared`: two or more from one screen want to play (splitscreen), so games
+  // with secret information are no option. A main player who watches and one
+  // guest who plays is fine, as in checkCanStart (largestSeatedGroup).
   headcount() {
     let humans = 0;
     let bots = 0;
     let shared = false;
+    const groups = new Map();
     for (const p of this.players) {
       if (p.isBot) bots++;
       else if (p.wantsToPlay) {
         humans++;
-        if (p.group) shared = true;
+        const key = p.group ?? p.id;
+        const n = (groups.get(key) ?? 0) + 1;
+        groups.set(key, n);
+        if (n >= 2) shared = true;
       }
     }
     return { humans, bots, shared };

@@ -13,7 +13,7 @@
 //   node tools/botclients.js --game brawl --clients 6 --set mode=tijd,duration=120 --duration 70   # with game settings
 //   node tools/botclients.js --pad --chaos         # every client pairs a fake phone controller (with --chaos: phones drop and resume too)
 //   node tools/botclients.js --local 3 --pad --chaos   # splitscreen: every client is a screen with 3 players (2 screens by default)
-//   node tools/botclients.js --url wss://games.tkriek.dev/ws --origin https://games.tkriek.dev
+//   node tools/botclients.js --url wss://games.kriekies.online/ws --origin https://games.kriekies.online
 import WebSocket from 'ws';
 import { PROTOCOL_VERSION } from '../shared/constants.js';
 import { C2S, S2C, BIN, ERR } from '../shared/messages.js';

@@ -272,14 +272,14 @@ Het volledige stappenplan staat in **[docs/CLOUDPANEL.md](docs/CLOUDPANEL.md)**.
    ```bash
    curl -fsSLo ~/arcade-setup.sh https://raw.githubusercontent.com/TKriek05/browsergames/HEAD/deploy/cloudpanel-setup.sh
    less ~/arcade-setup.sh    # eerst even lezen
-   bash ~/arcade-setup.sh --domain games.tkriek.dev --port 3000
+   bash ~/arcade-setup.sh --domain games.kriekies.online --port 3000
    ```
 5. **Vhost:** vervang `location /` door `~/arcade-vhost-snippet.conf` (het script zet hem klaar).
 6. **SSL:** Let's Encrypt in CloudPanel, daarna Cloudflare op *Full (strict)*.
 7. **Beveiliging:** *Allow traffic from Cloudflare only*; Rocket Loader, Email Obfuscation en Web Analytics uit.
 
 **Updaten:** het setup-script draaien dat al op de server staat
-(`bash ~/htdocs/games.tkriek.dev/deploy/cloudpanel-setup.sh --domain games.tkriek.dev`), of `./deploy/deploy.sh`
+(`bash ~/htdocs/games.kriekies.online/deploy/cloudpanel-setup.sh --domain games.kriekies.online`), of `./deploy/deploy.sh`
 (rsync vanaf je computer). Spelers met een oude pagina zien *"Er is een nieuwe versie – Ververs"*.
 Let op: kamers staan in het geheugen. **Een deploy of herstart beëindigt lopende potjes.**
 
@@ -299,7 +299,7 @@ Liever systemd zonder pm2? Zie het voorbeeld in [`deploy/timons-arcade.service`]
 | `PORT` | `3000` | Poort van de app (= App Port in CloudPanel) |
 | `HOST` | `127.0.0.1` (productie), `0.0.0.0` | Productie = `NODE_ENV=production`: alleen bereikbaar via nginx |
 | `HEALTH_TOKEN` | *(leeg)* | Geheim waarmee `/healthz` ook kamers, spelers en tickduur toont; zonder token alleen status en build |
-| `ALLOWED_ORIGINS` | *(leeg)* | Komma-gescheiden, bijv. `https://games.tkriek.dev`. Leeg = alleen dezelfde host |
+| `ALLOWED_ORIGINS` | *(leeg)* | Komma-gescheiden, bijv. `https://games.kriekies.online`. Leeg = alleen dezelfde host |
 | `MAX_ROOMS` | `500` | Max. kamers tegelijk |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug` |
 | `MAX_CONN_PER_IP` | `24` | Gelijktijdige verbindingen per IP |
