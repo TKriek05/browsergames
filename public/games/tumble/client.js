@@ -10,7 +10,7 @@
 // is relative to the camera: it is turned into a world direction here, before
 // prediction and sending, so nothing changes for the server.
 import { BTN } from '../../../shared/messages.js';
-import { TB, EV, NONE, createRunner, stepInput, stepRunner } from '../../../shared/physics/tumble.js';
+import { TB, EV, NONE, BIT, createRunner, stepInput, stepRunner } from '../../../shared/physics/tumble.js';
 import { readHeader, readRunner } from '../../../shared/games/tumble.js';
 import { TUMBLE_COURSES, buildCourse } from '../../../shared/maps/tumble-courses.js';
 import { createArcadeCore, ARCADE_PHASE } from '../common/arcade.js';
@@ -240,8 +240,10 @@ export function createGame({ makeScene = createTumbleScene } = {}) {
       const click = look.takeClicks();
       if (click.jump) buttons |= BTN.A;
       if (click.push) buttons |= BTN.B;
-      // Standing still, a push goes where you look.
-      if (buttons & BTN.B && !ax && !ay) camera.toWorld(0, -0.3, ctl);
+      // Standing still, a push goes where you look: only on the tick that
+      // pushes (cool counts down first), or holding the button would walk.
+      const pushes = buttons & BTN.B && !(s.bits & BIT.PREV_B) && s.cool <= 1;
+      if (pushes && !ax && !ay) camera.toWorld(0, -0.3, ctl);
       else {
         ctl.ax = ax;
         ctl.ay = ay;

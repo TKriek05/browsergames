@@ -110,3 +110,34 @@ test('with WebGL 2 the same movements do turn it', (t) => {
   const inp = turnAndRun(setup(t, { webgl: true }));
   assert.ok(Math.abs(inp.ax) > 0.3, `ax ${inp.ax}`);
 });
+
+test('first person: holding push while standing still does not make you walk', (t) => {
+  const h = setup(t, { webgl: true });
+  h.firstPerson();
+  for (let i = 0; i < 5; i++) h.step();
+  h.input.look.x = 200; // look to the right with the phone
+  h.step();
+  h.dom.key({ code: 'ShiftLeft' });
+  const first = h.step();
+  assert.ok(first.ax > 0.1, 'the push goes where you look');
+  h.step(); // the server has it now
+  const { x, y } = h.me.s;
+  let pushes = 0;
+  for (let i = 0; i < TB.PUSH_COOL * 2; i++) {
+    const inp = h.step();
+    assert.deepEqual([inp.ax, inp.ay], [0, 0], `tick ${i}: stands still`);
+    if (h.me.s.cool === TB.PUSH_COOL) pushes++;
+  }
+  assert.ok(Math.hypot(h.me.s.x - x, h.me.s.y - y) < 1, 'only the lunge of the push itself');
+  assert.ok(pushes <= 1, 'holding is one push');
+  // Pressing again while the push recovers does nothing either.
+  h.keyup('ShiftLeft');
+  h.step();
+  h.dom.key({ code: 'ShiftLeft' });
+  assert.ok(Math.abs(h.step().ax) > 0.1, 'ready again: a new push');
+  h.keyup('ShiftLeft');
+  h.step();
+  h.dom.key({ code: 'ShiftLeft' });
+  const again = h.step();
+  assert.deepEqual([again.ax, again.ay], [0, 0], 'still recovering');
+});
