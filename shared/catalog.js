@@ -506,6 +506,7 @@ const entries = [
           { value: 'piraten', label: 'Piratenbaai' },
           { value: 'vulkaan', label: 'Lavakloof' },
           { value: 'daken', label: 'Dakenrace' },
+          { value: 'kermis', label: 'Kermiskolder' },
         ],
         default: 'tour',
       },

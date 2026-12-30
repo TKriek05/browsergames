@@ -13,6 +13,7 @@ import { snoep } from './tumble/snoep.js';
 import { piraten } from './tumble/piraten.js';
 import { vulkaan } from './tumble/vulkaan.js';
 import { daken } from './tumble/daken.js';
+import { kermis } from './tumble/kermis.js';
 
 export const TUMBLE_COURSES = [
   { id: 'fabriek', name: 'Speelgoedfabriek' },
@@ -25,6 +26,7 @@ export const TUMBLE_COURSES = [
   { id: 'piraten', name: 'Piratenbaai' },
   { id: 'vulkaan', name: 'Lavakloof' },
   { id: 'daken', name: 'Dakenrace' },
+  { id: 'kermis', name: 'Kermiskolder' },
 ];
 export const courseIndex = (id) => Math.max(0, TUMBLE_COURSES.findIndex((c) => c.id === id));
 
@@ -255,6 +257,7 @@ const BUILD = {
   piraten,
   vulkaan,
   daken,
+  kermis,
 };
 
 // Index boxes and hazards per stretch of BUCKET units along y, so a query
