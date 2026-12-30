@@ -14,6 +14,10 @@
 //                  BTN.A = left button, BTN.B = right button.
 //   mode 'buttons' only big buttons; the game reads them in onPad (Quizkoorts)
 //
+//   touch: 'arc' = the on-screen buttons in the game use the phone's layout
+//                  (public/js/pad-layout.js): main action in the thumb corner,
+//                  the others smaller on an arc above it. Without it they are a
+//                  row/block from game.css.
 //   main: the main action, biggest and closest to the thumb (one per game).
 //   shoulder: a button at the top edge, for the index finger.
 //   label: at most 7 characters, so it fits in a small round button (tested).
@@ -24,7 +28,7 @@ const b = (label, bit, extra) => Object.freeze({ label, bit, ...extra });
 const main = (label, bit) => b(label, bit, { main: true });
 const shoulder = (label, bit) => b(label, bit, { shoulder: true });
 const pad = (mode, buttons, extra = {}) => Object.freeze({ mode, buttons: Object.freeze(buttons), ...extra });
-const stick = (buttons) => pad('stick', buttons);
+const stick = (buttons, extra) => pad('stick', buttons, extra);
 const pointer = (buttons = [main('KLIK', BTN.A)]) => pad('pointer', buttons);
 
 export const PAD_MODES = Object.freeze(['stick', 'twin', 'pointer', 'buttons']);
@@ -32,7 +36,7 @@ export const PAD_MODES = Object.freeze(['stick', 'twin', 'pointer', 'buttons']);
 export const PADS = Object.freeze({
   // Stick + buttons.
   tag: stick([]), // joystick only
-  kartrace: stick([main('GAS', BTN.A), b('DRIFT', BTN.B), b('ITEM', BTN.X)]),
+  kartrace: stick([main('GAS', BTN.A), b('DRIFT', BTN.B), b('ITEM', BTN.X)], { touch: 'arc' }),
   snake: stick([]),
   paddle: stick([]),
   breakout: stick([main('START', BTN.A)]),
@@ -52,7 +56,7 @@ export const PADS = Object.freeze({
     main('LICHT', BTN.A), b('ZWAAR', BTN.B), b('STREEK', BTN.L),
     b('SPRING', BTN.X), b('BLOK', BTN.Y),
   ]),
-  dogfight: stick([main('VUUR', BTN.A), b('ROL', BTN.B), b('RAKET', BTN.X)]),
+  dogfight: stick([main('VUUR', BTN.A), b('ROL', BTN.B), b('RAKET', BTN.X)], { touch: 'arc' }),
 
   // Stick + look around / aim.
   tanks: pad('twin', [main('VUUR', BTN.A)], { look: 'stick' }),
