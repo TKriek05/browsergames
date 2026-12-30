@@ -12,6 +12,13 @@
 // Buttons: A light, B heavy, L special, X jump (stick up too), Y block.
 // ox = the other fighter's x (to face them; the server passes the real one,
 // the prediction the last snapshot's).
+//
+// Pushing bodies apart stays on the server on purpose: the prediction does
+// not know the other one's height or stance, and the server splits the
+// overlap between both. Walking into the other one is therefore corrected
+// by the next snapshot (a few hundredths of a unit, smoothed by Predictor).
+// Everything a fighter does on its own is predicted exactly
+// (test/duel.test.js, 'prediction: …').
 import { BTN } from '../messages.js';
 import { DUEL, ACT, PRESS, isAttack, moveTotal } from '../games/duel.js';
 

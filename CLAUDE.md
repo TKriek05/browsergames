@@ -301,6 +301,10 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   tegen, gebukt geen hoge. De server (`server/games/duel.js` + `duel-hits.js`) beslist treffers (lag compensation met
   `LagHistory`, kijktijd in `aim`), blokken, combo-schaling, knockdowns, projectielen, genezen, vertragen, tegenaanval,
   pantser en duwen (lijven overlappen niet), en schrijft de uitkomst in de staat (`hurt`/`launch`/`blockHit`/`confirm`).
+  Per stapronde (hoogstens 2 inputs per vechter per tick) stappen eerst beide vechters, dan worden alle treffers samen
+  toegepast (eerlijk ruilen). Staat de verdediger tegen het hek, dan schuift de aanvaller terug (geen eindeloze hoekcombo).
+  Duwen zit bewust niet in de voorspelling (de server verdeelt de overlap; tegen de ander aan lopen geeft een kleine,
+  gladgestreken correctie); al het andere eigen bewegen is exact voorspeld (getest).
   `GAME_LIMITS.duel = { min: 2, max: 2 }`: de rest kijkt mee. Kiezen in het aftellen van ronde 1 (`{ pick, ok }`), daarna
   vast. Beste van 3/5 (`wins`), rondetijd (`time`); tijd op = meeste leven (in procenten) wint, gelijk = niemand.
   Bots (`server/games/duel-bots.js`) zien de ander met een reactievertraging per niveau en gebruiken elke special op een
