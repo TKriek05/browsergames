@@ -112,6 +112,7 @@ export function installFakeDom({ touch = false } = {}) {
   const store = new Map();
   const doc = new EventTarget();
   doc.createElement = (tag) => new FakeElement(tag, doc);
+  doc.createElementNS = (ns, tag) => new FakeElement(tag, doc); // SVG icons and dot text
   doc.createTextNode = (text) => new FakeText(text);
   doc.body = new FakeElement('body', doc);
   doc.activeElement = doc.body;

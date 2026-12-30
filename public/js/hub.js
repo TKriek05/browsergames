@@ -9,7 +9,8 @@ import { GameHost, loadGameModule } from './core/gamehost.js';
 import { h, $, clear, toast, dialog } from './core/ui.js';
 import { local } from './core/storage.js';
 import * as sfx from './core/audio.js';
-import { drawText, measureText } from './core/pixelfont.js';
+import { dotText } from './core/dots.js';
+import { icon } from './core/icons.js';
 import { drawThumb } from './thumbs.js';
 import { Lobby } from './lobby.js';
 import { isTouchDevice } from './core/input.js';
@@ -308,13 +309,7 @@ session.on('status', ({ status, code, reconnected }) => {
 // Hub rendering
 // ---------------------------------------------------------------------------
 function drawLogo() {
-  const canvas = $('#logo');
-  if (!canvas) return;
-  const text = "TIMON'S ARCADE";
-  canvas.width = measureText(text) + 4;
-  canvas.height = 11;
-  const ctx = canvas.getContext('2d');
-  drawText(ctx, text, 2, 2, { color: '#3ef0ff', shadow: '#ff3ea5' });
+  $('#logo')?.replaceChildren(dotText("Timon's Arcade", { cls: 'dots--vet' }));
 }
 
 function renderHub() {
@@ -368,7 +363,7 @@ function renderHub() {
 
   const mute = $('#mute');
   const syncMute = (m) => {
-    mute.textContent = m ? '🔇' : '🔊';
+    mute.replaceChildren(icon(m ? 'geluid-uit' : 'geluid'));
     mute.setAttribute('aria-pressed', String(m));
   };
   syncMute(sfx.isMuted());

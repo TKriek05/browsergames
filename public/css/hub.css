@@ -5,11 +5,7 @@
   max-width: 1200px; margin: 0 auto;
 }
 .topbar__brand { display: inline-block; padding: 6px; border-radius: 8px; }
-.logo {
-  width: calc(86px * 3); max-width: 60vw; height: auto;
-  image-rendering: pixelated; image-rendering: crisp-edges;
-  filter: drop-shadow(0 0 8px rgba(62, 240, 255, 0.45));
-}
+.logo { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--papier); --dot-h: 22px; }
 
 main { padding: 0 max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left)); }
 .view { max-width: 1200px; margin: 0 auto; }
