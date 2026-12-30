@@ -11,6 +11,7 @@ import { ByteWriter, ByteReader } from '../shared/binary.js';
 import { ARCADE_PHASE } from '../shared/games/arcade.js';
 import { playMatch } from '../tools/duel/sim.js';
 import { decode } from '../public/games/duel/client.js';
+import { Predictor } from '../public/js/core/predict.js';
 import { LOOKS } from '../public/games/duel/looks.js';
 
 const idx = (id) => FIGHTERS.findIndex((f) => f.id === id);
@@ -38,9 +39,10 @@ function makeGame(a, b, { gap = 1.2 } = {}) {
   const tick = (inputs = [[0, 0, 0], [0, 0, 0]]) => {
     now += DT * 1000;
     for (const i of [0, 1]) {
-      const [ax, ay, buttons] = inputs[i] ?? [0, 0, 0];
+      // An input may carry how far back (ms) its sender saw the other one.
+      const [ax, ay, buttons, back = 0] = inputs[i] ?? [0, 0, 0];
       seq[i] = (seq[i] + 1) & 0xffff;
-      game.onInput(players[i], { seq: seq[i], ax, ay, buttons, aim: viewTimeToAim(now) });
+      game.onInput(players[i], { seq: seq[i], ax, ay, buttons, aim: viewTimeToAim(now - back) });
     }
     game.tick(DT);
   };
@@ -313,4 +315,54 @@ test('catching up: never more than two inputs of one fighter per tick', () => {
   g.game.tick(DT);
   assert.equal(g.A.s.act, ACT.LP);
   assert.ok(g.A.s.t <= 1, `at most two steps: the punch is at t = ${g.A.s.t}`);
+});
+
+test('lag compensation: a punch is judged where the attacker saw the other one', () => {
+  // B steps back out of reach; A punches as B looked ~330 ms earlier (still in reach).
+  for (const [back, hit] of [[330, true], [0, false]]) {
+    const g = makeGame('ringo', 'ringo');
+    g.run(6, [[0, 0, 0], [1, 0, 0]]);
+    assert.ok(g.B.s.x - g.A.s.x > FIGHTERS[0].moves[ACT.LP].x1 + DUEL.HW, 'out of reach now');
+    g.run(12, (i) => [[0, 0, i === 0 ? BTN.A : 0, back], [0, 0, 0]]);
+    assert.equal(g.B.hp < 100, hit, `seen ${back} ms back: ${hit ? 'hit' : 'miss'}`);
+  }
+});
+
+test('prediction: the client predicts exactly what the server does', () => {
+  // A script of everything a fighter does alone: walk, jump, crouch, all attacks, block, special.
+  const script = [];
+  const add = (n, ax, ay, b = 0, hold = false) => { for (let i = 0; i < n; i++) script.push([ax, ay, hold || i === 0 ? b : 0]); };
+  add(15, -1, 0); add(15, 1, 0); add(30, 0, 0, BTN.X); add(30, 1, 0, BTN.X); add(10, 0, 1);
+  add(20, 0, 0, BTN.A); add(30, 0, 0, BTN.B); add(20, 0, 1, BTN.A); add(35, 0, 1, BTN.B);
+  add(4, 0, 0, BTN.X); add(26, 0, 0, BTN.A); add(4, 0, 0, BTN.X); add(26, 0, 0, BTN.B);
+  add(15, 0, 0, BTN.Y, true); add(15, 0, 1, BTN.Y, true); add(50, 0, 0, BTN.L, true); add(40, 0, 0);
+  for (const F of FIGHTERS) {
+    const g = makeGame(F.id, 'ringo');
+    placeFighter(g.A.s, -5, 1);
+    placeFighter(g.B.s, 5, -1);
+    const pred = new Predictor({ create: createFighter, copy: copyFighter, step: (st, inp) => stepFighter(st, F, inp.ax, inp.ay, inp.buttons, g.B.s.x) });
+    const snaps = [];
+    const scratch = {};
+    // Like the client: start from the server's state before sending anything.
+    for (const k of STATE_KEYS) scratch[k] = g.A.s[k];
+    pred.reconcile(scratch, 0);
+    for (const [t, [ax, ay, buttons]] of script.entries()) {
+      pred.apply({ ax, ay, buttons, aim: 0 });
+      g.tick([[ax, ay, buttons], [0, 0, 0]]);
+      if (t % 3 === 0) {
+        const w = new ByteWriter(64);
+        g.game.snapshot(w);
+        snaps.push(w.toBytes());
+      }
+      // Snapshots arrive two later (network delay): pending inputs are replayed on top.
+      if (snaps.length > 2) {
+        const e = decode(new ByteReader(snaps.shift()), 0).ents[0];
+        for (const k of STATE_KEYS) scratch[k] = e[k];
+        pred.reconcile(scratch, e.ack);
+      }
+    }
+    assert.equal(g.events.filter((e) => e.e === 'hit' && e.s === 0).length, 0, `${F.id}: nobody touches A`);
+    assert.equal(pred.corrections, 0, `${F.id}: no corrections`);
+    for (const k of STATE_KEYS) assert.equal(pred.state[k], g.A.s[k], `${F.id}: ${k}`);
+  }
 });
