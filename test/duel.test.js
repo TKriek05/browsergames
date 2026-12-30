@@ -167,6 +167,25 @@ test('Mirella counters a blow, Kees runs through one', () => {
   assert.ok(g.B.hp < FIGHTERS[idx('ringo')].hp, 'and the run hits');
 });
 
+test('Mirella cannot counter who is untouchable: the ball only stops the blow', () => {
+  const zwier = FIGHTERS[idx('zwier')];
+  for (const slot of [0, 1]) { // Zwier in either slot
+    const g = slot === 0 ? makeGame('zwier', 'mirella', { gap: 1 }) : makeGame('mirella', 'zwier', { gap: 1 });
+    const Z = g.game.ents[slot];
+    const M = g.game.ents[1 - slot];
+    let touched = -1;
+    g.run(20, (i) => {
+      if (touched < 0 && g.events.some((e) => e.e === 'block')) touched = Z.s.t;
+      return [0, 1].map((k) => [0, 0, i === (k === slot ? 4 : 0) ? BTN.L : 0]);
+    });
+    assert.ok(touched >= 0 && touched <= zwier.special.inv[1], `slot ${slot}: stopped while untouchable (t ${touched})`);
+    assert.equal(Z.hp, zwier.hp, `slot ${slot}: Zwier is not hit`);
+    assert.equal(Z.s.act, ACT.SPEC, `slot ${slot}: and keeps going up`);
+    assert.equal(M.hp, FIGHTERS[idx('mirella')].hp, `slot ${slot}: his blow is spent`);
+    assert.ok(!g.events.some((e) => e.e === 'counter' || e.e === 'hit'));
+  }
+});
+
 test('Oma heals, Goos appears behind, Henk at full charge goes through a block', () => {
   let g = makeGame('oma', 'ringo', { gap: 5 });
   g.A.hp = 50;

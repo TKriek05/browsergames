@@ -101,6 +101,12 @@ export const hitMethods = {
     if (vs.act === ACT.SPEC && vsp.kind === 'counter' && !vs.hit && vs.t >= vsp.win[0] && vs.t < vsp.win[1]) {
       confirm(vs);
       vs.t = vsp.win[1];
+      if (!shot && a && this._safe(a)) {
+        // The attacker cannot be hit right now (Zwier going up): the ball only stops the blow.
+        confirm(a.s);
+        this.room.emit('block', { s: v.player.slot, x: Math.round(vs.x * 10), y: Math.round((vs.y + 1.2) * 10) });
+        return true;
+      }
       if (!shot && a) this._damage(v, a, vsp.dmg, -dir, true, 0);
       this.room.emit('counter', { s: v.player.slot, x: Math.round(vs.x * 10) });
       return true;
