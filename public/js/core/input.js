@@ -44,6 +44,8 @@ export class Input {
 
     this._keydown = (e) => {
       if (isTyping(e.target)) return;
+      // Ctrl+C, Cmd+V …: a browser shortcut, never a game action.
+      if (e.ctrlKey || e.metaKey) return;
       // Let Space/Enter activate a focused button (HUD, dialogs).
       if ((e.code === 'Space' || e.code === 'Enter') && e.target?.closest?.('button, a, dialog')) return;
       if (this._handles(e.code)) {

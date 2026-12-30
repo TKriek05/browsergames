@@ -6,7 +6,7 @@ import { BTN } from '../shared/messages.js';
 import { PAD_STALE_MS } from '../shared/constants.js';
 
 const dom = installFakeDom();
-const { Input } = await import('../public/js/core/input.js');
+const { Input, DEFAULT_KEYS } = await import('../public/js/core/input.js');
 
 let now = 1000;
 const realNow = performance.now.bind(performance);
@@ -101,5 +101,20 @@ test('a tap on an on-screen button shorter than a tick still counts, once', () =
   input.sample();
   assert.equal(input.sample().buttons, BTN.A);
   input.setTouch(0, 0, 0);
+  input.destroy();
+});
+
+test('Ctrl or Cmd with a game key is a browser shortcut: not blocked, no action', () => {
+  const input = new Input({ ...DEFAULT_KEYS, X: ['KeyV'], Y: ['KeyC'] });
+  for (const mod of ['ctrlKey', 'metaKey']) {
+    for (const code of ['KeyV', 'KeyC']) {
+      assert.equal(dom.key({ code, [mod]: true }).defaultPrevented, false, `${mod} + ${code}`);
+      assert.equal(input.sample().buttons, 0, `${mod} + ${code}`);
+    }
+  }
+  // Without a modifier (and with Shift, a game key itself) they work as before.
+  assert.equal(dom.key({ code: 'KeyV' }).defaultPrevented, true);
+  dom.key({ code: 'KeyC', shiftKey: true });
+  assert.equal(input.sample().buttons, BTN.X | BTN.Y);
   input.destroy();
 });
