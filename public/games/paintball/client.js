@@ -14,12 +14,13 @@ import {
 import { PB_RULES as R, PB_FLAG, PB_POWERS, PB_POWER, PB_POWER_RULES as PR, i16ToYaw, wrapAngle } from '../../../shared/games/paintball.js';
 import { createArcadeCore, ARCADE_PHASE } from '../common/arcade.js';
 import { Predictor } from '../../js/core/predict.js';
-import { isTouchDevice } from '../../js/core/input.js';
+import { isTouchDevice, PAD_LOOK_SENS } from '../../js/core/input.js';
 import { rgb } from '../../js/gl/mesh.js';
 import { createPaintScene } from './scene.js';
 import { createPaintHud, createFallback2D } from './hud.js';
 import { createControls } from './controls.js';
 import { drawPowerHud } from './powers.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480,
@@ -27,9 +28,7 @@ export const meta = {
   pixelated: false,
   gl: true,
   step: PB_PHYS.DT,
-  touchButtons: [
-    { label: 'BUK', bit: BTN.Y }, { label: 'LAAD', bit: BTN.B }, { label: 'SPRING', bit: BTN.X }, { label: 'VUUR', bit: BTN.A },
-  ],
+  touchButtons: PADS.paintball.buttons,
   keys: {
     up: ['KeyW', 'ArrowUp'],
     down: ['KeyS', 'ArrowDown'],
@@ -137,8 +136,10 @@ export function createGame() {
   const floorUnder = (x, y, z) => groundHeight(arena, x, y, PB_PHYS.RADIUS - 0.5, z + PB_PHYS.STEP);
   const turnFromControls = () => {
     if (!controls) return;
-    yaw = wrapAngle(yaw + controls.take());
-    pitch = clampPitch(pitch + controls.takePitch());
+    // Phone look pad (drag on the right half), like the mouse.
+    const look = input ? input.takeLook() : null;
+    yaw = wrapAngle(yaw + controls.take() + (look ? look.x * PAD_LOOK_SENS : 0));
+    pitch = clampPitch(pitch + controls.takePitch() - (look ? look.y * PAD_LOOK_SENS : 0));
   };
   const nowS = () => performance.now() / 1000;
 
@@ -490,7 +491,8 @@ export function createGame() {
       else if (mine && !mine.alive) hud.center('GESPETTERD!', `${killer ? `door ${killer} · ` : ''}terug over ${Math.max(1, Math.ceil(mine.respawn))}`, '#ff5c7a');
       else if (banner && t < banner.until) hud.center(banner.text, banner.sub, banner.color);
       else if (me < 0) hud.center('', 'JE KIJKT MEE');
-      if (alive && !touch && !controls.locked && !controls.lockFailed) hud.hint('Klik om te richten met de muis · Esc = muis los');
+      // No mouse hint while the phone steers (it looks around without the mouse).
+      if (alive && !touch && input.lastSource !== 'phone' && !controls.locked && !controls.lockFailed) hud.hint('Klik om te richten met de muis · Esc = muis los');
     },
 
     unmount() {

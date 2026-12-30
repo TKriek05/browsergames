@@ -8,8 +8,9 @@ import { Predictor } from '../../js/core/predict.js';
 import { drawText, roundRect, heart } from '../../js/core/hudtext.js';
 import { createFx } from '../../js/core/fx.js';
 import { createSharpLayer } from '../../js/core/canvas.js';
+import { PADS } from '../../../shared/pads.js';
 
-export const meta = { width: 320, height: 180, pixelated: false, step: 1 / 30, touchButtons: [] };
+export const meta = { width: 320, height: 180, pixelated: false, step: 1 / 30, touchButtons: PADS.paddle.buttons };
 
 const OX = 72;
 const OY = 2;

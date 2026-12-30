@@ -1,7 +1,6 @@
 // Boemstad (client side): your walker is predicted with the shared movement
 // code (walls, houses and bombs from the latest snapshot); everything else
 // is interpolated. 3D view, 2D HUD; a flat fallback without WebGL.
-import { BTN } from '../../../shared/messages.js';
 import { BOMB_COLS, BOMB_ROWS, BTILE, BT, ITEM_COLORS, stepWalker } from '../../../shared/games/bomber.js';
 import { BOMB_MAPS, BOMB_MAP_IDS } from '../../../shared/maps/bomber-arenas.js';
 import { createArcadeCore, ARCADE_PHASE, lerp } from '../common/arcade.js';
@@ -9,10 +8,11 @@ import { Predictor } from '../../js/core/predict.js';
 import { drawText, roundRect } from '../../js/core/hudtext.js';
 import { rgb } from '../../js/gl/mesh.js';
 import { createBomberScene } from './scene.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480, height: 270, pixelated: false, gl: true, step: 1 / 30,
-  touchButtons: [{ label: 'BOM', bit: BTN.A }],
+  touchButtons: PADS.bomber.buttons,
 };
 
 const SHADOW = '#0b0b1e';

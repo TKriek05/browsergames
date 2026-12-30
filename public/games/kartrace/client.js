@@ -2,7 +2,6 @@
 // physics (including drift, boosts and item use), the others are
 // interpolated. Chase camera in 3D, HUD on top.
 import { PLAYER_COLORS } from '../../../shared/constants.js';
-import { BTN } from '../../../shared/messages.js';
 import { ByteWriter, encodeInput, quantizeAxis } from '../../../shared/binary.js';
 import { stepKart, createKartState, KART_PHYS, KART_STATE_KEYS } from '../../../shared/physics/kart.js';
 import { KART_TRACKS, KART_TRACK_IDS, KART_CUPS, trackQuery, createTrackQuery } from '../../../shared/maps/kart-tracks.js';
@@ -12,6 +11,7 @@ import { Predictor } from '../../js/core/predict.js';
 import { rgb } from '../../js/gl/mesh.js';
 import { createKartScene } from './scene.js';
 import { createKartHud, createFallback2D } from './hud.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480,
@@ -19,7 +19,7 @@ export const meta = {
   pixelated: false, // smooth 3D at screen resolution
   gl: true,
   step: KART_PHYS.DT,
-  touchButtons: [{ label: 'GAS', bit: BTN.A }, { label: 'DRIFT', bit: BTN.B }, { label: 'ITEM', bit: BTN.X }],
+  touchButtons: PADS.kartrace.buttons,
 };
 
 const ROULETTE_MS = 900;

@@ -1,14 +1,14 @@
 // Ruimtegolf (client side): your ship is predicted; the formation steps in
 // the classic stutter rhythm (not smoothed), shots and bombs are interpolated.
-import { BTN } from '../../../shared/messages.js';
 import { INV, alienType, bunkerX, stepShip } from '../../../shared/games/invaders.js';
 import { createArcadeCore, ARCADE_PHASE, lerp } from '../common/arcade.js';
 import { Predictor } from '../../js/core/predict.js';
 import { drawText } from '../../js/core/pixelfont.js';
 import { createFx } from '../../js/core/fx.js';
 import { createLayer } from '../../js/core/canvas.js';
+import { PADS } from '../../../shared/pads.js';
 
-export const meta = { width: 320, height: 180, pixelated: true, step: 1 / 30, touchButtons: [{ label: 'VUUR', bit: BTN.A }] };
+export const meta = { width: 320, height: 180, pixelated: true, step: 1 / 30, touchButtons: PADS.invaders.buttons };
 
 const SHADOW = '#0b0b1e';
 const ALIEN_COLORS = ['#c86ad8', '#5ac8a8', '#8ad84a'];

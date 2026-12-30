@@ -1,0 +1,111 @@
+/* Phone controller page (/pad): the whole screen is the controller. No text
+   selection, no zoom, no pull-to-refresh. Landscape: stick left, buttons
+   right; portrait: stick at the bottom, buttons above it. */
+html, body.pad-page {
+  height: 100%; overflow: hidden; overscroll-behavior: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+body.pad-page { min-height: 0; }
+.pad {
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  touch-action: none;
+}
+.pad__head { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.pad__chip { width: 22px; height: 22px; border-radius: 6px; background: var(--pc); flex: none; }
+.pad__name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pad__rtt { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
+.pad__rtt[data-quality="good"] { background: var(--green); }
+.pad__rtt[data-quality="ok"] { background: var(--yellow); }
+.pad__rtt[data-quality="bad"] { background: var(--red); }
+.pad__spacer { flex: 1; }
+.pad__message { margin: auto; text-align: center; max-width: 32ch; display: grid; gap: 6px; }
+.pad__message p { margin: 0; }
+.pad__big { font-size: 1.3rem; font-weight: 800; }
+.pad__stopped { margin: auto; max-width: 34ch; text-align: center; }
+.pad__title { font-size: 1.4rem; margin: 0 0 8px; }
+
+/* Controller (pad-controls.js): every part is placed in px by pad-layout.js. */
+.pad__area { position: relative; flex: 1; min-height: 0; }
+.pc { position: absolute; inset: 0; touch-action: none; }
+.pc > * { position: absolute; touch-action: none; }
+.pc__zone { border-radius: 18px; }
+.pc__zone--look, .pc__zone--aim {
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0 10px, transparent 10px 20px);
+  border: 1px dashed rgba(255, 255, 255, 0.08);
+}
+.pc__hint {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%); white-space: nowrap;
+  font-size: 0.78rem; line-height: 1.35; color: var(--muted); text-align: center; pointer-events: none; opacity: 0.8;
+}
+.pc__track .pc__hint { top: 50%; transform: translate(-50%, -50%); font-size: 0.9rem; }
+
+/* Floating stick: rests in the thumb corner, jumps to where the thumb lands. */
+.pc__base {
+  position: absolute; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.22); background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02) 70%);
+  opacity: 0.55; transition: opacity 0.15s;
+}
+.pc__base.is-active { opacity: 1; border-color: var(--pc, var(--cyan)); transition: none; }
+.pc__knob {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3); border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.pc__base.is-active .pc__knob { background: var(--pc, var(--cyan)); }
+
+/* Trackpad: a dark glass pad with a fine dot grid. */
+.pc__track {
+  border-radius: 22px; border: 2px solid var(--line);
+  background: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.5px) 0 0 / 18px 18px, var(--panel);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+.pc__track.is-touch { border-color: var(--pc, var(--cyan)); }
+.pc__track.is-flash { animation: pc-flash 0.25s ease-out; }
+@keyframes pc-flash { from { background-color: rgba(255, 255, 255, 0.14); } }
+
+/* Buttons: round on the arc, pills at the top (shoulders), tiles for answers. */
+.pc__btn {
+  display: grid; place-items: center; border-radius: 50%;
+  font-weight: 800; font-size: 0.82rem; letter-spacing: 0.02em; color: #fff;
+  background: var(--panel-2); border: 3px solid color-mix(in srgb, var(--pc, var(--cyan)) 70%, transparent);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 6px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 0.06s, box-shadow 0.06s;
+}
+.pc__btn span { pointer-events: none; }
+.pc__btn--main { font-size: 1rem; border-width: 4px; border-color: var(--pc, var(--cyan)); background: color-mix(in srgb, var(--pc, var(--cyan)) 22%, var(--panel-2)); }
+.pc__btn--shoulder { border-radius: 16px; font-size: 0.8rem; }
+.pc__btn--answer { border-radius: 22px; font-size: 2.4rem; border-color: rgba(232, 184, 74, 0.7); background: #1b2a5e; }
+.pc__btn--answer span {
+  display: grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: #e8b84a; color: #1a1406;
+}
+.pc__btn.is-down {
+  transform: translateY(3px) scale(0.96); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  background: var(--pc, var(--cyan)); color: #0a0a16;
+}
+.pc__btn--answer.is-down { background: #e8b84a; }
+@media (prefers-reduced-motion: reduce) {
+  .pc__btn, .pc__base { transition: none; }
+  .pc__track.is-flash { animation: none; }
+}
+.pad__rotate { display: none; margin: 0; text-align: center; font-size: 0.85rem; color: var(--muted); }
+.pad__rotate:empty { display: none !important; }
+
+/* Settings dialog. */
+.pad__settings {
+  max-width: min(92vw, 420px); max-height: 88vh; overflow: auto; border-radius: 16px;
+  border: 2px solid var(--line); background: var(--panel); color: var(--text); padding: 16px 18px;
+}
+.pad__settings::backdrop { background: rgba(5, 5, 15, 0.7); }
+.pad__settings h2 { margin: 0 0 10px; font-size: 1.15rem; }
+.pad__choice { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.pad__choice legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
+.pad__choice .btn { min-height: 44px; }
+.pad__choice .btn[aria-pressed="true"] { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 18%, var(--panel-2)); }
+.pad__explain { font-size: 0.85rem; color: var(--muted); }
+.pad__explain summary { cursor: pointer; padding: 4px 0; }
+.pad__explain ul { margin: 4px 0 0; padding-left: 18px; max-height: 30vh; overflow: auto; }
+
+@media (orientation: portrait) {
+  .pad__rotate { display: block; }
+}

@@ -9,13 +9,14 @@ import { Predictor } from '../../js/core/predict.js';
 import { drawText, roundRect, measureText } from '../../js/core/hudtext.js';
 import { makeDecor, drawWater, drawBottom, drawPlankton, drawFish } from './draw.js';
 import { drawPowerBubble, drawFishAura, drawPowerHud, powerIcon } from './powers.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480,
   height: 270,
   pixelated: false,
   step: FISH.DT,
-  touchButtons: [{ label: 'HAP', bit: BTN.A }],
+  touchButtons: PADS.fish.buttons,
 };
 
 const SHADOW = '#082233';

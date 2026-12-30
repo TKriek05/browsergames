@@ -10,6 +10,7 @@ import { rgb } from '../../js/gl/mesh.js';
 import { drawText, roundRect } from '../../js/core/hudtext.js';
 import { createPenguinScene } from './scene.js';
 import { drawPowerHud } from './powers.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480,
@@ -17,7 +18,7 @@ export const meta = {
   pixelated: false,
   gl: true,
   step: PG.DT,
-  touchButtons: [{ label: 'DUW', bit: BTN.A }],
+  touchButtons: PADS.penguins.buttons,
 };
 
 const SHADOW = '#10263a';

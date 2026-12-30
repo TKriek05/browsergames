@@ -27,6 +27,11 @@ export const C2S = Object.freeze({
   INPUT: 'input', // turn-based moves etc: { data: {...} }
   REACT: 'react',
   PING: 'ping',
+  // Phone as controller (see docs/plan-telefooncontroller.md)
+  PAD_TOKEN: 'padToken', // laptop asks for a one-time pairing token
+  PAD_PAIR: 'padPair', // phone: { token } (new) or { resume } (same pairing after a drop)
+  PAD_UNPAIR: 'padUnpair', // laptop drops its phone
+  PAD_LEAVE: 'padLeave', // phone stops
 });
 
 // Server -> client (JSON)
@@ -42,12 +47,19 @@ export const S2C = Object.freeze({
   REACT: 'react',
   NOTICE: 'notice',
   PONG: 'pong',
+  PAD_TOKEN: 'padToken', // to the laptop: { token, ttl }
+  PAD_OK: 'padOk', // to the phone: { resume?, game, phase, name, color }
+  PAD_INFO: 'padInfo', // to the phone: { game, phase, name, color }
+  PAD_STATE: 'padState', // to the laptop: { paired, connected, replaced? }
+  PAD_END: 'padEnd', // to the phone: { reason }
 });
 
 // Binary message types (first byte)
 export const BIN = Object.freeze({
   INPUT: 1, // client -> server realtime input
   SNAPSHOT: 2, // server -> client realtime snapshot
+  PAD_IN: 3, // phone -> server controller state
+  PAD_OUT: 4, // server -> laptop: the same state, passed on at once
 });
 
 // Generic button bits for realtime input. Each game maps them to actions.
@@ -69,6 +81,7 @@ export const CLOSE = Object.freeze({
   POLICY: 4003, // too many invalid messages / rate limit abuse
   ROOM_CLOSED: 4004,
   HELLO_TIMEOUT: 4005,
+  PAD_ENDED: 4006, // phone controller unpaired, replaced or its player is gone
   SERVER_RESTART: 1012,
 });
 
@@ -90,6 +103,7 @@ export const ERR = Object.freeze({
   JOIN_LIMITED: 'JOIN_LIMITED', // too many wrong room codes from this address
   BAD_REQUEST: 'BAD_REQUEST',
   KICKED: 'KICKED',
+  PAD_EXPIRED: 'PAD_EXPIRED', // any failed pairing: unknown, expired, used, player gone
 });
 
 // Dutch texts for error codes (shown in the UI).
@@ -110,6 +124,7 @@ export const ERROR_TEXT = Object.freeze({
   JOIN_LIMITED: 'Te vaak een verkeerde kamercode. Wacht even, controleer de code en probeer het opnieuw.',
   BAD_REQUEST: 'Ongeldig verzoek.',
   KICKED: 'Je bent door de host uit de kamer verwijderd.',
+  PAD_EXPIRED: 'Deze koppelcode is verlopen. Toon de QR-code opnieuw op je scherm.',
 });
 
 // Quick reactions (index is sent over the wire, never free text).

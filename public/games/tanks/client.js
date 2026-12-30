@@ -12,6 +12,7 @@ import { Predictor } from '../../js/core/predict.js';
 import { rgb } from '../../js/gl/mesh.js';
 import { createTankScene } from './scene.js';
 import { createTankHud, createFallback2D } from './hud.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480,
@@ -19,7 +20,7 @@ export const meta = {
   pixelated: false, // smooth 3D at screen resolution
   gl: true,
   step: TANK_PHYS.DT,
-  touchButtons: [{ label: 'VUUR', bit: BTN.A }],
+  touchButtons: PADS.tanks.buttons,
 };
 
 const MOUSE_IDLE_MS = 4000; // after this, keyboard players get auto-aim again

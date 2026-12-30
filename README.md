@@ -46,7 +46,28 @@ node tools/botclients.js --chaos           # + wegvallen/terugkomen, host vertre
 node tools/botclients.js --rooms 8 --duration 60
 node tools/botclients.js --party --clients 2 --duration 120   # party-lobby: wisselt steeds van game (rooktest voor álle games)
 node tools/botclients.js --vote --clients 3 --duration 60     # stem-lobby: iedereen stemt, de stemmen wisselen de game
+node tools/botclients.js --pad --chaos                         # elke nep-speler koppelt een nep-telefoon als controller
+node tools/pad-browsercheck.js --shots docs/img                # Playwright: laptop + telefoon, vijf soorten games met de telefoon
 ```
+
+### Telefoon als controller testen
+
+Je speelt op de laptop en je telefoon is de besturing (zie [docs/plan-telefooncontroller.md](docs/plan-telefooncontroller.md)).
+
+1. Open de arcade op de laptop **niet via `localhost`**: een telefoon kan dat adres niet bereiken (de laptop toont
+   dan een melding in plaats van de QR-code). Gebruik het netwerkadres van de computer, of in productie de https-site.
+   Alleen via https houdt de telefoon het scherm aan (wake lock).
+2. Klik in de lobby of tijdens het spel (HUD-knop 📱) op **Telefoon als controller** en scan de gele QR-code met je
+   eigen telefoon. De code werkt één keer en ververst zichzelf; de gewone QR-code is de uitnodiging voor vrienden.
+3. Op de telefoon verschijnt de besturing zodra het spel loopt, in elke game: stick + knoppen, rechts slepen om te kijken
+   of richten (Spetterveld, Verstoppertje, Tank Tumult), een trackpad met een pijltje op de laptop (bordspellen, kaarten,
+   Mijnenveger, Minigolf …) of vier antwoordknoppen (Quizkoorts). Onder ⚙: linkshandig en knopgrootte. Toetsenbord en
+   telefoon werken tegelijk.
+4. Automatisch: `node tools/pad-browsercheck.js` start een eigen server en opent een laptop-page en een liggende
+   telefoon-page met touch (Turbo Kart GP, Spetterveld, Vier op een rij, Quizkoorts, Mijnenveger). Playwright staat
+   globaal, het is geen dependency van deze repo.
+
+![Telefoon als controller: de knoppen van Turbo Kart GP](docs/img/pad-telefoon-knoppen.png)
 
 Veel kamers vanaf één IP? Start de server dan met ruimere limieten:
 `MAX_CONN_PER_IP=500 MAX_ROOMS_PER_IP=100 ROOMS_PER_MINUTE=500 CONNECTS_PER_MINUTE=2000 npm start`.

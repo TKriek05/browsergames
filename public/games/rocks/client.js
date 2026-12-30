@@ -7,10 +7,11 @@ import { Predictor } from '../../js/core/predict.js';
 import { drawText } from '../../js/core/hudtext.js';
 import { createFx } from '../../js/core/fx.js';
 import { createSharpLayer } from '../../js/core/canvas.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 320, height: 180, pixelated: false, step: 1 / 30,
-  touchButtons: [{ label: 'VUUR', bit: BTN.A }, { label: 'GAS', bit: BTN.B }],
+  touchButtons: PADS.rocks.buttons,
 };
 
 const SHADOW = '#0b0b1e';

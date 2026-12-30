@@ -1,6 +1,6 @@
 // Verstoppertje: canvas size, touch buttons and the key map (see client.js).
-import { BTN } from '../../../shared/messages.js';
 import { HD } from '../../../shared/games/hide.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480,
@@ -8,7 +8,7 @@ export const meta = {
   pixelated: false,
   gl: true,
   step: HD.DT,
-  touchButtons: [{ label: 'VORM', bit: BTN.X }, { label: 'WIEBEL', bit: BTN.Y }, { label: 'TIK', bit: BTN.A }],
+  touchButtons: PADS.hide.buttons,
   keys: {
     up: ['KeyW', 'ArrowUp'],
     down: ['KeyS', 'ArrowDown'],

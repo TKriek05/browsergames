@@ -24,6 +24,7 @@ import { CARDS_UNTIL, DONE_HIT, TEAMS, pickHit, placeOther, comboTrack } from '.
 import { createSteer } from './steer.js';
 import { createShotStore } from './shots.js';
 import { CLIENT_ROSTER } from './roster/index.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480,
@@ -43,10 +44,7 @@ export const meta = {
     L: ['KeyL', 'KeyC'], // grab
     R: ['KeyI', 'KeyV'], // smash
   },
-  touchButtons: [
-    { label: 'SLA', bit: BTN.A }, { label: 'SPRING', bit: BTN.X }, { label: 'SPECIAAL', bit: BTN.B },
-    { label: 'SMASH', bit: BTN.R }, { label: 'SCHILD', bit: BTN.Y }, { label: 'GRIJP', bit: BTN.L },
-  ],
+  touchButtons: PADS.brawl.buttons,
 };
 
 const FEED_S = 5;

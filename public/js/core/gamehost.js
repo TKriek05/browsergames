@@ -13,6 +13,7 @@
 //     onEvent?(msg)           { e: 'name', ...data }
 //     onRoom?(room)           lobby/room state changed (names, colours)
 //     onReconnect?()          socket came back: reset prediction
+//     onPad?(state)           phone buttons, for PADS mode 'buttons' (Quizkoorts)
 //     update?(dt)             fixed timestep logic (input sampling, prediction)
 //     render(alpha)           draw; alpha = interpolation between fixed steps
 //     unmount()
@@ -25,11 +26,16 @@ import { createLoop } from './loop.js';
 import { Input, isTouchDevice } from './input.js';
 import { createTouchControls } from './touch.js';
 import { createControlsOverlay } from '../controls-panel.js';
+import { padLinkFor } from '../pad-link.js';
+import { createPadOverlay } from '../pad-overlay.js';
+import { createVirtualPointer } from '../pad-pointer.js';
+import { phonePad } from '../../../shared/pads.js';
 import * as sfx from './audio.js';
 import * as music from './music.js';
 import { h, clear, prefersReducedMotion, confirmDialog } from './ui.js';
 
 const modules = new Map();
+const RELEASED = Object.freeze({ seq: 0, buttons: 0, ax: 0, ay: 0, mode: 0, rx: 0, ry: 0 });
 
 export function loadGameModule(id) {
   if (!getGame(id)) return Promise.reject(new Error(`unknown game ${id}`));
@@ -78,8 +84,13 @@ export class GameHost {
         if (status === 'open' && reconnected) this.game?.onReconnect?.();
       }),
       this.session.on('room', ({ room }) => this.mounted && this.game?.onRoom?.(room)),
+      // Phone as controller: merged into Input like a gamepad, or a virtual
+      // pointer, or straight to the game (see shared/pads.js).
+      this.session.on('pad', (p) => this._onPad(p)),
+      this.session.on('padState', () => this._padMark()),
     );
 
+    this.padSpec = phonePad(start.game);
     this._buildDom(start);
     let mod;
     try {
@@ -108,6 +119,10 @@ export class GameHost {
       if (el && el !== document.body && this.root.contains(el) && el.closest('button, a')) el.blur();
     });
     if (meta.input !== false) this.input = new Input(meta.keys); // meta.keys: game-specific key map (optional)
+    if (!this.padOverlay) this._addPadButton(); // every game can be played with the phone
+    if (this.padSpec?.mode === 'pointer') {
+      this.pointer = createVirtualPointer(this.stage, { root: this.root, color: this.session.myPlayer?.color ?? 0 });
+    }
     if (this.input && meta.touchControls !== false && isTouchDevice()) {
       this.touch = createTouchControls(this.root, this.input, { buttons: meta.touchButtons ?? [] });
     }
@@ -134,6 +149,36 @@ export class GameHost {
     this.loop.start();
     music.playMusic(start.game);
     this.view.canvas.focus?.();
+  }
+
+  // A state from the paired phone.
+  _onPad(p) {
+    const mode = this.padSpec?.mode;
+    if (mode === 'pointer') this.pointer?.feed(p);
+    else if (mode === 'buttons') {
+      if (this.mounted) this.game?.onPad?.(p);
+    } else this.input?.setRemote(p.ax, p.ay, p.buttons, p.mode, p.rx, p.ry);
+  }
+
+  // 📱 in the HUD: pair a phone (its role per game in shared/pads.js).
+  _addPadButton() {
+    this.padOverlay = createPadOverlay(padLinkFor(this.session), { focusGame: () => this._focusGame() });
+    this.hud.insertBefore(this.padOverlay.button, this.pingEl.nextSibling);
+    this.root.append(this.padOverlay.panel);
+    this._padMark();
+  }
+
+  // A touch laptop with a paired phone: hide its own touch buttons (CSS).
+  _padMark() {
+    if (this.root.dataset) this.root.dataset.pad = this.session.pad.paired ? 'on' : '';
+    if (!this.session.pad.connected) this._padReleased();
+  }
+
+  // Phone gone: nothing may stay held.
+  _padReleased() {
+    this.input?.setRemote(0, 0, 0);
+    this.pointer?.reset();
+    if (this.mounted) this.game?.onPad?.(RELEASED);
   }
 
   // Keyboard back to the game after the controls overlay closes: the canvas
@@ -197,6 +242,7 @@ export class GameHost {
       },
     }, 'Verlaat'));
 
+    this.hud = hud;
     this.stage = h('div', { class: 'game__stage' });
     this.root.append(hud, this.stage);
     if (controls) this.root.append(controls.panel);
@@ -227,6 +273,12 @@ export class GameHost {
     this.game = null;
     this.touch?.destroy();
     this.touch = null;
+    this.pointer?.destroy();
+    this.pointer = null;
+    this.padSpec = null;
+    this.padOverlay?.destroy();
+    this.padOverlay = null;
+    delete this.root.dataset.pad;
     this.input?.destroy();
     this.input = null;
     this.view?.destroy();

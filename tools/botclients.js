@@ -11,11 +11,12 @@
 //   node tools/botclients.js --game hide --clients 2 --bots 4   # host adds 4 server bots (--level easy|normal|hard); prints snapshot sizes
 //   node tools/botclients.js --game dogfight --clients 2 --bots hard --fire   # fill every empty seat with hard bots, press fire/action buttons
 //   node tools/botclients.js --game brawl --clients 6 --set mode=tijd,duration=120 --duration 70   # with game settings
+//   node tools/botclients.js --pad --chaos         # every client pairs a fake phone controller (with --chaos: phones drop and resume too)
 //   node tools/botclients.js --url wss://games.tkriek.dev/ws --origin https://games.tkriek.dev
 import WebSocket from 'ws';
 import { PROTOCOL_VERSION } from '../shared/constants.js';
 import { C2S, S2C, BIN, ERR } from '../shared/messages.js';
-import { ByteWriter, encodeInput } from '../shared/binary.js';
+import { ByteWriter, encodeInput, encodePad } from '../shared/binary.js';
 import { availableGameIds } from '../shared/party.js';
 
 // --- CLI arguments -----------------------------------------------------------------
@@ -41,7 +42,8 @@ const SWITCH_S = Number(args.switch ?? 6);
 const BOT_LEVEL = typeof args.level === 'string' ? args.level : 'normal';
 const BOT_COUNT = typeof args.bots === 'string' && /^\d+$/.test(args.bots) ? Number(args.bots) : 0;
 const BOT_FILL = args.bots === true ? BOT_LEVEL : typeof args.bots === 'string' && !BOT_COUNT && args.bots !== '0' ? args.bots : null;
-const FIRE = !!args.fire; // random action buttons (fire, roll, …)
+const FIRE = !!args.fire;
+const PAD = !!args.pad; // phone as controller: one fake phone per client // random action buttons (fire, roll, …)
 const JOIN_CODE = typeof args.room === 'string' ? args.room.toUpperCase() : null;
 // --set key=value[,key=value]: game settings the host sends before the start (numbers and true/false are parsed).
 const SETTINGS = typeof args.set === 'string'
@@ -53,7 +55,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 const stats = {
   snapshots: 0, jsonMsgs: 0, bytes: 0, reconnectsOk: 0, reconnectsFailed: 0, hostMigrations: 0,
-  junkSent: 0, fullRejected: 0, unexpectedCloses: 0, errors: {}, partyGames: {},
+  junkSent: 0, fullRejected: 0,
+  pad: { paired: 0, failed: 0, out: 0, resumed: 0, resumeFailed: 0, ended: 0 }, unexpectedCloses: 0, errors: {}, partyGames: {},
   snapBytes: { n: 0, total: 0, min: Infinity, max: 0, sizes: new Map() }, // binary snapshots (incl. 14-byte header)
 };
 
@@ -102,6 +105,7 @@ class BotClient {
     stats.bytes += data.byteLength ?? data.length;
     if (isBinary) {
       const view = new DataView(data);
+      if (view.getUint8(0) === BIN.PAD_OUT) stats.pad.out++;
       if (view.getUint8(0) === BIN.SNAPSHOT) {
         const now = Date.now();
         if (this.lastSnapAt && this.playing) this.maxGapMs = Math.max(this.maxGapMs, now - this.lastSnapAt);
@@ -136,6 +140,11 @@ class BotClient {
         if (this.isHost) stats.partyGames[msg.game] = (stats.partyGames[msg.game] ?? 0) + 1;
         break;
       case S2C.END: this.playing = false; break;
+      case S2C.PAD_END:
+        this.expectClose = true; // the server hangs up on purpose
+        this.padOk = false;
+        stats.pad.ended++;
+        break;
       case S2C.PONG: this.rtt = Date.now() - msg.c; break;
       case S2C.ERROR:
         stats.errors[msg.code] = (stats.errors[msg.code] ?? 0) + 1;
@@ -185,6 +194,23 @@ class BotClient {
     this.ws.send(encodeInput(this.writer, this.seq, this.input));
   }
 
+  // Fake phone: random buttons and stick at 30 Hz (the real page sends on change + heartbeat).
+  tickPad() {
+    if (!this.padOk || this.ws?.readyState !== WebSocket.OPEN) return;
+    if (Math.random() < 0.1) {
+      const a = Math.random() * Math.PI * 2;
+      this.input.ax = Math.cos(a);
+      this.input.ay = Math.sin(a);
+      this.input.buttons = Math.random() < 0.5 ? 1 + Math.floor(Math.random() * 3) : 0;
+    }
+    this.seq = (this.seq + 1) & 0xff;
+    // Modes in turn: none, right stick, look/trackpad delta (also past the
+    // limit, clamped by the server) and a cancel; any game may get any mode.
+    const mode = this.seq % 4;
+    const rx = mode === 2 ? Math.round((Math.random() - 0.5) * 300) : Math.random() * 2 - 1;
+    this.ws.send(encodePad(this.writer, BIN.PAD_IN, this.seq, { ...this.input, mode, rx, ry: -rx }));
+  }
+
   close() {
     this.expectClose = true;
     this.ws?.close();
@@ -226,9 +252,13 @@ async function runRoom(index) {
     await host.waitFor((m) => m.t === S2C.START, 3000).catch(() => log(`room ${code}: start failed`, JSON.stringify(stats.errors)));
   }
 
-  const inputTimer = setInterval(() => clients.forEach((c) => c.tickInput()), 1000 / 30);
+  const phones = PAD ? await pairPhones(clients) : [];
+  const inputTimer = setInterval(() => {
+    clients.forEach((c) => c.tickInput());
+    phones.forEach((p) => p.tickPad());
+  }, 1000 / 30);
   const pingTimer = setInterval(() => clients.forEach((c) => c.send(C2S.PING, { c: Date.now() })), 2000);
-  const chaosTimer = CHAOS ? setInterval(() => chaos(clients, code).catch((e) => log('chaos error', e.message)), 2500) : null;
+  const chaosTimer = CHAOS ? setInterval(() => chaos(clients, code, phones).catch((e) => log('chaos error', e.message)), 2500) : null;
   const partyTimer = PARTY ? setInterval(() => partyStep(clients), 500) : null;
 
   await sleep(DURATION_S * 1000);
@@ -236,7 +266,36 @@ async function runRoom(index) {
   clearInterval(pingTimer);
   if (chaosTimer) clearInterval(chaosTimer);
   if (partyTimer) clearInterval(partyTimer);
-  return clients;
+  return [...clients, ...phones];
+}
+
+// --- Phone as controller: one fake phone per client ---------------------------------------
+async function pairPhone(laptop, phone) {
+  laptop.send(C2S.PAD_TOKEN);
+  const { token } = await laptop.waitFor((m) => m.t === S2C.PAD_TOKEN);
+  phone.send(C2S.PAD_PAIR, { token });
+  const msg = await phone.waitFor((m) => m.t === S2C.PAD_OK || m.t === S2C.ERROR);
+  if (msg.t !== S2C.PAD_OK) throw new Error(msg.code);
+  phone.padOk = true;
+  phone.resume = msg.resume;
+}
+
+async function pairPhones(clients) {
+  const phones = [];
+  for (const laptop of clients.filter((c) => c.me)) {
+    const phone = new BotClient(`${laptop.name}-telefoon`);
+    phone.laptop = laptop;
+    await phone.connect();
+    try {
+      await pairPhone(laptop, phone);
+      stats.pad.paired++;
+    } catch (err) {
+      stats.pad.failed++;
+      log(`${phone.name}: pairing failed`, err.message);
+    }
+    phones.push(phone);
+  }
+  return phones;
 }
 
 // --- Party: keep switching games ---------------------------------------------------------
@@ -264,8 +323,11 @@ function partyStep(clients) {
 }
 
 // --- Chaos actions -------------------------------------------------------------------------
-async function chaos(clients, code) {
-  const action = ['drop', 'drop', 'hostLeave', 'junk', 'overfill'][Math.floor(Math.random() * 5)];
+async function chaos(clients, code, phones = []) {
+  const actions = ['drop', 'drop', 'hostLeave', 'junk', 'overfill'];
+  if (phones.length) actions.push('padDrop', 'padJunk');
+  const action = actions[Math.floor(Math.random() * actions.length)];
+  if (action === 'padDrop' || action === 'padJunk') return padChaos(action, phones);
   const live = clients.filter((c) => c.ws?.readyState === WebSocket.OPEN && c.me);
   if (!live.length) return;
 
@@ -316,6 +378,46 @@ async function chaos(clients, code) {
   }
 }
 
+// A phone drops and resumes, or a phone tries what only a player may do.
+async function padChaos(action, phones) {
+  const live = phones.filter((p) => p.padOk && p.ws?.readyState === WebSocket.OPEN);
+  const p = live[Math.floor(Math.random() * live.length)];
+  if (!p) {
+    // Nothing paired (host left, unpaired): pair a phone again when its laptop is back in the room.
+    const idle = phones.find((x) => !x.padOk && x.laptop.me && x.laptop.ws?.readyState === WebSocket.OPEN);
+    if (!idle) return;
+    idle.drop();
+    idle.expectClose = false;
+    await idle.connect();
+    await pairPhone(idle.laptop, idle).then(() => stats.pad.paired++, () => stats.pad.failed++);
+    return;
+  }
+  if (action === 'padJunk') {
+    p.send(C2S.START);
+    p.send(C2S.NAME, { name: 'Telefoon' });
+    p.ws.send(new Uint8Array([BIN.INPUT, PROTOCOL_VERSION, 0, 0, 0, 0, 0, 0, 0, 0]));
+    p.ws.send(new Uint8Array([BIN.PAD_IN, PROTOCOL_VERSION, 1])); // truncated
+    stats.junkSent += 4;
+    return;
+  }
+  const { resume } = p;
+  p.drop();
+  p.padOk = false;
+  await sleep(300 + Math.random() * 1200);
+  p.expectClose = false;
+  await p.connect();
+  p.send(C2S.PAD_PAIR, { resume });
+  const msg = await p.waitFor((m) => m.t === S2C.PAD_OK || m.t === S2C.ERROR).catch(() => null);
+  if (msg?.t === S2C.PAD_OK) {
+    p.padOk = true;
+    stats.pad.resumed++;
+  } else {
+    // Allowed when the laptop's player left meanwhile (host leave): the pairing is gone.
+    stats.pad.resumeFailed++;
+    log(`${p.name}: resume failed`, msg?.code ?? 'timeout');
+  }
+}
+
 // --- Main ------------------------------------------------------------------------------------
 log(`botclients → ${URL_} | ${ROOMS} room(s) × ${CLIENTS} clients | game=${PARTY ? 'party' : GAME} | ${DURATION_S}s${CHAOS ? ' | CHAOS' : ''}`);
 const statsTimer = setInterval(() => {
@@ -342,6 +444,7 @@ const summary = {
     overfillRejected: stats.fullRejected,
   }),
   ...(PARTY && { partyGames: stats.partyGames }),
+  ...(PAD && { pad: stats.pad }),
   snapshotBytes: stats.snapBytes.n ? {
     avg: +(stats.snapBytes.total / stats.snapBytes.n).toFixed(1), min: stats.snapBytes.min, max: stats.snapBytes.max,
     common: [...stats.snapBytes.sizes].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([len, n]) => `${len}B×${n}`),
@@ -352,5 +455,6 @@ const summary = {
 console.log('\nResultaat:', JSON.stringify(summary, null, 2));
 for (const c of all) c.close();
 
-const ok = !JOIN_CODE ? withSnaps.length > 0 && stats.reconnectsFailed === 0 && stats.unexpectedCloses === 0 : true;
+const padOk = !PAD || (stats.pad.paired > 0 && stats.pad.out > 0 && stats.pad.failed === 0);
+const ok = !JOIN_CODE ? withSnaps.length > 0 && stats.reconnectsFailed === 0 && stats.unexpectedCloses === 0 && padOk : true;
 setTimeout(() => process.exit(ok ? 0 : 1), 300);

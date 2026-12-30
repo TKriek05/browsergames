@@ -12,6 +12,7 @@ import { PartyUi } from './party.js';
 import { controlsBlock } from './controls-panel.js';
 import { createQr, drawQr } from './core/qr.js';
 import { local } from './core/storage.js';
+import { padLinkFor, isLocalHost, LOCALHOST_TEXT } from './pad-link.js';
 import * as sfx from './core/audio.js';
 
 export class Lobby {
@@ -29,6 +30,8 @@ export class Lobby {
       if (!this.root.hidden) this.render();
     });
     session.on('react', (msg) => this.showReaction(msg.id, msg.r));
+    this.pad = padLinkFor(session);
+    this.pad.onChange(() => !this.root.hidden && this.render());
   }
 
   get link() {
@@ -75,6 +78,11 @@ export class Lobby {
         class: 'btn', type: 'button', 'data-key': 'qr', 'aria-expanded': String(this.showQr), 'aria-controls': 'lobby-qr',
         onclick: () => { this.showQr = !this.showQr; this.render(); },
       }, this.showQr ? 'Verberg QR' : 'QR-code'),
+      h('button', {
+        class: 'btn btn--pad', type: 'button', 'data-key': 'pad', 'aria-pressed': String(this.pad.isOpen || this.session.pad.paired),
+        title: 'Je eigen telefoon als controller',
+        onclick: () => (this.pad.isOpen ? this.pad.close() : this.pad.open()),
+      }, this.session.pad.paired ? '📱 Gekoppeld' : '📱 Telefoon als controller'),
     );
     const head = h('header', { class: 'lobby__head' },
       h('div', {},
@@ -86,6 +94,7 @@ export class Lobby {
     );
     wrap.append(head);
     if (this.showQr) wrap.append(this._qr());
+    if (this.pad.isOpen || this.session.pad.paired) wrap.append(this.pad.element());
 
     // Last game's results next to the tournament standings.
     const tournament = this.party.tournament(room, isHost);
@@ -284,7 +293,11 @@ export class Lobby {
     } catch {
       /* link too long: unlikely */
     }
-    return h('div', { class: 'lobby__qr', id: 'lobby-qr' }, canvas, h('p', { class: 'muted small' }, 'Scan met je telefoon om mee te doen.'));
+    return h('div', { class: 'lobby__qr', id: 'lobby-qr' },
+      h('h3', { class: 'lobby__qr-title' }, 'Uitnodiging voor vrienden'),
+      canvas,
+      h('p', { class: 'muted small' }, 'Scan met een telefoon om mee te doen als speler.'),
+      isLocalHost() ? h('p', { class: 'padlink__warn' }, LOCALHOST_TEXT) : null);
   }
 
   async _copy() {

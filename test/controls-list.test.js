@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { CONTROLS, getControls, keycaps, altKey } from '../shared/controls.js';
 import { FIGHTERS } from '../shared/games/brawl-fighters.js';
 import { CATALOG, GAME_IDS } from '../shared/catalog.js';
+import { PADS } from '../shared/pads.js';
 
 const DEVICES = new Set(['keys', 'mouse', 'touch', 'pad']);
 const nonEmpty = (s) => typeof s === 'string' && s.trim().length > 0;
@@ -60,10 +61,11 @@ test('Rammelrand: the list only promises what some fighter in the roster can do'
   for (const id of GAME_IDS) if (id !== 'brawl') assert.ok(!/zweven|vechters/.test(JSON.stringify(getControls(id))), `${id}: text of Rammelrand`);
 });
 
-// Touch buttons as the client declares them: `{ label: 'VUUR', bit: … }`.
+// Touch buttons as the client declares them: from shared/pads.js
+// (`touchButtons: PADS.<id>.buttons`) or `{ label: 'VUUR', bit: … }` in its files.
 function touchLabels(id) {
   const dir = new URL(`../public/games/${id}/`, import.meta.url);
-  const labels = new Set();
+  const labels = new Set((Object.hasOwn(PADS, id) ? PADS[id].buttons : []).map((b) => b.label));
   for (const f of readdirSync(dir)) {
     if (!f.endsWith('.js')) continue;
     const src = readFileSync(new URL(f, dir), 'utf8');
