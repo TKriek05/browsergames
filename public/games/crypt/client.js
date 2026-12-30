@@ -95,6 +95,7 @@ export function decode(r, time) {
 }
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let view, ctx, input, sfx, net, fx, world, reduced;
   let map = null;
   let roomKey = '';
@@ -110,6 +111,7 @@ export function createGame() {
   let localCd = 0;
   let rateUps = 0; // Vlugge handen: only for the timing of my own swing
   let hitSoundAt = 0;
+  let myHp = 0;
   let touchLayer = null;
   let touchShown = true;
   let touchRoom = 0; // logical px at the right that the touch buttons cover
@@ -254,6 +256,11 @@ export function createGame() {
     const me = core.mySlot();
     for (const e of L.ents) {
       const h = heroOf(e.slot);
+      // A real blow, not the slow drain of the dark.
+      if (e.slot === me) {
+        if (myHp - e.hp > e.max * 0.03) rumble?.('hit');
+        myHp = e.hp;
+      }
       if (h.last >= 0 && e.swing !== h.last && e.slot !== me) {
         h.swing = 1;
         sfx.play(SOUND_FAR[e.cls]);
@@ -325,6 +332,7 @@ export function createGame() {
       net = netRef;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       reduced = c.reducedMotion;
       fx = createFx({ smooth: true, reducedMotion: reduced, max: 320 });
       world = createWorld(view);
@@ -413,6 +421,7 @@ export function createGame() {
             ? { text: 'JE LIGT NEER', sub: 'Je maat kan je oprapen', color: '#ff5a4d', until: t + 2 }
             : { text: `${core.name(msg.s).toUpperCase()} LIGT NEER`, sub: 'Ga ernaast staan om op te rapen', color: '#ff5a4d', until: t + 2 };
           sfx.play('lose');
+          if (msg.s === me) rumble?.('boom');
           break;
         case 'up':
           banner = { text: msg.s === me ? 'WEER OP DE BEEN' : 'OPGERAAPT', sub: '', color: '#9dff8a', until: t + 1.2 };

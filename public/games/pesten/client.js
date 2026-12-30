@@ -298,6 +298,13 @@ export const { meta, createGame } = createBoardModule({
     } else api.move({ type: 'play', card });
   },
 
+  // Controller: X = draw a card, Y = pass.
+  onPadAlt(button, api, f) {
+    const m = f.myTurn && f.legal.find((q) => q.type === (button === 'X' ? 'draw' : 'pass'));
+    if (m) api.move({ type: m.type });
+    else api.sfx.play('error');
+  },
+
   onCancel(local) {
     local.jack = null;
   },

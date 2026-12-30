@@ -45,6 +45,7 @@ function decode(r, time) {
 const smooth = (a, b, t) => (Math.abs(b - a) > UNIT * 3 ? b : a + (b - a) * t);
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   const predictor = new Predictor({
     create: () => ({ x: 0, y: 0, dir: 2, want: -1 }),
     copy: (d, s) => { d.x = s.x; d.y = s.y; d.dir = s.dir; d.want = s.want; },
@@ -146,6 +147,7 @@ export function createGame() {
       ctx = view.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       core.mount(net, c);
       fx = createFx({ reducedMotion: c.reducedMotion, smooth: true });
       maze = createSharpLayer(view, drawMaze);
@@ -176,6 +178,7 @@ export function createGame() {
           break;
         case 'die':
           sfx.play(msg.s === slot ? 'lose' : 'hit');
+          if (msg.s === slot) rumble?.('boom');
           fx.burst(px(msg.x), py(msg.y), core.hex(msg.s), 20, { speed: 40, life: 0.7 });
           break;
         case 'fruitOn': sfx.play('ready'); break;

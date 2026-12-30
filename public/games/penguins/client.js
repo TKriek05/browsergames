@@ -49,7 +49,10 @@ function decode(r, time) {
 const KEYS = ['x', 'y', 'vx', 'vy', 'fx', 'fy', 'dash', 'cool', 'stun', 'boost', 'grip', 'prevA'];
 const HEAVY_SIZE = 1.3;
 
+const BUMP_NEAR = 26; // a bump this close to your penguin is yours (vibration)
+
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let view, ctx, input, sfx, scene, reduced;
   let banner = null;
   let lastRound = 0;
@@ -97,12 +100,15 @@ export function createGame() {
     }
   }
 
+  const nearMe = (msg) => predictor.ready && Math.hypot(predictor.state.x - msg.x, predictor.state.y - msg.y) < BUMP_NEAR;
+
   return {
     mount(v, net, c) {
       view = v;
       ctx = v.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       reduced = c.reducedMotion;
       core.mount(net, c);
       scene = view.glCanvas ? createPenguinScene(view.glCanvas, { reducedMotion: reduced }) : null;
@@ -126,12 +132,14 @@ export function createGame() {
         case 'bump':
           scene?.bump(msg.x, msg.y, msg.p);
           sfx.play(msg.p > 110 ? 'thud' : 'hit');
+          if (nearMe(msg)) rumble?.(msg.p > 110 ? 'hit' : 'bump');
           break;
         case 'splash':
           scene?.splash(msg.x, msg.y);
           sfx.play('splash');
           feed.unshift({ who: core.name(msg.s), color: core.hex(msg.s), by: msg.by >= 0 ? core.name(msg.by) : null, byColor: msg.by >= 0 ? core.hex(msg.by) : null, at: now() });
           feed.length = Math.min(feed.length, 4);
+          if (msg.s === me) rumble?.('boom');
           if (msg.s === me) banner = { text: 'PLONS!', sub: msg.by >= 0 ? `${core.name(msg.by)} duwde je erin` : 'je gleed van de schots', color: '#7fd3ff', until: now() + 2 };
           else if (msg.by === me) {
             banner = { text: 'RAAK!', sub: `${core.name(msg.s)} ligt in het water`, color: '#ffe14d', until: now() + 1.4 };

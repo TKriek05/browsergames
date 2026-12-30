@@ -68,6 +68,7 @@ export function decode(r, time) {
 }
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let view, ctx, input, sfx, net, fx, stage, reduced;
   let camX = 0;
   let otherX = 0;
@@ -225,6 +226,7 @@ export function createGame() {
       net = netRef;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       reduced = c.reducedMotion;
       fx = createFx({ smooth: true, reducedMotion: reduced });
       stage = createStage(view);
@@ -283,6 +285,7 @@ export function createGame() {
           if (msg.c >= 2) fx.text(`${msg.c} KLAPPEN`, toScreenX(msg.x / 10), toScreenY(msg.y / 10) - 26, '#ffffff', 0.9, 1.1);
           sfx.play(heavy ? 'thud' : 'hit');
           if (heavy) fx.shake(4);
+          if (msg.s === me) rumble?.(heavy ? 'hit' : 'bump');
           break;
         }
         case 'block':

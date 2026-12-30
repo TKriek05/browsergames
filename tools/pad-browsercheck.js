@@ -258,8 +258,8 @@ const GAMES = [
       await until(() => Math.abs(ent().aim - Math.PI * 1.5) < 0.4, 'aiming up by dragging from AANVAL');
       await touch.up(2);
       ent().s.cd = 0;
-      await touch.tap(...center(await phone.locator('.pc__btn', { hasText: 'ONTWIJK' }).boundingBox()));
-      await until(() => ent().s.cd > 0, 'ONTWIJK dodges');
+      await touch.tap(...center(await phone.locator('.pc__btn', { hasText: 'DUIK' }).boundingBox()));
+      await until(() => ent().s.cd > 0, 'DUIK dodges');
       console.log('  picked a class, walked, aimed, attacked and dodged with the phone');
     },
   },
@@ -400,7 +400,7 @@ async function leftHanded(phone) {
   await phone.click('.pad__settings >> text=Linkshandig');
   await phone.click('.pad__settings >> text=Groot');
   const pressed = await phone.locator('.pad__settings [aria-pressed="true"]').allTextContents();
-  if (pressed.join() !== 'Linkshandig,Groot') fail(`settings: ${pressed.join()}`);
+  if (pressed.join() !== 'Linkshandig,Groot,Normaal') fail(`settings: ${pressed.join()}`);
   await shot(phone, 'pad-telefoon-instellingen.png', 422);
   await phone.click('.pad__settings >> text=Klaar');
   await phone.waitForSelector('.pc[data-hand="left"]');

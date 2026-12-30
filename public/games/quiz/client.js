@@ -1,5 +1,6 @@
 // Quizkoorts (client side): a TV quiz studio. The question on a gold-rimmed
-// board, four answer tiles (click, tap or keys 1-4 / A-D), a countdown ring,
+// board, four answer tiles (click, tap, keys 1-4 / A-D or
+// A/B/X/Y on a controller), a countdown ring,
 // the players with their scores at the bottom and a podium at the end.
 // Screen readers get the question and the outcome through a live region.
 import { PLAYER_COLORS } from '../../../shared/constants.js';
@@ -21,6 +22,7 @@ const TILES = [
 const TW = 380;
 const TH = 74;
 const LETTERS = ['A', 'B', 'C', 'D'];
+const PAD_ANSWERS = ['A', 'B', 'X', 'Y']; // controller buttons for answers A-D (shared/gamepads.js)
 const KEYS = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, b: 1, c: 2, d: 3 };
 
 function drawStudio(ctx) {
@@ -67,6 +69,8 @@ function wrap(ctx, text, maxW) {
 }
 
 export function createGame() {
+  let gamepad = null;
+  let padShown = false; // the controller was used: show its button names on the tiles
   let view, ctx, net, session, sfx, reduced, studio, live;
   let snap = null;
   let recvAt = 0;
@@ -203,6 +207,22 @@ export function createGame() {
       ctx.textBaseline = 'middle';
       const lines = wrap(ctx, q.answers[i], TW - 110);
       lines.slice(0, 2).forEach((line, k) => ctx.fillText(line, t.x + 72, t.y + TH / 2 + (k - (Math.min(2, lines.length) - 1) / 2) * 21));
+      // With a controller: which button this is, when it is not the letter itself.
+      const name = padShown && !reveal ? gamepad.label(PAD_ANSWERS[i]) : LETTERS[i];
+      if (name !== LETTERS[i]) {
+        const bx = t.x + TW - 28;
+        ctx.beginPath();
+        ctx.arc(bx, t.y + TH / 2, 15, 0, Math.PI * 2);
+        ctx.fillStyle = mine ? '#1a1406' : '#0c1330';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = rim;
+        ctx.stroke();
+        ctx.font = `700 17px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(name, bx, t.y + TH / 2 + 1);
+      }
       if (reveal) {
         // Who picked this one.
         const pickers = snap.players.filter((p) => p.pick === i);
@@ -294,6 +314,7 @@ export function createGame() {
       net = netRef;
       session = c.session;
       sfx = c.sfx;
+      gamepad = c.gamepad;
       reduced = c.reducedMotion;
       studio = createSharpLayer(view, drawStudio);
       const canvas = view.canvas;
@@ -363,6 +384,12 @@ export function createGame() {
 
     update(dt) {
       time += dt;
+      if (gamepad) {
+        gamepad.poll();
+        const a = PAD_ANSWERS.findIndex((name) => gamepad.went(name));
+        if (a >= 0) answer(a);
+        padShown = gamepad.sample().active || (padShown && gamepad.pads.connected);
+      }
       if (snap?.phase === 'ask') {
         const s = Math.ceil(left());
         if (s <= 5 && s > 0 && s !== lastBeat) sfx.play('beat');

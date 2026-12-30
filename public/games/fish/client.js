@@ -57,6 +57,7 @@ function decode(r, time) {
 }
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let view, ctx, input, sfx, reduced;
   let spots = null;
   let decor = null;
@@ -89,6 +90,7 @@ export function createGame() {
       ctx = v.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       reduced = c.reducedMotion;
       core.mount(net, c);
       const canvas = view.canvas;
@@ -135,6 +137,7 @@ export function createGame() {
         else if (msg.v === me) {
           banner = { text: 'OPGEGETEN!', sub: `door ${core.name(msg.s)}`, color: '#ff7a7a', until: now() + 2.4 };
           sfx.play('lose');
+          rumble?.('boom');
         }
       } else if (msg.e === 'power') {
         bubble(msg.x, msg.y, 10);
@@ -148,6 +151,7 @@ export function createGame() {
         if (msg.s === me) {
           banner = { text: 'AU!', sub: `${core.name(msg.v)} heeft stekels`, color: '#c38bff', until: now() + 1.4 };
           sfx.play('hit');
+          rumble?.('hit');
         } else if (msg.v === me) sfx.play('thud');
       } else if (msg.e === 'spawn' && msg.s === me) {
         predictor.reset();

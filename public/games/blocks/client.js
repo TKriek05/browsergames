@@ -31,6 +31,7 @@ const BX = 12;
 const BY = 12 - HIDDEN * CELL; // hidden rows sit above the visible board
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let bg = null;
   let net, session, input, sfx, ctx, fx;
   let snap = null;
@@ -187,6 +188,7 @@ export function createGame() {
       session = c.session;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       ctx = view.ctx;
       fx = createFx({ reducedMotion: c.reducedMotion, smooth: true });
       bg = createSharpLayer(view, drawTable);
@@ -214,7 +216,12 @@ export function createGame() {
         case 'attack':
           if (msg.to === slot) { sfx.play('hit'); fx.text(`+${msg.n} ROMMEL`, BX + 40, 100, '#ff4d6d', 1, 1); }
           break;
-        case 'garbage': if (msg.s === slot) fx.shake(3); break;
+        case 'garbage':
+          if (msg.s === slot) {
+            fx.shake(3);
+            rumble?.('hit');
+          }
+          break;
         case 'ko':
           sfx.play(msg.s === slot ? 'lose' : 'explode');
           fx.text(`${nameOf(msg.s).toUpperCase()} K.O.`, 220, 110, hexOf(msg.s), 1, 1.6);

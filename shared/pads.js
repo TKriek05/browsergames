@@ -16,6 +16,7 @@
 //
 //   main: the main action, biggest and closest to the thumb (one per game).
 //   shoulder: a button at the top edge, for the index finger.
+//   label: at most 7 characters, so it fits in a small round button (tested).
 // The phone never shows game content: only these labels.
 import { BTN } from './messages.js';
 
@@ -44,18 +45,18 @@ export const PADS = Object.freeze({
   fish: stick([main('HAP', BTN.A)]),
   kladder: stick([main('DUW', BTN.A)]),
   brawl: stick([
-    main('SLA', BTN.A), b('SPRING', BTN.X), b('SPECIAAL', BTN.B),
+    main('SLA', BTN.A), b('SPRING', BTN.X), b('TRUC', BTN.B),
     shoulder('SMASH', BTN.R), b('SCHILD', BTN.Y), shoulder('GRIJP', BTN.L),
   ]),
   duel: stick([
-    main('LICHT', BTN.A), b('ZWAAR', BTN.B), b('SPECIAAL', BTN.L),
+    main('LICHT', BTN.A), b('ZWAAR', BTN.B), b('STREEK', BTN.L),
     b('SPRING', BTN.X), b('BLOK', BTN.Y),
   ]),
   dogfight: stick([main('VUUR', BTN.A), b('ROL', BTN.B), b('RAKET', BTN.X)]),
 
   // Stick + look around / aim.
   tanks: pad('twin', [main('VUUR', BTN.A)], { look: 'stick' }),
-  crypt: pad('twin', [main('AANVAL', BTN.A), b('KUNST 1', BTN.B), b('KUNST 2', BTN.X), b('ONTWIJK', BTN.Y)], { look: 'stick' }),
+  crypt: pad('twin', [main('AANVAL', BTN.A), b('KUNST 1', BTN.B), b('KUNST 2', BTN.X), b('DUIK', BTN.Y)], { look: 'stick' }),
   paintball: pad('twin', [shoulder('BUK', BTN.Y), shoulder('LAAD', BTN.B), b('SPRING', BTN.X), main('VUUR', BTN.A)], { look: 'delta' }),
   tumble: pad('twin', [main('SPRING', BTN.A), b('DUW', BTN.B), b('OOG', BTN.X)], { look: 'delta' }),
   hide: pad('twin', [b('VORM', BTN.X), b('WIEBEL', BTN.Y), main('TIK', BTN.A)], { look: 'delta' }),
@@ -76,7 +77,7 @@ export const PADS = Object.freeze({
   artillery: pointer([main('RICHT', BTN.A)]),
   minigolf: pointer([main('SLAAN', BTN.A)]),
   archery: pointer([main('SPAN', BTN.A)]),
-  duckshoot: pointer([main('SCHIET', BTN.A), b('HERLAAD', BTN.B)]),
+  duckshoot: pointer([main('SCHIET', BTN.A), b('LAAD', BTN.B)]),
 
   // Big answer buttons.
   quiz: pad('buttons', [b('A', BTN.A), b('B', BTN.B), b('C', BTN.X), b('D', BTN.Y)]),

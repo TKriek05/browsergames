@@ -2,7 +2,7 @@
 // game, common phone sizes, both hands and all three button sizes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { padLayout, PAD_SIZES, MIN_TAP, MIN_MAIN, MIN_GAP, MIDDLE, overlaps, circleGap } from '../public/js/pad-layout.js';
+import { padLayout, labelSize, PAD_SIZES, MIN_TAP, MIN_MAIN, MIN_GAP, MIDDLE, overlaps, circleGap } from '../public/js/pad-layout.js';
 import { PADS } from '../shared/pads.js';
 
 // Free area under the header (CSS px): small, medium and big phones.
@@ -99,4 +99,27 @@ test('a bigger size gives bigger buttons where there is room', () => {
   const small = padLayout(PADS.kartrace, { w: 932, h: 372, size: 'S' });
   const big = padLayout(PADS.kartrace, { w: 932, h: 372, size: 'L' });
   assert.ok(big.buttons[0].w > small.buttons[0].w);
+});
+
+test('labels stay readable inside their button; a longer label gets smaller letters', () => {
+  for (const c of layouts([...LANDSCAPE, ...PORTRAIT])) {
+    for (const b of c.L.buttons) {
+      if (b.kind === 'answer') continue;
+      assert.ok(b.label.length <= 7, `${c.id}: ${b.label} is too long for a round button`);
+      const px = labelSize(b.label, b);
+      assert.ok(px >= 8.5 && px <= 16, `${where(c)}: ${b.label} ${px}px`);
+    }
+  }
+  const r = { kind: 'btn', round: true, w: 60, h: 60 };
+  assert.ok(labelSize('SPRING', r) < labelSize('ROL', r));
+  assert.ok(labelSize('ZWAAR', r) < labelSize('SLAAN', r), 'a W is wide');
+});
+
+test('portrait: the resting stick is not under a button', () => {
+  for (const c of layouts([[375, 600], [390, 760], [430, 800]])) {
+    if (!c.L.stick) continue;
+    const { home, radius } = c.L.stick;
+    const base = { x: home.x - radius, y: home.y - radius, w: radius * 2, h: radius * 2 };
+    for (const b of c.L.buttons) if (b.round) assert.ok(circleGap(b, base) > 0, `${where(c)}: ${b.label}`);
+  }
 });

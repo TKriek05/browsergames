@@ -9,7 +9,7 @@ import { phonePad } from '../../shared/pads.js';
 import { Net } from './core/net.js';
 import { h, clear, confirmDialog, prefersReducedMotion } from './core/ui.js';
 import { session as store, local } from './core/storage.js';
-import { createPadControls } from './pad-controls.js';
+import { createPadControls, PAD_SPEEDS } from './pad-controls.js';
 import { createPadSender } from './pad-sender.js';
 import { PAD_SIZES } from './pad-layout.js';
 
@@ -174,7 +174,7 @@ function render() {
     const area = h('div', { class: 'pad__area', 'data-color': String(info.color) });
     root.append(h('p', { class: 'pad__rotate' }, pad.mode === 'buttons' ? '' : 'Draai je telefoon: liggend heb je twee duimen'), area);
     sender.start();
-    controls = createPadControls(area, pad, sender, { hand: settings.hand, size: settings.size, onPress: buzz });
+    controls = createPadControls(area, pad, sender, { hand: settings.hand, size: settings.size, speed: settings.speed, onPress: buzz });
   }
   if (screen !== 'pad') sender.stop();
   root.dataset.screen = screen;
@@ -186,11 +186,12 @@ function loadSettings() {
   return {
     hand: v?.hand === 'left' ? 'left' : 'right',
     size: Object.hasOwn(PAD_SIZES, v?.size) ? v.size : 'M',
+    speed: Object.hasOwn(PAD_SPEEDS, v?.speed) ? v.speed : 'M',
   };
 }
 
 function saveSettings() {
-  local.set(SETTINGS_KEY, { hand: settings.hand, size: settings.size });
+  local.set(SETTINGS_KEY, { hand: settings.hand, size: settings.size, speed: settings.speed });
 }
 
 function choice(name, value, options, onPick) {
@@ -212,6 +213,7 @@ function openSettings() {
     h('h2', {}, 'Instellingen'),
     choice('Hand', settings.hand, [['right', 'Rechtshandig'], ['left', 'Linkshandig']], (v) => { settings.hand = v; }),
     choice('Knoppen', settings.size, [['S', 'Klein'], ['M', 'Normaal'], ['L', 'Groot']], (v) => { settings.size = v; }),
+    choice('Pijltje en kijken', settings.speed, [['S', 'Rustig'], ['M', 'Normaal'], ['L', 'Snel']], (v) => { settings.speed = v; }),
     pad ? h('p', { class: 'muted small' }, MODE_TEXT[pad.mode]) : null,
     explain(info?.game, pad),
     h('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, 'Klaar'));

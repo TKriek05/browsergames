@@ -7,6 +7,7 @@
 import { BTN } from '../../../shared/messages.js';
 import { PAD_STALE_MS } from '../../../shared/constants.js';
 import { PAD_MODE } from '../../../shared/binary.js';
+import { PadReader } from './gamepad.js';
 
 // Radians per phone pixel when the phone drags to look around (Spetterveld,
 // Verstoppertje). A bit more than a finger on the laptop's own screen: the
@@ -26,11 +27,11 @@ export const DEFAULT_KEYS = {
   Y: ['KeyQ'],
 };
 
-const DEADZONE = 0.18;
-
 export class Input {
-  constructor(keys = DEFAULT_KEYS) {
+  // keys: meta.keys of the game; padSpec: its entry in shared/gamepads.js.
+  constructor(keys = DEFAULT_KEYS, padSpec = undefined) {
     this.keys = keys;
+    this.gamepad = new PadReader(padSpec);
     this.down = new Set();
     this.tapped = new Set(); // keys pressed since the last sample (a quick tap between two ticks still counts)
     this.touch = { ax: 0, ay: 0, buttons: 0, tapped: 0 }; // tapped: also taps shorter than a tick
@@ -72,7 +73,7 @@ export class Input {
 
   // Is any key of this (possibly game-specific) action held?
   pressed(action) {
-    return this._pressed(action);
+    return this._pressed(action) || this.gamepad.pressed(action);
   }
 
   _pressed(action) {
@@ -134,36 +135,17 @@ export class Input {
     if (this._pressed('L')) buttons |= BTN.L; // only games that map keys to L/R (meta.keys)
     if (this._pressed('R')) buttons |= BTN.R;
 
-    // Gamepad (first connected pad, standard mapping).
-    // The Gamepad API needs a secure context (https or localhost).
-    const pads = window.isSecureContext && navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const pad of pads) {
-      if (!pad || !pad.connected) continue;
-      const gx = Math.abs(pad.axes[0] ?? 0) > DEADZONE ? pad.axes[0] : 0;
-      const gy = Math.abs(pad.axes[1] ?? 0) > DEADZONE ? pad.axes[1] : 0;
-      const b = pad.buttons;
-      const dx = (b[15]?.pressed ? 1 : 0) - (b[14]?.pressed ? 1 : 0);
-      const dy = (b[13]?.pressed ? 1 : 0) - (b[12]?.pressed ? 1 : 0);
-      if (gx || gy || dx || dy) {
-        ax = gx || dx;
-        ay = gy || dy;
-        this.lastSource = 'gamepad';
+    // Controller (core/gamepad.js: which one, dead zone, map per game).
+    const g = this.gamepad.sample();
+    if (g.active) {
+      if (g.ax || g.ay) {
+        ax = g.ax;
+        ay = g.ay;
       }
-      const sx = pad.axes[2] ?? 0;
-      const sy = pad.axes[3] ?? 0;
-      if (Math.hypot(sx, sy) > DEADZONE * 1.5) {
-        rx = sx;
-        ry = sy;
-        this.lastSource = 'gamepad';
-      }
-      if (b[0]?.pressed) buttons |= BTN.A;
-      if (b[1]?.pressed) buttons |= BTN.B;
-      if (b[2]?.pressed) buttons |= BTN.X;
-      if (b[3]?.pressed) buttons |= BTN.Y;
-      if (b[4]?.pressed) buttons |= BTN.L;
-      if (b[5]?.pressed) buttons |= BTN.R;
-      if (b[9]?.pressed) buttons |= BTN.START;
-      break;
+      rx = g.rx;
+      ry = g.ry;
+      buttons |= g.buttons;
+      this.lastSource = 'gamepad';
     }
 
     if (this.touch.ax || this.touch.ay) {
@@ -210,6 +192,7 @@ export class Input {
   }
 
   destroy() {
+    this.gamepad.destroy();
     window.removeEventListener('keydown', this._keydown);
     window.removeEventListener('keyup', this._keyup);
     window.removeEventListener('blur', this._blur);

@@ -12,6 +12,7 @@ import { PartyUi } from './party.js';
 import { controlsBlock } from './controls-panel.js';
 import { createQr, drawQr } from './core/qr.js';
 import { local } from './core/storage.js';
+import { gamepads } from './core/gamepad.js';
 import { padLinkFor, isLocalHost, LOCALHOST_TEXT } from './pad-link.js';
 import * as sfx from './core/audio.js';
 
@@ -32,6 +33,7 @@ export class Lobby {
     session.on('react', (msg) => this.showReaction(msg.id, msg.r));
     this.pad = padLinkFor(session);
     this.pad.onChange(() => !this.root.hidden && this.render());
+    gamepads.onChange(() => !this.root.hidden && this.render());
   }
 
   get link() {
@@ -204,7 +206,7 @@ export class Lobby {
         h('button', { class: 'btn', type: 'button', 'data-key': 'rename', onclick: () => this._rename() }, 'Naam wijzigen'),
       );
     }
-    actions.append(h('button', { class: 'btn btn--ghost', type: 'button', 'data-key': 'leave', onclick: () => this.onLeave() }, 'Verlaat kamer'));
+    actions.append(h('button', { class: 'btn btn--ghost', type: 'button', 'data-key': 'leave', 'data-back': 'focus', onclick: () => this.onLeave() }, 'Verlaat kamer'));
     wrap.append(actions);
     let reason = check.reason;
     if (check.ok) reason = isHost ? 'Iedereen is klaar. Start maar!' : 'Wachten tot de host start…';

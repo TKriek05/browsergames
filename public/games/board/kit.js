@@ -17,12 +17,15 @@
 //   initLocal?() → {}              per-client UI state (selection, …)
 //   turnText?(f) → string          override "Jouw beurt!"
 //   onKey?(key, api, f) → true      handle a key on the focused board
-//   onAltPick?(target, api, f)     right-click or long press (e.g. place a flag)
+//   onAltPick?(target, api, f)     right-click, long press or X on a controller (e.g. place a flag)
+//   onPadAlt?(button, api, f)      X or Y on a controller (instead of onAltPick)
+//   padPanel?(f) → string          a word when the side panel needs an answer (see padPanel below)
 // }
 import { h, clear, preserveFocus } from '../../js/core/ui.js';
 import { REACTIONS, C2S } from '../../../shared/messages.js';
 import { PLAYER_COLORS } from '../../../shared/constants.js';
 import { getGame } from '../../../shared/catalog.js';
+import { PAD_BUTTONS } from '../../../shared/gamepads.js';
 import { colorHex, clamp01 } from './draw.js';
 
 export function createBoardModule(spec) {
@@ -40,6 +43,10 @@ export function createBoardModule(spec) {
   };
 }
 
+const PAD_A = 1 << PAD_BUTTONS.A;
+const PAD_B = 1 << PAD_BUTTONS.B;
+const PAD_X = 1 << PAD_BUTTONS.X;
+const PAD_Y = 1 << PAD_BUTTONS.Y;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 class BoardClient {
@@ -137,6 +144,7 @@ class BoardClient {
   // --- Frame data for the spec ------------------------------------------------------------
   frame() {
     const s = this.snap;
+    this._clampCursor();
     return {
       view: s.view,
       prev: this.prevView ?? s.view,
@@ -175,6 +183,49 @@ class BoardClient {
     const p = this._player(this.snap?.seats[seat]);
     const name = PLAYER_COLORS[(p ? p.color : seat) % PLAYER_COLORS.length].name;
     return name[0].toUpperCase() + name.slice(1);
+  }
+
+  // --- Controller (gamehost.js) ----------------------------------------------------------------
+  // The same as the keys: d-pad/stick = arrows, A = Enter, B = Escape. All of
+  // it is local; the server only ever sees the move.
+  onGamepad(went, { dx, dy }) {
+    if (!this.snap) return;
+    if (dx || dy) this._key(dx ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : dy > 0 ? 'ArrowDown' : 'ArrowUp');
+    if (went & PAD_A) {
+      // Cursor not on screen yet: the first press only shows it (unless A means
+      // something without a cursor, like rolling the dice).
+      if (this.keyboard || !this.spec.cursor) this._key('Enter');
+      else if (!this.spec.onKey?.('Enter', this.api, this.frame())) this.keyboard = true;
+    }
+    if (went & PAD_B) this._key('Escape');
+    if (went & PAD_X) this._padAlt('X');
+    if (went & PAD_Y) this._padAlt('Y');
+  }
+
+  _padAlt(button) {
+    const f = this.frame();
+    if (this.spec.onPadAlt) this.spec.onPadAlt(button, this.api, f);
+    else if (button === 'X' && this.spec.onAltPick && f.cursor) {
+      const target = this.spec.cursor.target(f.cursor.col, f.cursor.row, f);
+      if (target !== null && target !== undefined) this.spec.onAltPick(target, this.api, f);
+    }
+  }
+
+  // Does the side panel need an answer from this player? A word for what, or ''.
+  padPanel() {
+    const s = this.snap;
+    if (!s) return '';
+    if (s.result) return !s.autoReturn && (this.session.isHost || (s.you >= 0 && !s.rematch.includes(s.you))) ? 'result' : '';
+    if (s.undo && s.undo.by !== s.you && s.you >= 0 && !s.undo.yes.includes(s.you)) return 'undo';
+    return this.spec.padPanel?.(this.frame()) ?? '';
+  }
+
+  // The number of columns or rows can change (a hand of cards).
+  _clampCursor() {
+    const cur = this.spec.cursor;
+    if (!cur) return;
+    this.cursor.col = Math.max(0, Math.min(cur.cols - 1, this.cursor.col));
+    this.cursor.row = Math.max(0, Math.min(cur.rows - 1, this.cursor.row));
   }
 
   // --- Loop ------------------------------------------------------------------------------------
@@ -256,29 +307,35 @@ class BoardClient {
       this.cleanups.push(() => clearTimeout(timer));
     }
     on('keydown', (e) => {
-      if (!this.snap) return;
-      // Game-specific keys first (space = roll, R = rotate, …).
-      if (this.spec.onKey?.(e.key, this.api, this.frame())) {
-        e.preventDefault();
-        return;
-      }
-      const cur = this.spec.cursor;
-      if (!cur) return;
-      if (ARROWS[e.key]) {
-        e.preventDefault();
-        this.keyboard = true;
-        const [dx, dy] = ARROWS[e.key];
-        this.cursor.col = (this.cursor.col + dx + cur.cols) % cur.cols;
-        this.cursor.row = (this.cursor.row + dy + cur.rows) % cur.rows;
-      } else if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        this.keyboard = true;
-        const target = cur.target(this.cursor.col, this.cursor.row, this.frame());
-        if (target !== null && target !== undefined) this._pick(target);
-      } else if (e.key === 'Escape') {
-        this.spec.onCancel?.(this.local);
-      }
+      if (this.snap && this._key(e.key)) e.preventDefault();
     });
+  }
+
+  // A key on the board (or the same thing from a controller). True when used.
+  _key(key) {
+    // Game-specific keys first (space = roll, R = rotate, …).
+    if (this.spec.onKey?.(key, this.api, this.frame())) return true;
+    const cur = this.spec.cursor;
+    if (!cur) return false;
+    this._clampCursor();
+    if (ARROWS[key]) {
+      this.keyboard = true;
+      const [dx, dy] = ARROWS[key];
+      this.cursor.col = (this.cursor.col + dx + cur.cols) % cur.cols;
+      this.cursor.row = (this.cursor.row + dy + cur.rows) % cur.rows;
+      return true;
+    }
+    if (key === 'Enter' || key === ' ') {
+      this.keyboard = true;
+      const target = cur.target(this.cursor.col, this.cursor.row, this.frame());
+      if (target !== null && target !== undefined) this._pick(target);
+      return true;
+    }
+    if (key === 'Escape') {
+      this.spec.onCancel?.(this.local);
+      this.renderPanel();
+    }
+    return false;
   }
 
   _pick(target) {
