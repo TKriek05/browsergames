@@ -68,6 +68,7 @@ test('Tuimelrace and Verstoppertje: the main action in the thumb corner, OOG awa
     assert.ok(bs.at(-1).main, `${id}: main action last (thumb corner)`);
   }
   assert.equal(PADS.tumble.buttons[0].label, 'OOG', 'OOG furthest from the thumb');
+  assert.ok(PADS.tumble.buttons.some((b) => b.bit === BTN.Y), 'a button to set the camera straight (C)');
 });
 
 test('Quizkoorts: four answer buttons in the order A, B, C, D', () => {

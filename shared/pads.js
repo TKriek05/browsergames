@@ -58,8 +58,9 @@ export const PADS = Object.freeze({
   tanks: pad('twin', [main('VUUR', BTN.A)], { look: 'stick' }),
   crypt: pad('twin', [main('AANVAL', BTN.A), b('KUNST 1', BTN.B), b('KUNST 2', BTN.X), b('DUIK', BTN.Y)], { look: 'stick' }),
   paintball: pad('twin', [shoulder('BUK', BTN.Y), shoulder('LAAD', BTN.B), b('SPRING', BTN.X), main('VUUR', BTN.A)], { look: 'delta' }),
-  // Main action last: three touch buttons are a plain row, the last one in the thumb corner.
-  tumble: pad('twin', [b('OOG', BTN.X), b('DUW', BTN.B), main('SPRING', BTN.A)], { look: 'delta' }),
+  // Main action last: touch buttons are a row (four: two rows), the last one in the thumb corner.
+  // RECHT = camera straight ahead again (C).
+  tumble: pad('twin', [b('OOG', BTN.X), b('RECHT', BTN.Y), b('DUW', BTN.B), main('SPRING', BTN.A)], { look: 'delta' }),
   hide: pad('twin', [b('VORM', BTN.X), b('WIEBEL', BTN.Y), main('TIK', BTN.A)], { look: 'delta' }),
 
   // Trackpad with a virtual arrow on the laptop (board games, cards, aiming).
