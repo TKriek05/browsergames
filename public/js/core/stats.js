@@ -7,6 +7,11 @@
 // Never names, room codes, session tokens, chat or game content. Everything
 // about a room comes from the host only, so it counts once; reconnect, fout
 // and apparaat are about this one page. What it means: docs/statistieken.md.
+//
+// Page views are virtual and sent from here only (the script tag has
+// data-auto-track="false"): '/' once per page load, '/lobby' and '/spel/<id>'
+// by the host. The real URL (?room=<code>) is never sent, and nothing else
+// counts a page view, so nothing counts twice.
 import { CATALOG, getGame } from '../../../shared/catalog.js';
 import { ERR } from '../../../shared/messages.js';
 import { PARTY_MODES, TOURNAMENT_ORDERS, TOURNAMENT_LENGTHS, votesPick, drawsPick } from '../../../shared/party.js';
@@ -30,6 +35,7 @@ const count = upTo(MAX_COUNT);
 const yesno = (v) => (typeof v === 'boolean' ? (v ? 'ja' : 'nee') : undefined);
 const seconds = (v) => (Number.isFinite(v) && v >= 0 ? Math.min(MAX_SECONDS, Math.round(v)) : undefined);
 const game = oneOf(Object.keys(CATALOG));
+const naam = oneOf(Object.values(CATALOG).map((g) => g.title));
 const mode = oneOf(PARTY_MODES);
 
 // Event → field → check (returns the value to send, or undefined to drop it).
@@ -38,11 +44,11 @@ const EVENTS = {
   party_mode: { mode, order: oneOf(TOURNAMENT_ORDERS), lengte: oneOf(TOURNAMENT_LENGTHS), pool: upTo(Object.keys(CATALOG).length) },
   game_gekozen: { game, via: oneOf(['host', 'stemmen', 'willekeurig']) },
   game_start: {
-    game, players: count, bots: count, mode,
+    game, naam, players: count, bots: count, mode,
     kaart: oneOf(optionValues(MAP_KEYS)), variant: oneOf(optionValues(VARIANT_KEYS)),
     telefoon: yesno, telefoons: count, lokaal: count,
   },
-  game_end: { game, players: count, duur: seconds, afgemaakt: yesno },
+  game_end: { game, naam, players: count, mode, duur: seconds, afgemaakt: yesno },
   pad_koppelen: { telefoons: count },
   pad_ontkoppelen: { telefoons: count },
   reconnect: { fase: oneOf(['lobby', 'spel']), game },
@@ -62,18 +68,102 @@ export function payload(name, data) {
   return out;
 }
 
-// Send one event. Returns true when it was handed to Umami.
+// Hand something to Umami. The tracker is a deferred script and may come
+// after this module: until it has loaded, a few sends wait for it (only when
+// its script tag is on the page, i.e. the server is configured for Umami).
+const MAX_WAITING = 20;
+let waiting = null; // [fn] until the tracker script loads
+let blocked = false; // the script failed to load (adblocker, offline)
+function send(fn) {
+  const umami = globalThis.umami;
+  if (typeof umami?.track === 'function') {
+    fn(umami);
+    return true;
+  }
+  const script = globalThis.document?.querySelector?.('script[data-website-id]');
+  if (!script || blocked || umami !== undefined) return false;
+  if (!waiting) {
+    const list = [];
+    waiting = list;
+    script.addEventListener('load', () => {
+      if (waiting === list) waiting = null;
+      for (const f of list.splice(0)) {
+        try {
+          if (typeof globalThis.umami?.track === 'function') f(globalThis.umami);
+        } catch {
+          // statistics never break the page
+        }
+      }
+    }, { once: true });
+    script.addEventListener('error', () => {
+      blocked = true;
+      if (waiting === list) waiting = null;
+      list.length = 0;
+    }, { once: true });
+  }
+  if (waiting.length >= MAX_WAITING) return false;
+  waiting.push(fn);
+  return true;
+}
+
+// Send one event. Returns true when it was handed to Umami (or waits for it).
 export function track(name, data) {
   try {
-    const umami = globalThis.umami;
-    if (typeof umami?.track !== 'function') return false;
     const body = payload(name, data);
     if (!body) return false;
-    umami.track(name, body);
-    return true;
+    return send((umami) => umami.track(name, body));
   } catch {
     return false;
   }
+}
+
+// --- Virtual page views ---------------------------------------------------------
+// 'start' (the arcade itself), 'lobby' or a catalog id. Fixed paths and titles
+// only: never the real URL, a room code or a name.
+export const SITE_TITLE = "Timon's Arcade";
+export function page(id) {
+  if (id === 'start') return { url: '/', title: SITE_TITLE };
+  if (id === 'lobby') return { url: '/lobby', title: `Lobby - ${SITE_TITLE}` };
+  const g = typeof id === 'string' && Object.hasOwn(CATALOG, id) ? CATALOG[id] : null;
+  return g ? { url: `/spel/${g.id}`, title: g.title } : null;
+}
+
+// Only the referring site (origin), and only another one: never its path or query.
+function referrer(id) {
+  try {
+    if (id !== 'start' || !globalThis.document?.referrer) return '';
+    const ref = new URL(globalThis.document.referrer);
+    return ref.origin === globalThis.location?.origin || !/^https?:$/.test(ref.protocol) ? '' : ref.origin;
+  } catch {
+    return '';
+  }
+}
+
+// Send one page view. Of the tracker's own fields only the anonymous basics
+// are kept; url, title and referrer are ours.
+export function pageview(id) {
+  try {
+    const p = page(id);
+    if (!p) return false;
+    const ref = referrer(id);
+    return send((umami) => umami.track((props) => ({
+      website: props?.website,
+      hostname: props?.hostname,
+      screen: props?.screen,
+      language: props?.language,
+      url: p.url,
+      title: p.title,
+      referrer: ref,
+    })));
+  } catch {
+    return false;
+  }
+}
+
+// Once per page load (hub.js at boot).
+let startSent = false;
+export function pageLoaded() {
+  if (!startSent) startSent = pageview('start');
 }
 
 // --- The room, told by the host (hooks for hub.js) --------------------------------
@@ -86,6 +176,7 @@ let running = null; // { game, players, at } of the game this page saw start
 let phones = 0;
 let draws = 0;
 let picked = null; // { game, via } of the last game choice
+let lobbySeen = false; // the /lobby page view of this room (sent or, for a guest, skipped)
 let sent = {}; // event → JSON of what was last sent (or seen, when not the host)
 let timer = 0;
 
@@ -115,6 +206,10 @@ function flush(session) {
   timer = 0;
   const room = session?.room;
   if (!room || room.code !== code) return;
+  if (!lobbySeen) {
+    lobbySeen = true;
+    if (session.isHost) pageview('lobby');
+  }
   const now = { lobby: seats(room), party_mode: partyInfo(room.party), game_gekozen: picked };
   for (const [name, data] of Object.entries(now)) {
     if (!data) continue;
@@ -133,6 +228,7 @@ function newRoom(room) {
   phones = room?.phones ?? 0;
   draws = room?.party?.draws ?? 0;
   picked = null;
+  lobbySeen = false;
   sent = {};
 }
 
@@ -190,9 +286,11 @@ export function gameStarted(session, start) {
     if (!session?.isHost || running || room?.state === 'playing') return;
     flush(session); // first the lobby, then the start: the order of the funnel
     const { players, bots } = seats(room);
-    running = { game: start?.game, players, at: performance.now() };
+    const id = start?.game;
+    running = { game: id, players, mode: room?.party?.mode, at: performance.now() };
+    pageview(id);
     track('game_start', {
-      game: start?.game, players, bots, mode: room?.party?.mode,
+      game: id, naam: getGame(id)?.title, players, bots, mode: room?.party?.mode,
       ...gameSettings(start?.game, start?.settings),
       telefoon: phones > 0, telefoons: phones,
       lokaal: 1 + (room?.players ?? []).filter((p) => p.group === session.me).length,
@@ -210,7 +308,9 @@ export function gameEnded(session, end) {
     if (!was || !session?.isHost) return;
     track('game_end', {
       game: was.game,
+      naam: getGame(was.game)?.title,
       players: was.players,
+      mode: was.mode,
       duur: (performance.now() - was.at) / 1000,
       afgemaakt: end?.reason === 'finished',
     });

@@ -429,6 +429,7 @@ function showInvite(code) {
 // ---------------------------------------------------------------------------
 drawLogo();
 renderHub();
+stats.pageLoaded();
 createGamepadNav({
   host: {
     padScope: () => activeHost().padScope(),

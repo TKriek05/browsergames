@@ -88,9 +88,12 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   `https:`, `http:` mag alleen voor localhost/127.0.0.1/[::1]). Zonder beide: geen script, geen CSP-wijziging, geen
   verzending (dev en tests dus nooit). Half ingevuld of afgewezen: één waarschuwing bij het starten (`umamiWarning`), nooit met de waarde erin.
 - `server/http.js` vervangt `<!--umami-->` in `index.html` door één extern `<script defer>` (`umamiTag`) met
-  `data-website-id`, `data-auto-track`, `data-do-not-track`, `data-exclude-search` en `data-exclude-hash` (de URL bevat
+  `data-website-id`, `data-auto-track="false"`, `data-do-not-track`, `data-exclude-search` en `data-exclude-hash` (de URL bevat
   `?room=<code>`: die mag nooit mee). Alleen die ene Umami-origin komt in `script-src` en `connect-src`. De HTML-ETag
   en cache-sleutel hangen ook van de Umami-config af.
+- **Paginaweergaven zijn virtueel** en komen alleen uit `stats.js` (`pageview`/`page`): `/` per paginalading, `/lobby` en
+  `/spel/<id>` (titel = spelnaam uit de catalogus) van de host, één keer per kamer/potje. Automatisch tellen staat uit, anders
+  telt het script ook zelf (dubbel, en met de echte URL). Sends voordat het `defer`-script geladen is wachten erop (max. 20).
 - Events alleen via `public/js/core/stats.js` (aangeroepen in `hub.js`). Lijst van events en velden, en hoe je ze in Umami
   bekijkt: `docs/statistieken.md`. `payload()` controleert elk veld tegen `EVENTS`: een waarde uit een vaste lijst
   (catalogus-id, foutcode), een klein geheel getal of `ja`/`nee`; al het andere valt weg. Doet niets zonder

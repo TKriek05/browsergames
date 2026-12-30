@@ -4,6 +4,8 @@
 // serves /script.js and catches every event. Prints the events and checks the
 // order (lobby → start → end), that nothing counts twice, that no name, room
 // code or token is in them, and that without config nothing is loaded.
+// Also the virtual page views: '/' per page load, '/lobby' and '/spel/<id>'
+// once from the host, never the real URL (?room=<code>), never twice.
 //
 //   node tools/stats-browsercheck.js
 //
@@ -19,10 +21,21 @@ import { SETTLE_MS } from '../public/js/core/stats.js';
 
 const NAMES = ['Hostnaam', 'Gastnaam'];
 const WEBSITE = '0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b';
-// Same shape as the real tracker: window.umami.track(name, data) → POST /api/send.
+// Same shape as the real tracker: umami.track(name, data) sends an event,
+// umami.track(fn) a page view with what fn makes of the default fields, and
+// with data-auto-track="true" it would count the page itself on load (which
+// must not happen: that would be a second, real URL).
 const FAKE_SCRIPT = `(() => {
-  const { origin } = new URL(document.currentScript.src);
-  window.umami = { track: (name, data) => fetch(origin + '/api/send', { method: 'POST', body: JSON.stringify({ name, data }) }) };
+  const me = document.currentScript;
+  const { origin } = new URL(me.src);
+  const post = (body) => fetch(origin + '/api/send', { method: 'POST', body: JSON.stringify(body) });
+  const props = () => ({
+    website: me.dataset.websiteId, hostname: location.hostname, url: location.pathname + location.search,
+    title: document.title, referrer: document.referrer, screen: screen.width + 'x' + screen.height, language: navigator.language,
+  });
+  const track = (name, data) => (typeof name === 'function' ? post({ view: name(props()) }) : post({ name, data }));
+  window.umami = { track };
+  if (me.dataset.autoTrack !== 'false') post({ view: props(), auto: true });
 })();`;
 
 async function loadPlaywright() {
@@ -42,7 +55,7 @@ async function until(check, what, ms = 10_000) {
   throw new Error(`timeout: ${what}`);
 }
 
-const events = []; // { who, name, data }
+const events = []; // { who, name, data } or { who, view } for a page view
 let scriptLoads = 0;
 const fake = createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -69,6 +82,7 @@ const base = `http://arcade.test:${app.port}`;
 const problems = [];
 const check = (ok, what) => { if (!ok) problems.push(what); };
 const named = (name, who = 'host') => events.filter((e) => e.name === name && e.who === who);
+const viewed = (url, who = 'host') => events.filter((e) => e.view?.url === url && e.who === who);
 const NOISE = /Cross-Origin-Opener-Policy header has been ignored|GL Driver Message/;
 
 async function open(options, label) {
@@ -133,13 +147,27 @@ try {
   check(scriptLoads === loads && !(await off.evaluate(() => 'umami' in window)), 'Umami is loaded without config');
 
   const start = named('game_start')[0].data;
+  check(start.naam === 'Turbo Kart GP' && start.mode === 'free', 'game_start naam and mode');
+  const end = named('game_end')[0].data;
+  check(end.game === 'kartrace' && end.naam === 'Turbo Kart GP' && end.mode === 'free', 'game_end game, naam and mode');
+  check(!events.some((e) => e.auto), 'Umami counted a page by itself (auto-track)');
+  for (const [url, who, n] of [['/', 'host', 1], ['/lobby', 'host', 1], ['/spel/kartrace', 'host', 1], ['/', 'gast', 2]]) {
+    check(viewed(url, who).length === n, `page view ${url}: ${viewed(url, who).length}× from ${who}, expected ${n}`);
+  }
+  const views = events.filter((e) => e.view);
+  check(views.length === 5, `${views.length} page views, expected 5`);
+  check(views.every((e) => !/[?#]/.test(e.view.url) && !/[?#]/.test(e.view.referrer)), 'a page view has a query or hash');
+  check(viewed('/spel/kartrace')[0]?.view.title === 'Turbo Kart GP', 'the title of the game page');
+  const at = (pred) => events.findIndex(pred);
+  check(at((e) => e.view?.url === '/lobby') < at((e) => e.name === 'lobby'), '/lobby before the lobby event');
+  check(at((e) => e.view?.url === '/spel/kartrace') < at((e) => e.name === 'game_start'), '/spel before game_start');
   check(start.game === 'kartrace' && start.players === 2 && start.bots === 1 && start.telefoons === 1 && !!start.kaart, 'game_start fields');
   for (const n of ['lobby', 'party_mode', 'game_gekozen', 'pad_koppelen', 'game_start', 'game_end', 'pad_ontkoppelen', 'apparaat']) {
     check(named(n).length === 1, `${n}: ${named(n).length}× from the host`);
   }
   const order = ['lobby', 'game_start', 'game_end'].map((n) => events.findIndex((e) => e.name === n));
   check(order[0] < order[1] && order[1] < order[2], 'order of the funnel');
-  check(events.filter((e) => e.who === 'gast').every((e) => ['apparaat', 'reconnect', 'fout'].includes(e.name)), 'a guest reported the room');
+  check(events.filter((e) => e.who === 'gast').every((e) => ['apparaat', 'reconnect', 'fout'].includes(e.name) || e.view?.url === '/'), 'a guest reported the room');
   const text = JSON.stringify(events);
   for (const secret of [...NAMES, room.code, token, ...room.players.map((p) => p.token).filter(Boolean)]) {
     check(!text.includes(secret), 'a name, code or token is in the events');
@@ -151,7 +179,10 @@ try {
   await Promise.all([app.close(), plain.close()]);
   fake.close();
 }
-for (const e of events) console.log(`${e.who.padEnd(5)} ${e.name.padEnd(16)} ${JSON.stringify(e.data)}`);
+for (const e of events) {
+  if (e.view) console.log(`${e.who.padEnd(5)} ${'pageview'.padEnd(16)} ${e.view.url}  "${e.view.title}"${e.view.referrer ? `  van ${e.view.referrer}` : ''}`);
+  else console.log(`${e.who.padEnd(5)} ${e.name.padEnd(16)} ${JSON.stringify(e.data)}`);
+}
 for (const p of problems) console.error(`FOUT: ${p}`);
-console.log(problems.length ? 'NIET OK' : 'OK: alle events komen één keer aan, zonder namen, codes of tokens.');
+console.log(problems.length ? 'NIET OK' : 'OK: alle events en paginaweergaven komen één keer aan, zonder namen, codes of tokens.');
 process.exit(problems.length ? 1 : 0);
