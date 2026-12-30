@@ -12,8 +12,10 @@ set -euo pipefail
 SSH_HOST="203.0.113.10"
 SSH_USER="tkriek-games"                       # CloudPanel site user
 SSH_PORT="22"
-REMOTE_DIR="/home/tkriek-games/htdocs/games.tkriek.dev"
-PUBLIC_URL="https://games.tkriek.dev"
+# CloudPanel names the site folder after the domain entered when the site was created:
+# /home/<site user>/htdocs/<domain>. Keep REMOTE_DIR and PUBLIC_URL in step with that domain.
+REMOTE_DIR="/home/tkriek-games/htdocs/games.kriekies.online"
+PUBLIC_URL="https://games.kriekies.online"
 PM2_APP="timons-arcade"
 PM2_VERSION="6.0.14"                          # keep equal to cloudpanel-setup.sh
 # ---------------------------------------------------------------------------------

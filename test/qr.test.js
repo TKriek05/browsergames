@@ -31,7 +31,7 @@ function formatBitsValid(qr) {
 }
 
 test('QR: picks the smallest version and draws finder patterns', () => {
-  const qr = createQr('https://games.tkriek.dev/?room=KXQF');
+  const qr = createQr('https://games.kriekies.online/?room=KXQF');
   assert.equal(qr.size, 29, 'version 3');
   assert.ok(hasFinder(qr, 0, 0));
   assert.ok(hasFinder(qr, qr.size - 7, 0));

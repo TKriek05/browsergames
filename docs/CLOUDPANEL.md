@@ -23,13 +23,13 @@ Speler ──https/wss──▶ Cloudflare ──▶ nginx van CloudPanel (:443)
 ## Wat je nodig hebt
 
 - Een VPS met **CloudPanel v2** (bijv. Hetzner), Ubuntu of Debian.
-- Een domein in **Cloudflare**, bijvoorbeeld `games.tkriek.dev`.
+- Een domein in **Cloudflare**, bijvoorbeeld `games.kriekies.online`.
 - Een manier om in te loggen op de server: SSH (Windows: PowerShell of Terminal, macOS/Linux:
   Terminal, telefoon/Chromebook: een app zoals Termius) of de webconsole van je VPS-provider.
 - De code op GitHub: `TKriek05/browsergames` (zie [SETUP.md](SETUP.md)). Je hoeft de repo
   **niet** op je eigen computer te hebben: de server haalt hem zelf op.
 
-In de voorbeelden: domein `games.tkriek.dev`, site-user `tkriek-games`, App Port `3000`.
+In de voorbeelden: domein `games.kriekies.online`, site-user `tkriek-games`, App Port `3000`.
 Vervang die door je eigen waarden.
 
 ---
@@ -50,7 +50,7 @@ Zet ook alvast: *SSL/TLS → Overview* op **Full** (in stap 6 gaat hij naar Full
 
 | Veld | Waarde |
 |---|---|
-| Domain Name | `games.tkriek.dev` |
+| Domain Name | `games.kriekies.online` |
 | Node.js Version | 22 of nieuwer (LTS) |
 | App Port | `3000` (moet uniek zijn op de server als je meer Node-sites hebt) |
 | Site User | `tkriek-games` |
@@ -59,12 +59,14 @@ Zet ook alvast: *SSL/TLS → Overview* op **Full** (in stap 6 gaat hij naar Full
 **Of via de terminal** (als root op de server):
 
 ```bash
-clpctl site:add:nodejs --domainName=games.tkriek.dev --nodejsVersion=22 --appPort=3000 \
+clpctl site:add:nodejs --domainName=games.kriekies.online --nodejsVersion=22 --appPort=3000 \
   --siteUser=tkriek-games --siteUserPassword='KIES-EEN-STERK-WACHTWOORD'
 ```
 
-CloudPanel maakt de map `/home/tkriek-games/htdocs/games.tkriek.dev` en een nginx-vhost
-die doorstuurt naar poort 3000.
+CloudPanel maakt de map `/home/tkriek-games/htdocs/games.kriekies.online` en een nginx-vhost
+die doorstuurt naar poort 3000. De mapnaam is het domein dat je hier bij *Domain Name* invult:
+kies je een ander domein, pas dan ook `REMOTE_DIR` in `deploy/deploy.sh`, `WorkingDirectory` in
+`deploy/timons-arcade.service` en het pad in `deploy/logrotate.conf` aan.
 
 ## Stap 3 – Inloggen met een SSH-key (aanbevolen)
 
@@ -80,7 +82,7 @@ ssh tkriek-games@<IP-VAN-JE-VPS>                  # moet nu zonder wachtwoord lu
 ```
 
 Geen `ssh-copy-id` (Windows)? Plak de inhoud van `~/.ssh/id_ed25519.pub` in CloudPanel:
-*Sites → games.tkriek.dev → SSH/FTP → SSH Keys → Add Key*.
+*Sites → games.kriekies.online → SSH/FTP → SSH Keys → Add Key*.
 
 > Gebruik het **echte IP-adres** van je VPS. Cloudflare's proxy stuurt alleen websiteverkeer door,
 > geen SSH.
@@ -108,7 +110,7 @@ repo, geen rsync.
 ```bash
 curl -fsSLo ~/arcade-setup.sh https://raw.githubusercontent.com/TKriek05/browsergames/HEAD/deploy/cloudpanel-setup.sh
 less ~/arcade-setup.sh
-bash ~/arcade-setup.sh --domain games.tkriek.dev --port 3000
+bash ~/arcade-setup.sh --domain games.kriekies.online --port 3000
 ```
 
 Het script haalt daarna de rest van de code op met git. Dit is alleen voor de eerste keer: updaten doe je met
@@ -121,14 +123,14 @@ het script dat dan al op de server staat (zie *Dagelijks gebruik*).
 - **Privé-repo:** dan kan `raw.githubusercontent.com` het script niet leveren. Maak de repo tijdelijk
   publiek, of kopieer de inhoud van `deploy/cloudpanel-setup.sh` via GitHub naar
   `~/setup.sh` op de server (`nano ~/setup.sh`, plakken, opslaan) en draai
-  `bash ~/setup.sh --domain games.tkriek.dev --repo git@github.com:TKriek05/browsergames.git`.
+  `bash ~/setup.sh --domain games.kriekies.online --repo git@github.com:TKriek05/browsergames.git`.
   De eerste keer maakt het script een sleutel aan en toont hem. Zet die op GitHub (*repo →
   Settings → Deploy keys → Add deploy key*, alleen lezen) en draai het commando opnieuw.
 
 **Heb je de repo wél lokaal?** Dan kan het ook in één keer vanaf je eigen computer:
 
 ```bash
-ssh tkriek-games@<IP> 'bash -s -- --domain games.tkriek.dev --port 3000' < deploy/cloudpanel-setup.sh
+ssh tkriek-games@<IP> 'bash -s -- --domain games.kriekies.online --port 3000' < deploy/cloudpanel-setup.sh
 ```
 
 ### Route B: code uploaden met rsync vanaf je computer
@@ -141,7 +143,7 @@ Handig als je vanaf je eigen computer wilt deployen zonder eerst te pushen. Je h
 
 ```bash
 ./deploy/deploy.sh --no-tests
-ssh tkriek-games@<IP> 'bash -s -- --domain games.tkriek.dev --port 3000 --no-git' < deploy/cloudpanel-setup.sh
+ssh tkriek-games@<IP> 'bash -s -- --domain games.kriekies.online --port 3000 --no-git' < deploy/cloudpanel-setup.sh
 ```
 
 ### Wat het script doet
@@ -160,7 +162,7 @@ Het script mag je altijd opnieuw draaien. De kopie in de site-map is meteen je u
 
 ## Stap 5 – De Vhost aanpassen (WebSockets)
 
-*Sites → games.tkriek.dev → Vhost*
+*Sites → games.kriekies.online → Vhost*
 
 1. Toon de klaargezette regels op de server: `cat ~/arcade-vhost-snippet.conf`.
 2. Vervang in de Vhost-editor het bestaande blok `location / { … }` door die inhoud.
@@ -187,7 +189,7 @@ caching.
 
 ## Stap 6 – SSL
 
-1. CloudPanel: *Sites → games.tkriek.dev → SSL/TLS → Actions → New Let's Encrypt Certificate*.
+1. CloudPanel: *Sites → games.kriekies.online → SSL/TLS → Actions → New Let's Encrypt Certificate*.
    Dit lukt terwijl Cloudflare op **Full** staat (stap 1).
 2. Daarna Cloudflare *SSL/TLS → Overview* op **Full (strict)**.
 3. Cloudflare *SSL/TLS → Edge Certificates*: **Always Use HTTPS** aan.
@@ -199,7 +201,7 @@ importeren via *Import Certificate*.
 
 In **CloudPanel**:
 
-- *Sites → games.tkriek.dev → Security* → **Allow traffic from Cloudflare only** aan. Dan kan niemand
+- *Sites → games.kriekies.online → Security* → **Allow traffic from Cloudflare only** aan. Dan kan niemand
   Cloudflare omzeilen door je server-IP direct aan te spreken. Let op: bij sommige CloudPanel-versies
   geldt dit alleen voor poort 443, niet voor 80 ([issue #671](https://github.com/cloudpanel-io/cloudpanel-ce/issues/671)).
   Omdat http toch naar https doorverwijst is dat geen groot risico, maar goed om te weten.
@@ -219,11 +221,11 @@ In **Cloudflare**:
 ## Stap 8 – Testen
 
 ```bash
-curl -s https://games.tkriek.dev/healthz        # {"status":"ok",…}
-curl -sI https://games.tkriek.dev | grep -i robots   # x-robots-tag: noindex, nofollow, noarchive
+curl -s https://games.kriekies.online/healthz        # {"status":"ok",…}
+curl -sI https://games.kriekies.online | grep -i robots   # x-robots-tag: noindex, nofollow, noarchive
 ```
 
-1. Open `https://games.tkriek.dev`, kies een bijnaam en klik **Maak kamer**.
+1. Open `https://games.kriekies.online`, kies een bijnaam en klik **Maak kamer**.
 2. Open de link op je telefoon (4G, niet je wifi) en doe mee.
 3. Start een potje en ververs één keer de pagina: je moet terugkomen op je plek.
 4. Open de browserconsole (F12): geen rode fouten.
@@ -234,13 +236,13 @@ curl -sI https://games.tkriek.dev | grep -i robots   # x-robots-tag: noindex, no
 
 | Wat | Commando (als site-user op de server, tenzij anders vermeld) |
 |---|---|
-| Updaten, route A | `bash ~/htdocs/games.tkriek.dev/deploy/cloudpanel-setup.sh --domain games.tkriek.dev` |
+| Updaten, route A | `bash ~/htdocs/games.kriekies.online/deploy/cloudpanel-setup.sh --domain games.kriekies.online` |
 | Updaten, route B | `./deploy/deploy.sh` (op je eigen computer) |
 | Status | `pm2 status` |
 | Live logs | `pm2 logs timons-arcade` |
-| Laatste fouten | `tail -n 100 ~/htdocs/games.tkriek.dev/logs/error.log` |
+| Laatste fouten | `tail -n 100 ~/htdocs/games.kriekies.online/logs/error.log` |
 | Herstarten | `pm2 reload timons-arcade` |
-| Instellingen wijzigen | `nano ~/htdocs/games.tkriek.dev/.env`, daarna `pm2 reload timons-arcade` |
+| Instellingen wijzigen | `nano ~/htdocs/games.kriekies.online/.env`, daarna `pm2 reload timons-arcade` |
 | CPU/geheugen live | `pm2 monit` |
 
 Een update of herstart beëindigt lopende potjes, want kamers staan in het geheugen. Spelers zien
@@ -248,7 +250,7 @@ Een update of herstart beëindigt lopende potjes, want kamers staan in het geheu
 met `HEALTH_TOKEN` in `.env` laat dit (op de server) het aantal kamers en spelers zien:
 
 ```bash
-cd ~/htdocs/games.tkriek.dev
+cd ~/htdocs/games.kriekies.online
 sed -n 's/^HEALTH_TOKEN=/Authorization: Bearer /p' .env | curl -s -H @- http://127.0.0.1:3000/healthz
 ```
 
@@ -274,7 +276,7 @@ versie heeft, maar verandert die niet zelf. Bijwerken doe je bewust:
   [`deploy/logrotate.conf`](../deploy/logrotate.conf), met je eigen site-user en domein erin:
 
   ```bash
-  cp /home/tkriek-games/htdocs/games.tkriek.dev/deploy/logrotate.conf /etc/logrotate.d/timons-arcade
+  cp /home/tkriek-games/htdocs/games.kriekies.online/deploy/logrotate.conf /etc/logrotate.d/timons-arcade
   nano /etc/logrotate.d/timons-arcade                 # pad en gebruiker controleren
   logrotate --debug /etc/logrotate.d/timons-arcade    # laat zien wat hij zou doen
   ```
@@ -293,7 +295,7 @@ Het script maakt dit bestand. Alle opties staan in [`.env.example`](../.env.exam
 ```ini
 PORT=3000                                  # = App Port in CloudPanel
 HOST=127.0.0.1                             # alleen bereikbaar via nginx
-ALLOWED_ORIGINS=https://games.tkriek.dev   # exact, zonder / aan het eind
+ALLOWED_ORIGINS=https://games.kriekies.online   # exact, zonder / aan het eind
 MAX_ROOMS=500
 LOG_LEVEL=info
 TRUST_PROXY=loopback                       # CF-Connecting-IP alleen via nginx vertrouwen
@@ -305,13 +307,13 @@ MAX_ROOMS_PER_IP=8
 ```
 
 Poort wijzigen? Pas zowel `PORT` in `.env` aan als de **App Port** in CloudPanel
-(*Sites → games.tkriek.dev → Settings*), en reload.
+(*Sites → games.kriekies.online → Settings*), en reload.
 
 ## Statistieken (Umami, optioneel)
 
 De app kan cookieloze statistieken naar de eigen Umami sturen. Standaard staat dat uit.
 
-1. Maak in Umami (*Settings → Websites → Add website*) een site aan, domein `games.tkriek.dev`.
+1. Maak in Umami (*Settings → Websites → Add website*) een site aan, domein `games.kriekies.online`.
 2. Kopieer de **Website ID** (een UUID) en zet in `.env`:
    ```ini
    UMAMI_URL=https://stats.kriekies.online
@@ -319,7 +321,7 @@ De app kan cookieloze statistieken naar de eigen Umami sturen. Standaard staat d
    ```
 3. `pm2 reload timons-arcade`: de app leest `.env` zelf in bij het starten, dus dit is genoeg. Draai je hem met het
    systemd-voorbeeld in plaats van pm2, dan `systemctl restart timons-arcade` (als root).
-4. Controleer: `curl -sI https://games.tkriek.dev | grep -i content-security` toont de Umami-host in `script-src`
+4. Controleer: `curl -sI https://games.kriekies.online | grep -i content-security` toont de Umami-host in `script-src`
    en `connect-src`, en de pagina bevat `<script defer src="https://stats.kriekies.online/script.js" …>`.
 
 Wat er gaat: paginaweergaven zonder `?room=` en `#`, en de events `game_start`, `game_end` en `party_mode` (alleen
@@ -353,7 +355,7 @@ Vhost (`X-Robots-Tag`) en de meta-tag in `public/index.html`.
 |---|---|
 | **502 Bad Gateway** | App draait niet of op een andere poort: `pm2 status`, `pm2 logs timons-arcade`, vergelijk `PORT` in `.env` met de App Port |
 | Blijft hangen op "Opnieuw verbinden…" | `/ws`-blok ontbreekt in de Vhost (stap 5) of WebSockets staan uit in Cloudflare |
-| WebSocket geeft **403** | `ALLOWED_ORIGINS` klopt niet: exact `https://games.tkriek.dev` |
+| WebSocket geeft **403** | `ALLOWED_ORIGINS` klopt niet: exact `https://games.kriekies.online` |
 | WebSocket geeft **429** | Te veel verbindingen vanaf één IP: verhoog `MAX_CONN_PER_IP` |
 | Na een reboot is de site weg | `crontab -l` moet de `@reboot`-regel tonen; kijk in `~/.arcade-boot.log`. Handmatig: `pm2 resurrect` |
 | `npm: command not found` via SSH | nvm wordt niet geladen: draai het setup-script opnieuw; dat laadt nvm zelf |

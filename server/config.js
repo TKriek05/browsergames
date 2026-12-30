@@ -103,7 +103,7 @@ export function loadConfig(overrides = {}) {
     // interfaces, so a phone on the same wifi can join.
     host: env.HOST || (env.NODE_ENV === 'production' ? '127.0.0.1' : '0.0.0.0'),
     healthToken: env.HEALTH_TOKEN || '', // empty = /healthz never shows the numbers
-    // Exact origins, e.g. "https://games.tkriek.dev". Empty = same host only.
+    // Exact origins, e.g. "https://games.kriekies.online". Empty = same host only.
     allowedOrigins: list(env.ALLOWED_ORIGINS),
     maxRooms: int(env.MAX_ROOMS, 500),
     maxConnections: int(env.MAX_CONNECTIONS, 3000),

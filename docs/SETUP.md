@@ -117,4 +117,4 @@ Dat vraagt een SSH-key als repository secret. Pas doen als het handmatige deploy
 - [ ] `main` is de default branch, met branch protection
 - [ ] De eerste *Tests*-run in het tabblad *Actions* is groen
 - [ ] Lokaal: `npm install && npm test` werkt
-- [ ] Server: [CLOUDPANEL.md](CLOUDPANEL.md) doorlopen, `https://games.tkriek.dev/healthz` geeft `"status":"ok"`
+- [ ] Server: [CLOUDPANEL.md](CLOUDPANEL.md) doorlopen, `https://games.kriekies.online/healthz` geeft `"status":"ok"`
