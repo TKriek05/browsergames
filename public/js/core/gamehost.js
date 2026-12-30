@@ -8,18 +8,22 @@
 //            gl?: true (3D: view.glCanvas for WebGL + view.canvas/ctx as a 2D HUD on top) }
 //   createGame() → {
 //     mount(view, net, ctx)   view = { canvas, ctx, width, height, toLogical }
-//                             ctx  = { session, input, sfx, start, side, reducedMotion }
+//                             ctx  = { session, input, gamepad, rumble, sfx, start, side, reducedMotion }
+//                             gamepad: PadReader for games with input: false (shared/gamepads.js)
+//                             rumble('bump' | 'hit' | 'boom'): only when you are hit or bump
 //     onSnapshot(snap)        binary: { tick, time, reader }  JSON: { tick, time, state }
 //     onEvent?(msg)           { e: 'name', ...data }
 //     onRoom?(room)           lobby/room state changed (names, colours)
 //     onReconnect?()          socket came back: reset prediction
 //     onPad?(state)           phone buttons, for PADS mode 'buttons' (Quizkoorts)
+//     onGamepad?(went, step)  controller on a board (kit.js): buttons that went down, one cursor step
+//     padPanel?()             a word when the side panel needs an answer ('' = the board), see kit.js
 //     update?(dt)             fixed timestep logic (input sampling, prediction)
 //     render(alpha)           draw; alpha = interpolation between fixed steps
 //     unmount()
 //   }
 // ─────────────────────────────────────────────────────────────────────────────
-import { S2C, BIN } from '../../../shared/messages.js';
+import { S2C, BIN, BTN } from '../../../shared/messages.js';
 import { getGame } from '../../../shared/catalog.js';
 import { createGameCanvas } from './canvas.js';
 import { createLoop } from './loop.js';
@@ -30,11 +34,18 @@ import { padLinkFor } from '../pad-link.js';
 import { createPadOverlay } from '../pad-overlay.js';
 import { createVirtualPointer } from '../pad-pointer.js';
 import { phonePad } from '../../../shared/pads.js';
+import { gamepadSpec, PAD_BUTTONS } from '../../../shared/gamepads.js';
+import { PAD_MODE } from '../../../shared/binary.js';
+import { gamepads, PadReader } from './gamepad.js';
+import { createGamepadMenu } from '../gamepad-menu.js';
 import * as sfx from './audio.js';
 import * as music from './music.js';
 import { h, clear, prefersReducedMotion, confirmDialog } from './ui.js';
 
 const modules = new Map();
+const ARROW_SPEED = 620; // px/s of the pointer with the right stick (before the pointer's own gain)
+const btn = (name) => 1 << PAD_BUTTONS[name];
+const rumble = (kind) => gamepads.rumble(kind);
 const RELEASED = Object.freeze({ seq: 0, buttons: 0, ax: 0, ay: 0, mode: 0, rx: 0, ry: 0 });
 
 export function loadGameModule(id) {
@@ -91,6 +102,7 @@ export class GameHost {
     );
 
     this.padSpec = phonePad(start.game);
+    this.gpSpec = gamepadSpec(start.game);
     this._buildDom(start);
     let mod;
     try {
@@ -108,7 +120,7 @@ export class GameHost {
     let canvasArea = this.stage;
     if (meta.layout === 'board') {
       canvasArea = h('div', { class: 'board-layout__canvas' });
-      side = h('aside', { class: 'board-layout__side', 'aria-label': 'Spelinformatie' });
+      this.side = side = h('aside', { class: 'board-layout__side', 'aria-label': 'Spelinformatie' });
       this.stage.append(h('div', { class: 'board-layout' }, canvasArea, side));
     }
     this.view = createGameCanvas(canvasArea, meta);
@@ -118,7 +130,8 @@ export class GameHost {
       const el = document.activeElement;
       if (el && el !== document.body && this.root.contains(el) && el.closest('button, a')) el.blur();
     });
-    if (meta.input !== false) this.input = new Input(meta.keys); // meta.keys: game-specific key map (optional)
+    if (meta.input !== false) this.input = new Input(meta.keys, this.gpSpec); // meta.keys: game-specific key map (optional)
+    else if (this.gpSpec?.mode !== 'board') this.gamepad = new PadReader(this.gpSpec);
     if (!this.padOverlay) this._addPadButton(); // every game can be played with the phone
     if (this.padSpec?.mode === 'pointer') {
       this.pointer = createVirtualPointer(this.stage, { root: this.root, color: this.session.myPlayer?.color ?? 0 });
@@ -131,6 +144,8 @@ export class GameHost {
     this.game.mount(this.view, net, {
       session: this.session,
       input: this.input,
+      gamepad: this.gamepad,
+      rumble,
       sfx,
       start,
       side,
@@ -181,6 +196,76 @@ export class GameHost {
     if (this.mounted) this.game?.onPad?.(RELEASED);
   }
 
+  // --- Real controller (gamepad-nav.js calls these) -------------------------------------
+  // What the controller drives instead of the game: the menu or the side panel.
+  padScope() {
+    if (this.menu?.isOpen) return { key: 'menu', roots: [this.menu.panel], scroller: this.menu.panel, back: () => this.menu.close() };
+    this._padPanelCheck();
+    if (this.inPanel) return { key: 'paneel', roots: [this.side], scroller: this.side, back: () => this._leavePanel() };
+    return null;
+  }
+
+  // Start = menu, Select = controls list; bumpers leave the side panel. True when used.
+  padSystem(went) {
+    if (went & btn('Start') && this.menu) {
+      if (this.menu.isOpen) this.menu.close();
+      else this.menu.open();
+      return true;
+    }
+    if (went & btn('Select') && this.controls && !this.menu?.isOpen) {
+      if (this.controls.isOpen()) this.controls.close();
+      else this.controls.open();
+      return true;
+    }
+    if (this.inPanel && !this.menu?.isOpen && went & (btn('LB') | btn('RB'))) {
+      this._leavePanel();
+      return true;
+    }
+    return false;
+  }
+
+  // Board games: cursor, or the pointer with the right stick. Other games read
+  // the controller themselves (Input or ctx.gamepad).
+  onGamepad(went, step, dt) {
+    if (!this.mounted || this.gpSpec?.mode !== 'board') return;
+    if (went & (btn('LB') | btn('RB'))) {
+      this.inPanel = !!this.side;
+      return;
+    }
+    const { rx, ry, raw } = gamepads;
+    if (rx || ry || went & btn('RT')) this.arrow = true;
+    if (step.dx || step.dy) {
+      if (this.arrow) this.pointer?.reset();
+      this.arrow = false;
+    }
+    if (this.arrow && this.pointer) {
+      const k = Math.hypot(rx, ry) * ARROW_SPEED * dt;
+      const held = raw | went;
+      this.pointer.feed({
+        mode: PAD_MODE.DELTA, rx: rx * k, ry: ry * k,
+        buttons: (held & (btn('A') | btn('RT')) ? BTN.A : 0) | (went & btn('X') ? BTN.B : 0),
+      });
+      return;
+    }
+    if (went || step.dx || step.dy) this.game.onGamepad?.(went, step);
+  }
+
+  // The panel asks something (rematch, promotion, undo): go there, and back
+  // when it is answered. Only for someone who plays with the controller.
+  _padPanelCheck() {
+    if (!this.side || this.gpSpec?.mode !== 'board' || !this.mounted) return;
+    const ask = this.game.padPanel?.() ?? '';
+    if (ask === this.panelAsk) return;
+    this.panelAsk = ask;
+    if (ask) this.inPanel = gamepads.usedWithin(60000);
+    else if (this.inPanel) this._leavePanel();
+  }
+
+  _leavePanel() {
+    this.inPanel = false;
+    this._focusGame();
+  }
+
   // Keyboard back to the game after the controls overlay closes: the canvas
   // when it takes focus (board games), otherwise away from the HUD button.
   _focusGame() {
@@ -217,6 +302,7 @@ export class GameHost {
     );
     // Controls overlay (only for games with a list in shared/controls.js).
     const controls = createControlsOverlay(start.game, { focusGame: () => this._focusGame() });
+    this.controls = controls;
     if (controls) {
       hud.append(controls.button);
       this.cleanups.push(() => controls.destroy());
@@ -227,25 +313,28 @@ export class GameHost {
         onclick: () => (document.fullscreenElement ? document.exitFullscreen() : this.root.requestFullscreen()).catch(() => {}),
       }, '⛶'));
     }
-    if (this.session.isHost) {
-      hud.append(h('button', {
-        class: 'hud__btn hud__btn--text', type: 'button',
-        onclick: async () => {
-          if (await confirmDialog('Terug naar de lobby?', 'Het spel stopt voor iedereen.', 'Stop spel')) this.session.send('toLobby');
-        },
-      }, 'Stop'));
-    }
-    hud.append(h('button', {
-      class: 'hud__btn hud__btn--text', type: 'button',
-      onclick: async () => {
-        if (await confirmDialog('Kamer verlaten?', 'Je plek wordt overgenomen door een bot of vrijgegeven.', 'Verlaat')) this.onLeave();
-      },
-    }, 'Verlaat'));
+    const toLobby = async () => {
+      if (await confirmDialog('Terug naar de lobby?', 'Het spel stopt voor iedereen.', 'Stop spel')) this.session.send('toLobby');
+    };
+    const leave = async () => {
+      if (await confirmDialog('Kamer verlaten?', 'Je plek wordt overgenomen door een bot of vrijgegeven.', 'Verlaat')) this.onLeave();
+    };
+    if (this.session.isHost) hud.append(h('button', { class: 'hud__btn hud__btn--text', type: 'button', onclick: toLobby }, 'Stop'));
+    hud.append(h('button', { class: 'hud__btn hud__btn--text', type: 'button', onclick: leave }, 'Verlaat'));
+    // Start on a controller.
+    this.menu = createGamepadMenu({
+      controls: controls ? () => controls.open() : null,
+      toLobby: this.session.isHost ? toLobby : null,
+      leave,
+      look: gamepadSpec(start.game)?.look === true,
+      focusGame: () => this._focusGame(),
+    });
 
     this.hud = hud;
     this.stage = h('div', { class: 'game__stage' });
     this.root.append(hud, this.stage);
     if (controls) this.root.append(controls.panel);
+    this.root.append(this.menu.panel);
     if (game?.kind === 'realtime') {
       this.root.append(h('p', { class: 'game__rotate-hint', 'aria-hidden': 'true' }, 'Tip: draai je telefoon voor een groter beeld'));
     }
@@ -281,6 +370,16 @@ export class GameHost {
     delete this.root.dataset.pad;
     this.input?.destroy();
     this.input = null;
+    this.gamepad?.destroy();
+    this.gamepad = null;
+    this.gpSpec = null;
+    this.menu?.destroy();
+    this.menu = null;
+    this.controls = null;
+    this.side = null;
+    this.inPanel = false;
+    this.panelAsk = '';
+    this.arrow = false;
     this.view?.destroy();
     this.view = null;
     for (const fn of this.cleanups) fn();
