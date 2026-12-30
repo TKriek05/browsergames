@@ -43,6 +43,7 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
   let movedAt = 0;
   let idleTimer = 0;
   let staleTimer = 0; // no state from the phone for a while: let go (like Input)
+  let blocked = 0; // after a reset: buttons that count again only once seen released
 
   const PE = win.PointerEvent ?? win.MouseEvent;
   const ME = win.MouseEvent;
@@ -141,9 +142,11 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
     // A state from the phone (Session 'pad' event).
     feed(p) {
       clearTimeout(staleTimer);
+      if (p.mode === PAD_MODE.CANCEL) this.reset();
       if (p.buttons) staleTimer = setTimeout(() => this.reset(), PAD_STALE_MS);
       if (p.mode === PAD_MODE.DELTA && (p.rx || p.ry)) move(p.rx, p.ry);
-      const now = p.buttons & (BTN.A | BTN.B);
+      blocked &= p.buttons; // a button that was let go counts again
+      const now = p.buttons & (BTN.A | BTN.B) & ~blocked;
       const went = now & ~prev;
       const left = prev & ~now;
       if (went & BTN.A) pressLeft();
@@ -152,13 +155,16 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
       if (left & BTN.A) releaseLeft();
     },
 
-    // Phone gone or unpaired: let go without a click.
+    // Phone gone, cancelled or unpaired: let go without a click. A button
+    // that is still held after this (wifi hiccup) only counts again once it
+    // has been released, so it never presses a second time.
     reset() {
       clearTimeout(staleTimer);
       if (down) {
         prev &= ~BTN.A;
         releaseLeft(false);
       }
+      blocked = BTN.A | BTN.B;
       prev = 0;
       arrow.hidden = true;
     },

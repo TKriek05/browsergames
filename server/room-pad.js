@@ -8,12 +8,13 @@
 // player.pad = { conn, resumeHash, lostAt, lastSeq, info } | null
 // conn.pad   = { room, player } on the phone's connection (never conn.room/player)
 import { S2C, BIN, CLOSE, ERR } from '../shared/messages.js';
-import { ByteWriter, decodePad, encodePad, seq8Newer } from '../shared/binary.js';
+import { ByteWriter, decodePad, encodePad, seq8Newer, PAD_MODE } from '../shared/binary.js';
 import { logIp } from './ip.js';
 
 const writer = new ByteWriter(16);
 const scratch = { seq: 0, buttons: 0, ax: 0, ay: 0, mode: 0, rx: 0, ry: 0 };
-const RELEASED = Object.freeze({ buttons: 0, ax: 0, ay: 0, mode: 0, rx: 0, ry: 0 });
+// Phone gone: everything released, as a cancel (a pointer press must not click).
+const RELEASED = Object.freeze({ buttons: 0, ax: 0, ay: 0, mode: PAD_MODE.CANCEL, rx: 0, ry: 0 });
 
 export const padMethods = {
   // Laptop asks for a QR token. Humans only; spectators too.

@@ -33,6 +33,8 @@ test('round trip: stick, buttons, second stick and look/trackpad deltas', () => 
   assert.ok(Math.abs(a.ry - 0.25) < 0.01);
   const d = roundTrip({ buttons: 0, ax: 0, ay: 0, mode: PAD_MODE.DELTA, rx: 12.4, ry: -99.6 });
   assert.deepEqual([d.mode, d.rx, d.ry], [PAD_MODE.DELTA, 12, -100]);
+  const c = roundTrip({ buttons: 0, ax: 0.5, ay: 0, mode: PAD_MODE.CANCEL, rx: 50, ry: 50 });
+  assert.deepEqual([c.mode, c.rx, c.ry], [PAD_MODE.CANCEL, 0, 0], 'a cancel carries no movement');
   const n = roundTrip({ buttons: 1, ax: 0, ay: 0 });
   assert.deepEqual([n.mode, n.rx, n.ry], [PAD_MODE.NONE, 0, 0]);
 });

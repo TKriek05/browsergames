@@ -252,7 +252,8 @@ export function createPadControls(area, spec, sender, { hand = 'right', size = '
       if (e.pointerId !== id) return;
       id = null;
       el.classList.remove('is-down');
-      sender.release(b.bit);
+      if (e.type === 'pointercancel') sender.cancel(b.bit); // not a release: no click on the laptop
+      else sender.release(b.bit);
       if (aims && lookMode === PAD_MODE.STICK) sender.setRight(0, 0);
     };
     el.addEventListener('pointerup', end);
@@ -271,8 +272,8 @@ export function createPadControls(area, spec, sender, { hand = 'right', size = '
   function build() {
     const r = area.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    // Everything let go: a new layout starts released.
-    for (const b of spec.buttons) sender.release(b.bit);
+    // Everything let go (cancelled: turning the phone mid-drag must not click).
+    if (layout) sender.cancel();
     sender.setStick(0, 0);
     if (lookMode === PAD_MODE.STICK) sender.setRight(0, 0);
     for (const p of parts) p.remove();
@@ -306,7 +307,7 @@ export function createPadControls(area, spec, sender, { hand = 'right', size = '
     destroy() {
       cancelAnimationFrame(raf);
       for (const off of offs) off();
-      for (const b of spec.buttons) sender.release(b.bit);
+      sender.cancel();
       sender.setStick(0, 0);
       sender.setMode(PAD_MODE.NONE);
       root.remove();

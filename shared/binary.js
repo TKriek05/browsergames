@@ -107,15 +107,18 @@ export function decodeInput(reader, out) {
 //   mode = PAD_MODE.DELTA: rx/ry is a movement in phone pixels since the last
 //          packet (-127..127): look around (shooters) or move the virtual
 //          pointer (trackpad). A repeated or dropped packet never moves twice.
+//   mode = PAD_MODE.CANCEL: let go without acting (phone locked or turned, a
+//          touch cancelled): the virtual pointer cancels instead of clicking.
+//          rx = ry = 0.
 // ---------------------------------------------------------------------------
 export const PAD_BYTES = 10;
 export const PAD_BUTTON_MASK = 0x7f; // BTN.A … BTN.START
-export const PAD_MODE = Object.freeze({ NONE: 0, STICK: 1, DELTA: 2 });
+export const PAD_MODE = Object.freeze({ NONE: 0, STICK: 1, DELTA: 2, CANCEL: 3 });
 export const PAD_DELTA_MAX = 127;
 
 // s = { buttons, ax, ay, mode?, rx?, ry? }
 export function encodePad(w, type, seq, s) {
-  const mode = s.mode === PAD_MODE.STICK || s.mode === PAD_MODE.DELTA ? s.mode : PAD_MODE.NONE;
+  const mode = s.mode === PAD_MODE.STICK || s.mode === PAD_MODE.DELTA || s.mode === PAD_MODE.CANCEL ? s.mode : PAD_MODE.NONE;
   w.reset();
   w.u8(type).u8(PROTOCOL_VERSION).u8(seq & 0xff).u16((s.buttons | 0) & PAD_BUTTON_MASK);
   w.i8(axisToI8(s.ax)).i8(axisToI8(s.ay)).u8(mode);
@@ -145,7 +148,7 @@ export function decodePad(reader, out) {
     out.rx = rx;
     out.ry = ry;
   } else {
-    out.mode = PAD_MODE.NONE;
+    out.mode = mode === PAD_MODE.CANCEL ? mode : PAD_MODE.NONE;
     out.rx = 0;
     out.ry = 0;
   }

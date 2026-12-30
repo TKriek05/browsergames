@@ -30,6 +30,7 @@ export function createPadSender(net) {
   let frame = 0;
   let timer = 0;
   let active = false;
+  let cancelNext = false; // the next packet says PAD_MODE.CANCEL
 
   const clampDelta = (v) => Math.max(-PAD_DELTA_MAX, Math.min(PAD_DELTA_MAX, Math.round(v)));
 
@@ -41,9 +42,14 @@ export function createPadSender(net) {
     out.buttons = bits;
     out.ax = ax;
     out.ay = ay;
-    out.mode = mode;
+    out.mode = cancelNext ? PAD_MODE.CANCEL : mode;
     let more = false;
-    if (mode === PAD_MODE.DELTA) {
+    if (cancelNext) {
+      // Movement waits for the next packet; the cancel itself carries none.
+      out.rx = out.ry = 0;
+      cancelNext = false;
+      more = Math.abs(dx) >= 1 || Math.abs(dy) >= 1;
+    } else if (mode === PAD_MODE.DELTA) {
       out.rx = clampDelta(dx);
       out.ry = clampDelta(dy);
       dx -= out.rx;
@@ -107,6 +113,14 @@ export function createPadSender(net) {
       buttons &= ~bit;
       changed();
     },
+    // Let go without acting (touch cancelled, layout rebuilt): the laptop
+    // cancels a press of the virtual pointer instead of clicking.
+    cancel(bit = 0xffff) {
+      buttons &= ~bit;
+      tapped &= ~bit;
+      cancelNext = true;
+      changed();
+    },
     // Down for one packet only (a tap on the trackpad = click).
     tap(bit) {
       tapped |= bit;
@@ -127,11 +141,14 @@ export function createPadSender(net) {
       timer = setInterval(() => active && net.isOpen && send(), PAD_HEARTBEAT_MS);
       send();
     },
-    // Released state once, then quiet (lobby, page hidden, stopped).
+    // Cancelled state once, then quiet (lobby, page hidden, stopped): locking
+    // the phone in the middle of a drag must not click or shoot.
     stop() {
       if (!active) return;
       ax = ay = buttons = tapped = rx = ry = dx = dy = 0;
+      cancelNext = true;
       if (net.isOpen) send();
+      cancelNext = false;
       active = false;
       clearInterval(timer);
       timer = 0;

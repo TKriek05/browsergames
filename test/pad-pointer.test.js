@@ -7,6 +7,7 @@ import { BTN } from '../shared/messages.js';
 import { PAD_STALE_MS } from '../shared/constants.js';
 
 const DELTA = 2;
+const CANCEL = 3;
 
 class FakeEvent {
   constructor(type, init) {
@@ -141,5 +142,26 @@ test('host actions marked data-pad="no" are out of reach', () => {
   vp.feed(state(BTN.A));
   vp.feed(state(0));
   assert.deepEqual(types(button), []);
+  vp.destroy();
+});
+
+test('PAD_MODE.CANCEL (phone locked, touch cancelled) cancels a press: no pointerup, no click', () => {
+  const { vp, canvas } = setup();
+  vp.feed(state(BTN.A));
+  vp.feed({ buttons: 0, ax: 0, ay: 0, mode: CANCEL, rx: 0, ry: 0 });
+  assert.deepEqual(types(canvas), ['pointerdown', 'pointercancel']);
+  vp.destroy();
+});
+
+test('after a reset a button still held counts again only after it was let go', () => {
+  const { vp, canvas } = setup();
+  vp.feed(state(BTN.A));
+  vp.reset(); // wifi hiccup: stale
+  vp.feed(state(BTN.A)); // the same press, still held
+  vp.feed(state(0));
+  assert.deepEqual(types(canvas), ['pointerdown', 'pointercancel'], 'no second press, no click');
+  vp.feed(state(BTN.A));
+  vp.feed(state(0));
+  assert.deepEqual(types(canvas).slice(2), ['pointerdown', 'pointerup', 'click'], 'a new press works');
   vp.destroy();
 });

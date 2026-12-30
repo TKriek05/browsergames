@@ -78,8 +78,25 @@ test('right stick in STICK mode; stop sends one released state', () => {
   sender.stop();
   const end = sent.at(-1);
   assert.deepEqual([end.buttons, end.ax, end.ay, end.rx, end.ry], [0, 0, 0, 0, 0]);
+  assert.equal(end.mode, PAD_MODE.CANCEL, 'stopping (phone locked) cancels, it is no release');
   const n = sent.length;
   sender.addDelta(5, 5);
   flush();
   assert.equal(sent.length, n, 'quiet after stop');
+});
+
+test('cancel: one packet with PAD_MODE.CANCEL and the button up, then the normal mode again', () => {
+  const { sender, sent } = setup();
+  sender.setMode(PAD_MODE.DELTA);
+  sender.start();
+  sender.press(BTN.A);
+  flush();
+  sender.cancel(BTN.A);
+  sender.addDelta(10, 0);
+  flush();
+  const i = sent.findIndex((s) => s.mode === PAD_MODE.CANCEL);
+  assert.ok(i > 0);
+  assert.equal(sent[i].buttons, 0);
+  assert.deepEqual([sent[i + 1].mode, sent[i + 1].rx], [PAD_MODE.DELTA, 10], 'movement follows in the next packet');
+  sender.stop();
 });
