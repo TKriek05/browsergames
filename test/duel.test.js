@@ -258,6 +258,36 @@ test('picking: only before round 1, everyone ready shortens the countdown', () =
   assert.equal(game.ents[0].fighter, idx('oma'), 'no change after round 1');
 });
 
+test('a bot takes over while picking: the countdown shortens once everyone left is ready', () => {
+  const setup = () => {
+    const players = [0, 1].map((slot) => ({ id: `p${slot}`, name: 'x', slot, color: slot, isBot: false, connected: true }));
+    const room = { settings: {}, gamePlayers: () => players, now: () => 0, sendTo() {}, emit() {}, endGame() {} };
+    const game = duel.create(room, { seed: 1 });
+    const takeover = (p) => {
+      p.isBot = true;
+      p.botLevel = 'normal';
+      game.onBotTakeover(p);
+    };
+    return { game, players, takeover };
+  };
+  let g = setup();
+  g.game.onAction(g.players[0], { pick: idx('oma'), ok: 1 });
+  assert.equal(g.game.phaseEnd, DUEL.PICK_S, 'the other one is still choosing');
+  g.takeover(g.players[1]);
+  assert.ok(g.game.phaseEnd <= g.game.time + DUEL.READY_S);
+
+  g = setup();
+  g.takeover(g.players[1]);
+  assert.equal(g.game.phaseEnd, DUEL.PICK_S, 'the one who stayed keeps the full time to choose');
+
+  g = makeGame('ringo', 'kees');
+  g.game.endRound(DUEL.ROUND_END_S);
+  const end = g.game.phaseEnd;
+  g.B.player.isBot = true;
+  g.game.onBotTakeover(g.B.player);
+  assert.equal(g.game.phaseEnd, end, 'other phases keep their time');
+});
+
 test('picker on touch: only taps on the canvas or the touch layer count, not on panels over it', () => {
   const { restore } = installFakeDom();
   try {

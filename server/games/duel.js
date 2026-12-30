@@ -71,6 +71,14 @@ class DuelGame extends ArcadeGame {
     if (!e) return;
     e.bot = createDuelBot(player.botLevel);
     e.picked = true;
+    this._checkReady();
+  }
+
+  // Everyone chose before round 1 (bots always have): shorten the countdown.
+  _checkReady() {
+    if (this.round !== 1 || this.phase !== ARCADE_PHASE.COUNTDOWN) return;
+    for (const o of this.ents) if (!o.player.isBot && o.player.connected && !o.picked) return;
+    this.phaseEnd = Math.min(this.phaseEnd, this.time + DUEL.READY_S);
   }
 
   // { pick: fighter, ok?: 1 }: choose your fighter before round 1; ok = final.
@@ -85,8 +93,7 @@ class DuelGame extends ArcadeGame {
     }
     if (data.ok !== 1) return;
     e.picked = true;
-    for (const o of this.ents) if (!o.player.isBot && o.player.connected && !o.picked) return;
-    this.phaseEnd = Math.min(this.phaseEnd, this.time + DUEL.READY_S);
+    this._checkReady();
   }
 
   _placeAll() {
