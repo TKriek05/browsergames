@@ -60,7 +60,7 @@ function pairRequest() {
   } else if (typeof resume === 'string') {
     net.send(C2S.PAD_PAIR, { resume });
   } else {
-    stop('Geen koppelcode', 'Open de controller door de QR-code op je scherm te scannen (knop 📱 Telefoon als controller).');
+    stop('Geen koppelcode', 'Open de controller door de QR-code op je scherm te scannen (knop ‘Telefoon als controller’ in de lobby).');
   }
 }
 

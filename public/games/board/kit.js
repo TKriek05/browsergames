@@ -433,8 +433,8 @@ class BoardClient {
       let head;
       if (r.draw) head = 'Gelijkspel!';
       else if (!r.winners.length) head = 'Verloren!';
-      else if (r.winners.length === s.seats.length && s.seats.length > 1) head = 'Samen gewonnen! 🎉';
-      else if (r.winners.includes(s.you)) head = 'Jij wint! 🎉';
+      else if (r.winners.length === s.seats.length && s.seats.length > 1) head = 'Samen gewonnen!';
+      else if (r.winners.includes(s.you)) head = 'Jij wint!';
       else head = `${r.winners.map((w) => this._name(s.seats[w])).join(' en ')} ${r.winners.length > 1 ? 'winnen' : 'wint'}.`;
       return `${head} ${r.reason ?? ''}`.trim();
     }
