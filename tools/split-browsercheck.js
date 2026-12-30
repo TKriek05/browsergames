@@ -276,7 +276,8 @@ async function checkGame({ browser, base, app, problems, log }, game) {
 }
 
 const { chromium } = await loadPlaywright();
-const app = await startServer(loadConfig({ port: 0, host: '127.0.0.1', log: createLogger('warn') }));
+// Every scenario makes a room from this one address: more than a real one may.
+const app = await startServer(loadConfig({ port: 0, host: '127.0.0.1', log: createLogger('warn'), maxRoomsPerIp: 60, roomsPerMinute: 600, connectsPerMinute: 600 }));
 const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP arcade.test 127.0.0.1'] });
 const base = `http://arcade.test:${app.port}`;
 const problems = [];
