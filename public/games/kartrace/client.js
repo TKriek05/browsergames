@@ -60,7 +60,10 @@ const find = (list, slot) => {
   return null;
 };
 
+const BUMP_NEAR = 30; // a bump this close to your kart is yours (vibration)
+
 export function createGame() {
+  let vibrate; // vibration of a controller, for your own hits
   let net, session, input, sfx, view, scene, hud, flat, reducedMotion;
   let track = KART_TRACKS.ring;
   let latest = null;
@@ -155,6 +158,7 @@ export function createGame() {
       session = ctx.session;
       input = ctx.input;
       sfx = ctx.sfx;
+      vibrate = ctx.rumble;
       hud = createKartHud(view);
       scene = view.glCanvas ? createKartScene(view.glCanvas, { reducedMotion: ctx.reducedMotion }) : null;
       if (!scene) {
@@ -226,11 +230,17 @@ export function createGame() {
           else scene?.burst(msg.x, msg.y, '#ff5a36', 26, h);
           if (msg.item !== ITEM.LIGHTNING) sfx.play(msg.s === slot ? 'spin' : 'hit');
           else if (msg.s === slot) sfx.play('spin');
+          if (msg.s === slot) vibrate?.('boom');
           if (msg.s === slot) banner = { text: 'OEPS!', sub: msg.by !== slot ? `geraakt door ${playerBySlot(msg.by)?.name ?? '?'}` : '', color: '#ff4d6d', until: now + 1200 };
           break;
         }
         case 'block': scene?.burst(msg.x, msg.y, '#7de0ff', 16, groundAt(msg.x, msg.y)); sfx.play('react'); break;
-        case 'bump': sfx.play('bump'); break;
+        case 'bump': {
+          sfx.play('bump');
+          const k = latest ? find(latest.karts, slot) : null;
+          if (k && Math.hypot(k.x - msg.x, k.y - msg.y) < BUMP_NEAR) vibrate?.('bump');
+          break;
+        }
         case 'trick':
           if (msg.s === slot) {
             sfx.play('boost');
@@ -243,6 +253,7 @@ export function createGame() {
           scene?.burst(msg.x, msg.y, track.theme.floating ? '#ffffff' : '#8fd8f0', 30, h - 20, true);
           if (msg.s === slot) {
             sfx.play('fall');
+            vibrate?.('hit');
             banner = { text: 'OEPS!', sub: 'je bent van de baan gevallen', color: '#ff4d6d', until: now + 1300 };
           } else sfx.play('splash');
           break;

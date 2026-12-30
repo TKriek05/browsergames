@@ -203,6 +203,12 @@ export const { meta, createGame } = createBoardModule({
     return false;
   },
 
+  // Controller: X turns the ship, and the panel ("Klaar") takes over once the fleet is placed.
+  onPadAlt(button, api, f) {
+    if (button === 'X' && this.onKey('r', api, f)) api.refresh();
+  },
+  padPanel: (f) => (myPlacePending(f) && !f.local.sent && f.local.layout.every(Boolean) ? 'klaar' : ''),
+
   describe(last, f) {
     const i = last.info;
     if (i.placed) return `${f.nameOf(last.seat)} ${last.seat === f.you ? 'hebt' : 'heeft'} de vloot geplaatst.`;

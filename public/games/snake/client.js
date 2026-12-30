@@ -34,6 +34,7 @@ const cxp = (cx) => px(cx) + G.cell / 2; // cell centre
 const cyp = (cy) => py(cy) + G.cell / 2;
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   const core = createArcadeCore({ decode });
   let ctx, input, sfx, fx, bg;
   let lastSent = -1;
@@ -123,6 +124,7 @@ export function createGame() {
       ctx = view.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       core.mount(net, c);
       fx = createFx({ reducedMotion: c.reducedMotion, smooth: true });
       bg = createSharpLayer(view, drawBackground);
@@ -146,6 +148,7 @@ export function createGame() {
           sfx.play(msg.s === slot ? 'explode' : 'hit');
           fx.burst(px(msg.x) + 3, py(msg.y) + 3, core.hex(msg.s), 26, { speed: 60, life: 0.7 });
           fx.shake(msg.s === slot ? 5 : 2);
+          if (msg.s === slot) rumble?.('boom');
           break;
         case 'roundEnd':
           banner = msg.s >= 0 ? { text: msg.s === slot ? 'JIJ WINT!' : `${core.name(msg.s).toUpperCase()} WINT`, color: core.hex(msg.s) } : { text: 'GELIJKSPEL', color: '#ffffff' };

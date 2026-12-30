@@ -186,7 +186,7 @@ export class PartyUi {
     const party = room.party;
     const random = drawsPick(party);
     const toggle = (which, label, hide) => h('button', {
-      class: 'btn btn--small', type: 'button', 'data-key': `panel-${which}`, 'aria-expanded': String(this.panel === which), 'aria-controls': 'game-grid',
+      class: 'btn btn--small', type: 'button', 'data-key': `panel-${which}`, 'data-back': this.panel === which ? 'click' : null, 'aria-expanded': String(this.panel === which), 'aria-controls': 'game-grid',
       onclick: () => { this.panel = this.panel === which ? null : which; this.lobby.render(); },
     }, this.panel === which ? hide : label);
     const mine = room.players.find((p) => p.id === this.lobby.session.me)?.vote;

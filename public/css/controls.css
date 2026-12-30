@@ -79,3 +79,22 @@
 }
 @keyframes ctl-in { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes ctl-countdown { to { width: 0; } }
+.ctl__note { margin: 6px 0 0; font-size: 0.85rem; font-weight: 600; color: var(--yellow); }
+
+/* Controller: a focus ring you can see from the sofa, also on elements that
+   got the focus from script (gamepad-nav.js sets data-input). */
+body[data-input="gamepad"] :focus:not(h1, h2, .game-canvas) { outline: 4px solid var(--focus); outline-offset: 3px; }
+body[data-input="gamepad"] :is(button, a, input, select) { scroll-margin: 96px 0; }
+.is-gp-edit { border-color: var(--focus) !important; box-shadow: 0 0 0 4px rgba(255, 225, 77, 0.3); }
+.gp-block { margin-top: 1.2em; padding-top: 1em; border-top: 1px solid var(--line); }
+
+/* In-game menu (Start). */
+.gp-menu {
+  position: absolute; z-index: 30; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(360px, calc(100% - 24px)); max-height: calc(100% - 80px); overflow: auto;
+  padding: 18px 20px 20px; background: rgba(16, 16, 42, 0.97); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow);
+}
+.gp-menu__title { margin: 0; font-size: 1.2rem; }
+.gp-menu__note { margin: 2px 0 14px; }
+.gp-menu__list { display: grid; gap: 10px; }

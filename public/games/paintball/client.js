@@ -91,6 +91,7 @@ const bendOf = (arena, i, nz) => (i >= 0 && arena.solids[i].t === 'can' && Math.
 const clampPitch = (p) => Math.max(-R.MAX_PITCH, Math.min(R.MAX_PITCH, p));
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let net, input, sfx, view, scene, hud, flat, arena, reduced, controls;
   let yaw = 0;
   let pitch = 0;
@@ -229,6 +230,7 @@ export function createGame() {
       net = netRef;
       input = ctx.input;
       sfx = ctx.sfx;
+      rumble = ctx.rumble;
       reduced = ctx.reducedMotion;
       touch = isTouchDevice();
       core.mount(netRef, ctx);
@@ -278,6 +280,7 @@ export function createGame() {
           if (msg.s === me) {
             hud.splash(core.hex(msg.by));
             sfx.play('hit');
+            rumble?.('hit');
           } else if (msg.by === me) {
             hitAt = nowS();
             sfx.play('splat');
@@ -294,6 +297,7 @@ export function createGame() {
             hud.splash(core.hex(msg.by));
             hud.splash(core.hex(msg.by));
             sfx.play('lose');
+            rumble?.('boom');
           } else if (msg.by === me) {
             banner = { text: 'SPETTER!', sub: `${core.name(msg.s)} is uitgeschakeld`, color: '#ffe14d', until: nowS() + 1.4 };
             sfx.play('coin');
@@ -491,8 +495,8 @@ export function createGame() {
       else if (mine && !mine.alive) hud.center('GESPETTERD!', `${killer ? `door ${killer} · ` : ''}terug over ${Math.max(1, Math.ceil(mine.respawn))}`, '#ff5c7a');
       else if (banner && t < banner.until) hud.center(banner.text, banner.sub, banner.color);
       else if (me < 0) hud.center('', 'JE KIJKT MEE');
-      // No mouse hint while the phone steers (it looks around without the mouse).
-      if (alive && !touch && input.lastSource !== 'phone' && !controls.locked && !controls.lockFailed) hud.hint('Klik om te richten met de muis · Esc = muis los');
+      // No mouse hint while the phone or a controller steers (they look around without the mouse).
+      if (alive && !touch && input.lastSource !== 'phone' && input.lastSource !== 'gamepad' && !controls.locked && !controls.lockFailed) hud.hint('Klik om te richten met de muis · Esc = muis los');
     },
 
     unmount() {

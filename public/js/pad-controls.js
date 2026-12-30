@@ -13,13 +13,15 @@
 import { h } from './core/ui.js';
 import { PAD_MODE } from '../../shared/binary.js';
 import { BTN } from '../../shared/messages.js';
-import { padLayout } from './pad-layout.js';
+import { padLayout, labelSize } from './pad-layout.js';
 
 const DEAD = 0.15; // stick dead zone (fraction of the radius)
 const TAP_MAX_MS = 900; // a touch shorter than this, without moving, is a click (before a long press)
 const LONG_MS = 480; // a touch held this long, without moving, is a right click
 const SLOP = 9; // px a tap may move
-const LOOK_GAIN = 1; // phone px → delta units (the laptop scales them)
+const SMOOTH = 0.5; // trackpad speed: how much the last move counts (uneven touch events)
+// Dragging: phone px → delta units (the laptop scales them), per setting.
+export const PAD_SPEEDS = Object.freeze({ S: 0.7, M: 1, L: 1.45 });
 
 // Trackpad acceleration: slow moves are precise, fast moves cross the screen.
 export function trackGain(pxPerMs) {
@@ -27,11 +29,12 @@ export function trackGain(pxPerMs) {
 }
 
 // area: element to fill. spec: PADS entry. sender: createPadSender().
-// opts: { hand, size, onPress(kind) } – onPress for haptics.
-export function createPadControls(area, spec, sender, { hand = 'right', size = 'M', onPress = null } = {}) {
+// opts: { hand, size, speed, onPress(kind) } – onPress for haptics.
+export function createPadControls(area, spec, sender, { hand = 'right', size = 'M', speed = 'M', onPress = null } = {}) {
   const root = h('div', { class: 'pc', 'data-mode': spec.mode, 'data-hand': hand, 'aria-hidden': 'true' });
   area.append(root);
   const offs = [];
+  const gain = PAD_SPEEDS[speed] ?? 1;
   const listen = (el, type, fn, opts) => {
     el.addEventListener(type, fn, opts);
     offs.push(() => el.removeEventListener(type, fn, opts));
@@ -110,7 +113,7 @@ export function createPadControls(area, spec, sender, { hand = 'right', size = '
   function lookPad(zoneRect) {
     const zone = h('div', { class: 'pc__zone pc__zone--look' }, h('span', { class: 'pc__hint' }, 'Sleep om te kijken'));
     place(zone, zoneRect);
-    dragDelta(zone, (dx, dy) => sender.addDelta(dx * LOOK_GAIN, dy * LOOK_GAIN));
+    dragDelta(zone, (dx, dy) => sender.addDelta(dx * gain, dy * gain));
     return zone;
   }
 
@@ -153,13 +156,16 @@ export function createPadControls(area, spec, sender, { hand = 'right', size = '
     let lx = 0;
     let ly = 0;
     let lt = 0;
+    let v = 0; // smoothed speed, px/ms
     let longTimer = 0;
     let used = false; // the long press already fired
     pad.addEventListener('pointerdown', (e) => {
       if (id !== null) return;
       id = e.pointerId;
       pad.setPointerCapture?.(id);
-      t0 = lt = performance.now();
+      t0 = performance.now();
+      lt = e.timeStamp;
+      v = 0;
       lx = e.clientX;
       ly = e.clientY;
       moved = 0;
@@ -177,12 +183,13 @@ export function createPadControls(area, spec, sender, { hand = 'right', size = '
     });
     pad.addEventListener('pointermove', (e) => {
       if (e.pointerId !== id) return;
-      const now = performance.now();
+      const now = e.timeStamp; // when it happened, not when we got to it
       const mx = e.clientX - lx;
       const my = e.clientY - ly;
       const dist = Math.hypot(mx, my);
       moved += dist;
-      const g = trackGain(dist / Math.max(1, now - lt));
+      v += (dist / Math.max(4, now - lt) - v) * SMOOTH;
+      const g = trackGain(v) * gain;
       sender.addDelta(mx * g, my * g);
       lx = e.clientX;
       ly = e.clientY;
@@ -215,6 +222,7 @@ export function createPadControls(area, spec, sender, { hand = 'right', size = '
   function button(b) {
     const el = h('div', { class: `pc__btn pc__btn--${b.kind}`, 'data-bit': String(b.bit) }, h('span', {}, b.label));
     if (b.kind === 'answer') el.dataset.answer = b.label;
+    else el.style.fontSize = `${labelSize(b.label, b)}px`;
     place(el, b);
     const aims = b.kind === 'main' && spec.mode === 'twin';
     let id = null;
@@ -235,7 +243,7 @@ export function createPadControls(area, spec, sender, { hand = 'right', size = '
     });
     el.addEventListener('pointermove', (e) => {
       if (e.pointerId !== id || !aims) return;
-      if (lookMode === PAD_MODE.DELTA) sender.addDelta((e.clientX - lx) * LOOK_GAIN, (e.clientY - ly) * LOOK_GAIN);
+      if (lookMode === PAD_MODE.DELTA) sender.addDelta((e.clientX - lx) * gain, (e.clientY - ly) * gain);
       else {
         // Fire + aim: the offset from where the thumb went down is the aim stick.
         const r = layout.look.radius;

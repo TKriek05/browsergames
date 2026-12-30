@@ -74,6 +74,7 @@ const wrapLerp = (a, b, t, size) => {
 };
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   const predictor = new Predictor({
     create: () => ({ x: 160, y: 90, vx: 0, vy: 0, hx: 0, hy: -1 }),
     copy: (d, s) => { for (const k of KEYS) d[k] = s[k]; },
@@ -147,6 +148,7 @@ export function createGame() {
       ctx = view.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       core.mount(net, c);
       fx = createFx({ max: 300, reducedMotion: c.reducedMotion, smooth: true });
       bg = createSharpLayer(view, drawStars);
@@ -169,6 +171,7 @@ export function createGame() {
           sfx.play('explode');
           fx.burst(msg.x, msg.y, core.hex(msg.s), 34, { speed: 60, life: 0.9 });
           fx.shake(msg.s === slot ? 6 : 2);
+          if (msg.s === slot) rumble?.('boom');
           if (msg.by >= 0) fx.text(`${core.name(msg.by).toUpperCase()} RAAKT ${core.name(msg.s).toUpperCase()}`, 160, 40, core.hex(msg.by), 1, 1.6);
           break;
         case 'spawn': if (msg.s === slot) sfx.play('join'); break;

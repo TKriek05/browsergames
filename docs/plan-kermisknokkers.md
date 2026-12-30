@@ -100,7 +100,7 @@ snapshot-body; oude clients kennen de game niet en laden via de cache-buster de 
 Gebouwd zoals hierboven, met deze keuzes onderweg:
 
 - Toetsen: J/Z/Enter licht, K/X zwaar, L/C speciaal, spatie (of W/↑) springen, Shift blokkeren, S/↓ bukken.
-  Touch en telefoon: LICHT, ZWAAR, SPECIAAL, SPRING, BLOK plus de joystick (omlaag bukken, omhoog springen).
+  Touch en telefoon: LICHT, ZWAAR, STREEK, SPRING, BLOK plus de joystick (omlaag bukken, omhoog springen).
 - Snapshot ± 83 bytes (94 met een projectiel in de lucht), 20 Hz.
 - Een greep pakt niemand die net geraakt wordt of een klap blokt (anders kon Gerrit iemand op laten staan en meteen weer
   grijpen); liggen en opstaan zijn onraakbaar.

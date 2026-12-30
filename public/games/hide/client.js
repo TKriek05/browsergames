@@ -33,6 +33,7 @@ const MOUSE_HINT_S = 6; // how long the mouse hint may cover the other hints
 const SECRET_TYPE_HOLD_MS = 600; // show our own disguise choice until the server has it
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let net, input, sfx, session, view, scene, hud, flat, map, reduced, controls;
   let latest = null;
   let yaw = 0;
@@ -193,6 +194,7 @@ export function createGame() {
       net = netRef;
       input = ctx.input;
       sfx = ctx.sfx;
+      rumble = ctx.rumble;
       session = ctx.session;
       reduced = ctx.reducedMotion;
       map = HIDE_MAPS[ctx.start.settings.map] ?? HIDE_MAPS.huis;
@@ -268,6 +270,7 @@ export function createGame() {
             if (mine && mine.spot === msg.k) {
               say('GEVONDEN!', 'Je kijkt nu mee met de zoeker', '#ff8a6a', 3);
               sfx.play('lose');
+              rumble?.('hit');
             } else if (latest?.seeker === me) say('GEVONDEN!', `+5 punten`, '#9fe08a', 1.6);
             else say('', 'Er is iemand gevonden!', '#ffffff', 1.6);
           } else {

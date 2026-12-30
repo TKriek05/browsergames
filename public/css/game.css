@@ -87,7 +87,9 @@ body[data-view="game"] main { padding: 0; }
   flex-flow: row-reverse wrap-reverse; align-items: flex-start; gap: 8px; width: 208px;
   right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
 }
-.touch__buttons:has(> :nth-child(5):last-child) .touch__btn:not(.touch__btn--main) { width: 60px; height: 60px; font-size: 0.6rem; }
+.touch__buttons:has(> :nth-child(5):last-child) .touch__btn:not(.touch__btn--main) { width: 60px; height: 60px; font-size: 0.75rem; }
+.touch__btn[data-long] { font-size: 0.85rem; }
+.touch__buttons:has(> :nth-child(5):last-child) .touch__btn[data-long]:not(.touch__btn--main) { font-size: 0.66rem; }
 /* Four buttons with the main action first (Krochtkruipers): it goes in the thumb corner. */
 .touch__buttons:has(> .touch__btn--main:first-child):has(> :nth-child(4):last-child) { flex-flow: row-reverse wrap-reverse; }
 .touch__btn.is-down { background: rgba(255, 255, 255, 0.45); color: #1a1a22; text-shadow: none; }

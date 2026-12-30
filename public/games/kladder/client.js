@@ -65,6 +65,7 @@ function darker(hex) {
 }
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let view, ctx, input, sfx, fx, bg, reduced;
   let walls = [];
   let mapId = '';
@@ -144,6 +145,7 @@ export function createGame() {
       ctx = v.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       reduced = c.reducedMotion;
       core.mount(net, c);
       fx = createFx({ reducedMotion: reduced, smooth: true });
@@ -168,6 +170,7 @@ export function createGame() {
         case 'splash': {
           toScreenBurst(msg.x, msg.y, core.hex(msg.s), 26);
           sfx.play('splat');
+          if (msg.v === me) rumble?.('hit');
           if (msg.v === me) banner = { text: 'GESPETTERD!', sub: `door ${core.name(msg.s)}`, color: core.hex(msg.s), until: now() + 1.3 };
           else if (msg.s === me) banner = { text: 'SPETTER!', sub: `${core.name(msg.v)} zit onder de verf`, color: '#ffe14d', until: now() + 1.2 };
           break;

@@ -44,8 +44,7 @@ test('every catalog game with an entry has a valid structure', () => {
   }
 });
 
-test('games without an entry return null', () => {
-  assert.equal(getControls('tictactoe'), null);
+test('an unknown game returns null', () => {
   assert.equal(getControls('toString'), null);
   assert.equal(getControls('nope'), null);
 });
@@ -100,15 +99,24 @@ const USED = {
   duckshoot: [...DIRS, 'A', 'B'], tanks: [...DIRS, 'A'], kartrace: [...DIRS, 'A', 'B', 'X'],
   breakout: ['left', 'right', 'A'], bomber: [...DIRS, 'A'], blocks: [...DIRS, 'A', 'B', 'X', 'Y'],
   minigolf: [...DIRS, 'A', 'B'], invaders: ['left', 'right', 'A'], rocks: ['left', 'right', 'up', 'A', 'B'],
-  penguins: [...DIRS, 'A'], fish: [...DIRS, 'A'], kladder: [...DIRS, 'A'], tumble: [...DIRS, 'A', 'B'],
-  paintball: 'all', hide: 'all', dogfight: 'all', brawl: 'all', duel: 'all', crypt: 'all',
+  penguins: [...DIRS, 'A'], fish: [...DIRS, 'A'], kladder: [...DIRS, 'A'], tumble: 'all',
+  ghosts: DIRS, paintball: 'all', hide: 'all', dogfight: 'all', brawl: 'all', duel: 'all', crypt: 'all',
 };
 // Keys a game handles itself, outside the key map (labels as in shared/controls.js).
 // Games with meta.input === false have only these.
+const BOARD = ['↑', '←', '↓', '→', 'Enter', 'Spatie']; // public/games/board/kit.js
 const OWN_KEYS = {
   duckshoot: ['R'],
   archery: ['W', 'A', 'S', 'D', '↑', '←', '↓', '→', 'Spatie', 'Enter'],
   artillery: ['A', 'D', '↑', '←', '↓', '→', '1', '2', '3', 'Spatie', 'Enter'],
+  ...Object.fromEntries(['tictactoe', 'reversi', 'memory'].map((id) => [id, BOARD])),
+  ...Object.fromEntries(['checkers', 'checkers4', 'chess'].map((id) => [id, [...BOARD, 'Esc']])),
+  connect4: ['←', '→', 'Enter', 'Spatie'],
+  ludo: ['←', '→', 'Enter', 'Spatie', '1', '2', '3', '4'],
+  goose: ['Enter', 'Spatie'],
+  battleship: [...BOARD, 'R'],
+  pesten: ['←', '→', 'Enter', 'Spatie', 'Esc'],
+  quiz: ['1', '2', '3', '4', 'A', 'B', 'C', 'D'],
   mines: ['↑', '←', '↓', '→', 'Enter', 'Spatie', 'F'],
 };
 // Mouse words that may sit in a keyboard row as one more alternative.

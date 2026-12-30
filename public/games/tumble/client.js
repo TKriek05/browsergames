@@ -4,17 +4,23 @@
 // interpolated. The course is rebuilt from (course, seed) in the snapshot and
 // drawn at your predicted tick (or the server's course clock when you watch).
 // Mouse/trackpad: the runner heads for the pointer, click = jump, click on
-// someone close by = push. Touch: joystick + SPRING/DUW.
+// someone close by = push. Touch: joystick + SPRING/DUW/OOG.
+// The camera (camera.js) turns with Q/E, the right mouse button, a finger, the
+// right stick or the phone's look pad; V switches to first person. The stick
+// is relative to the camera: it is turned into a world direction here, before
+// prediction and sending, so nothing changes for the server.
 import { BTN } from '../../../shared/messages.js';
-import { TB, EV, NONE, createRunner, stepInput } from '../../../shared/physics/tumble.js';
+import { TB, EV, NONE, BIT, createRunner, stepInput, stepRunner } from '../../../shared/physics/tumble.js';
 import { readHeader, readRunner } from '../../../shared/games/tumble.js';
 import { TUMBLE_COURSES, buildCourse } from '../../../shared/maps/tumble-courses.js';
 import { createArcadeCore, ARCADE_PHASE } from '../common/arcade.js';
 import { Predictor } from '../../js/core/predict.js';
-import { DEFAULT_KEYS } from '../../js/core/input.js';
+import { DEFAULT_KEYS, PAD_LOOK_SENS } from '../../js/core/input.js';
 import { rgb } from '../../js/gl/mesh.js';
 import { drawText } from '../../js/core/hudtext.js';
 import { createTumbleScene } from './scene.js';
+import { createCamera, wrap } from './camera.js';
+import { createLook } from './look.js';
 import { drawHud, drawFallback } from './hud.js';
 import { PADS } from '../../../shared/pads.js';
 
@@ -24,7 +30,12 @@ export const meta = {
   pixelated: false,
   gl: true,
   step: TB.DT,
-  keys: { ...DEFAULT_KEYS, B: ['ShiftLeft', 'ShiftRight', 'KeyK'] },
+  keys: {
+    ...DEFAULT_KEYS, B: ['ShiftLeft', 'ShiftRight', 'KeyK'],
+    X: ['KeyV'], // first person on/off
+    Y: ['KeyC'], // camera straight ahead
+    turnLeft: ['KeyQ'], turnRight: ['KeyE'],
+  },
   touchButtons: PADS.tumble.buttons,
 };
 
@@ -32,6 +43,11 @@ const KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'fx', 'fy', 'k', 'stun', 'cool', 
 const MOUSE_STOP = 0.9; // pointer this close to your runner: stand still
 const CLICK_PUSH = 1.8; // a click this close to someone in reach pushes them
 const FEED_S = 4;
+const KEY_TURN = 2.4; // rad/s with Q/E
+const STICK_TURN = 2.8; // rad/s, right stick
+const STICK_TILT = 1.6;
+const LAND_TICKS = 60; // look this far ahead for the landing spot
+const PUSH_SHOW_S = 0.25;
 const SHADOW = '#1d1b2c';
 
 function decode(r, time) {
@@ -49,8 +65,14 @@ function decode(r, time) {
   return s;
 }
 
-export function createGame() {
-  let view, ctx, input, sfx, scene, reduced;
+// makeScene: the tests pass a stand-in (no WebGL there).
+export function createGame({ makeScene = createTumbleScene } = {}) {
+  let rumble; // vibration of a controller, for your own hits
+  let view, ctx, input, sfx, scene, reduced, look;
+  let camera = createCamera();
+  let prevButtons = 0;
+  let lastFrame = 0;
+  let pushedAt = -1e9;
   let course = null;
   let courseKey = '';
   let live = false;
@@ -60,13 +82,18 @@ export function createGame() {
   const feed = [];
   const scores = new Map(); // slot → { pts, place }
   const cleanups = [];
-  const mouse = { x: 0, y: 0, inside: false, active: false, click: false };
+  // keys: you run with keys or a stick, so moving the mouse (to turn the
+  // camera) must not make the runner chase it; a left click hands it back.
+  const mouse = { x: 0, y: 0, inside: false, active: false, click: false, keys: false };
   const gp = { x: 0, y: 0, z: 0 };
   const lab = { x: 0, y: 0, depth: 0 };
   const rows = [];
   const rowPool = Array.from({ length: 6 }, () => ({ slot: 0, name: '', color: '', pts: 0, place: 0 }));
   const fallbackList = [];
-  const ro = { vx: 0, vy: 0, air: false, stunned: false, done: false };
+  const ro = { vx: 0, vy: 0, air: false, stunned: false, done: false, view: null, push: 0 };
+  const own = { speed: 0, air: false, stunned: false };
+  const land = { x: 0, y: 0, z: 0, on: false };
+  const ahead = createRunner();
   const ctl = { ax: 0, ay: 0, buttons: 0 };
   const predictor = new Predictor({
     create: () => createRunner(),
@@ -106,6 +133,8 @@ export function createGame() {
     courseKey = key;
     course = buildCourse(TUMBLE_COURSES[L.course].id, L.seed);
     scene?.setCourse(course);
+    camera.recenter();
+    land.on = false;
     core.reset();
     for (const v of scores.values()) v.place = 0;
   }
@@ -129,6 +158,7 @@ export function createGame() {
     }
     if (ev & EV.PUSH) {
       sfx.play('throw');
+      pushedAt = now();
       scene?.push(s.x, s.y, s.z, s.fx, s.fy);
     }
     if (ev & EV.HIT) {
@@ -141,18 +171,95 @@ export function createGame() {
     }
     if (ev & EV.RESPAWN) {
       sfx.play('fall');
+      camera.recenter(); // you stand facing the course again
       scene?.splash(before.x, before.y, before.z);
       say('OEPS!', 'Terug naar het laatste checkpoint', '#ff9ad5', 1.4);
     }
   }
   const before = { x: 0, y: 0, z: 0 };
 
-  function steer(inp, mine) {
-    let ax = inp.ax;
-    let ay = inp.ay;
-    let buttons = inp.buttons & (BTN.A | BTN.B);
-    if (ax || ay) mouse.active = false;
+  // First person needs WebGL and a runner that is still racing.
+  const firstPerson = () => camera.first && !!scene && predicting() && core.latest.phase !== ARCADE_PHASE.END;
+
+  // Done looking round (chase camera, finished, watching, game over): give the
+  // mouse back. Checked every tick, because a browser may grant the lock late.
+  // Not in the short gap at a new course, when the prediction starts over.
+  function freeMouse(L) {
+    const mine = core.mine();
+    if (!camera.first || !mine || mine.done || L.phase === ARCADE_PHASE.END) look.release();
+  }
+
+  // Buttons for the camera: V / OOG = first person, C = straight ahead.
+  function cameraButtons(buttons) {
+    const pressed = buttons & ~prevButtons;
+    prevButtons = buttons;
+    if (!scene) return;
+    if (pressed & BTN.X) {
+      const first = camera.toggle();
+      view.canvas.dataset.view = first ? 'first' : 'chase'; // for the browser checks
+      mouse.active = false;
+      say(first ? 'DOOR JE EIGEN OGEN' : 'CAMERA ACHTER JE', null, '#ffe14d', 0.9);
+    }
+    if (pressed & BTN.Y) camera.recenter();
+  }
+
+  // Turning the camera, every frame (smoother than the 30 Hz ticks).
+  function turnCamera(dt) {
+    const m = look.take();
+    const p = input.takeLook(); // phone look pad
+    if (!scene) return; // the 2D view does not turn, so the stick may not either
+    const s = input.state;
+    const keys = (input.pressed('turnRight') ? 1 : 0) - (input.pressed('turnLeft') ? 1 : 0);
+    camera.turn(
+      m.x + p.x * PAD_LOOK_SENS + (keys * KEY_TURN + s.rx * STICK_TURN) * dt,
+      m.y - p.y * PAD_LOOK_SENS - s.ry * STICK_TILT * dt,
+    );
+    camera.update(dt, predicting());
+  }
+
+  // Where the jump you are in comes down, if it comes down on something.
+  function findLanding(c) {
+    land.on = false;
     const s = predictor.state;
+    if (!firstPerson() || s.plat !== NONE || s.stun > 0) return;
+    for (const k of KEYS) ahead[k] = s[k];
+    for (let i = 0; i < LAND_TICKS; i++) {
+      const ev = stepRunner(ahead, course, c.ax, -c.ay, 0);
+      if (ev & (EV.RESPAWN | EV.HIT)) return;
+      if (ahead.plat === NONE && !(ev & EV.BOUNCE)) continue;
+      land.on = true;
+      land.x = ahead.x;
+      land.y = ahead.y;
+      land.z = ahead.z;
+      return;
+    }
+  }
+
+  function steer(inp, mine) {
+    camera.toWorld(inp.ax, inp.ay, ctl); // the stick is relative to the camera
+    let { ax, ay } = ctl;
+    let buttons = inp.buttons & (BTN.A | BTN.B);
+    if (ax || ay) {
+      mouse.active = false;
+      mouse.keys = true;
+    }
+    const s = predictor.state;
+    if (firstPerson()) {
+      const click = look.takeClicks();
+      if (click.jump) buttons |= BTN.A;
+      if (click.push) buttons |= BTN.B;
+      // Standing still, a push goes where you look: only on the tick that
+      // pushes (cool counts down first), or holding the button would walk.
+      const pushes = buttons & BTN.B && !(s.bits & BIT.PREV_B) && s.cool <= 1;
+      if (pushes && !ax && !ay) camera.toWorld(0, -0.3, ctl);
+      else {
+        ctl.ax = ax;
+        ctl.ay = ay;
+      }
+      ctl.buttons = buttons;
+      mouse.click = false;
+      return ctl;
+    }
     if (mouse.active && scene && scene.groundPoint(mouse.x, mouse.y, s.z, gp)) {
       const dx = gp.x - s.x;
       const dy = gp.y - s.y;
@@ -194,31 +301,37 @@ export function createGame() {
       ctx = v.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       reduced = c.reducedMotion;
       core.mount(net, c);
-      scene = view.glCanvas ? createTumbleScene(view.glCanvas, { reducedMotion: reduced }) : null;
+      scene = view.glCanvas ? makeScene(view.glCanvas, { reducedMotion: reduced }) : null;
       if (!scene) view.glCanvas?.remove();
       const canvas = view.canvas;
+      camera = createCamera({ reducedMotion: reduced });
+      look = createLook(canvas, { firstPerson });
+      cleanups.push(() => look.destroy());
       const move = (e) => {
-        if (e.pointerType === 'touch') return;
+        // While the right button turns the camera, the runner keeps its course.
+        if (e.pointerType === 'touch' || look.dragging || firstPerson()) return;
         const p = view.toLogical(e.clientX, e.clientY);
         mouse.x = p.x;
         mouse.y = p.y;
         mouse.inside = true;
-        mouse.active = true;
+        mouse.active = !mouse.keys;
       };
       const down = (e) => {
-        if (e.pointerType === 'touch' || e.button !== 0) return;
+        if (e.button !== 0 || firstPerson() || look.tapped) return;
+        mouse.keys = false;
         move(e);
         mouse.click = true;
       };
       const leave = () => { mouse.inside = false; };
       canvas.addEventListener('pointermove', move);
-      canvas.addEventListener('pointerdown', down);
+      canvas.addEventListener('mousedown', down); // see look.js: also while the right button is held
       canvas.addEventListener('pointerleave', leave);
       cleanups.push(() => {
         canvas.removeEventListener('pointermove', move);
-        canvas.removeEventListener('pointerdown', down);
+        canvas.removeEventListener('mousedown', down);
         canvas.removeEventListener('pointerleave', leave);
       });
     },
@@ -265,6 +378,7 @@ export function createGame() {
         case 'push':
           if (msg.to === me) {
             sfx.play('hit');
+            rumble?.('hit');
             say('GEDUWD!', `door ${core.name(msg.s)}`, core.hex(msg.s), 1.2);
           } else if (msg.s === me) sfx.play('thud');
           else note(`${core.name(msg.s)} duwt ${core.name(msg.to)}`, core.hex(msg.s));
@@ -290,6 +404,8 @@ export function createGame() {
       core.beep();
       const L = core.latest;
       const inp = input.sample();
+      cameraButtons(inp.buttons);
+      if (L) freeMouse(L);
       if (L && L.phase === ARCADE_PHASE.PLAY && predicting()) {
         const mine = core.mine();
         const c = steer(inp, mine);
@@ -301,8 +417,11 @@ export function createGame() {
         core.send(c.ax, c.ay, c.buttons);
         live = false;
         if (evs) ownEvents(evs, before);
+        findLanding(c);
       } else {
         mouse.click = false;
+        look.takeClicks();
+        land.on = false;
         core.idle();
       }
     },
@@ -311,6 +430,9 @@ export function createGame() {
       const W = view.width;
       const H = view.height;
       ctx.clearRect(0, 0, W, H);
+      const frame = now();
+      turnCamera(Math.min(0.25, frame - lastFrame)); // also right at a few frames per second
+      lastFrame = frame;
       const L = core.latest;
       if (!L || !course) {
         drawText(ctx, 'Baan laden …', W / 2, H / 2, { color: '#ffffff', align: 'center', shadow: SHADOW });
@@ -341,26 +463,33 @@ export function createGame() {
       }
       fallbackList.length = 0;
       if (scene) {
-        if (!scene.begin(fx, fy, fz)) return;
+        const s = predictor.state;
+        own.speed = pred ? Math.hypot(s.vx, s.vy) : 0;
+        own.air = pred && s.plat === NONE;
+        own.stunned = pred && s.stun > 0;
+        if (!scene.begin(fx, fy, fz, camera, own)) return;
         scene.course(k);
       }
       core.each(sample, 'ents', 'slot', (eb, x, y, z) => {
-        const own = eb.slot === me && pred;
+        const isMe = eb.slot === me && pred;
         const s = predictor.state;
-        const px = own ? fx : x;
-        const py = own ? fy : y;
-        const pz = own ? fz : z;
+        const px = isMe ? fx : x;
+        const py = isMe ? fy : y;
+        const pz = isMe ? fz : z;
         const color = core.hex(eb.slot);
         if (scene) {
-          ro.vx = own ? s.vx : undefined;
-          ro.vy = own ? s.vy : undefined;
-          ro.air = own ? s.plat === NONE : eb.airborne;
-          ro.stunned = own ? s.stun > 0 : eb.stunned;
+          ro.vx = isMe ? s.vx : undefined;
+          ro.vy = isMe ? s.vy : undefined;
+          ro.air = isMe ? s.plat === NONE : eb.airborne;
+          ro.stunned = isMe ? s.stun > 0 : eb.stunned;
           ro.done = eb.done;
-          scene.runner(eb.slot, px, py, pz, own ? s.fx : eb.fx, own ? s.fy : eb.fy, rgb(color), ro);
-          if (own) scene.marker(px, py, pz, rgb(color), s.cool > 0 ? 0.25 : 0.7);
+          ro.view = isMe && camera.blend > 0.6 ? camera : null;
+          ro.push = isMe ? Math.max(0, 1 - (now() - pushedAt) / PUSH_SHOW_S) : 0;
+          scene.runner(eb.slot, px, py, pz, isMe ? s.fx : eb.fx, isMe ? s.fy : eb.fy, rgb(color), ro);
+          if (isMe) scene.marker(px, py, pz, rgb(color), s.cool > 0 ? 0.25 : 0.7);
         } else fallbackList.push({ x: px, y: py, z: pz, color });
       });
+      if (scene && land.on && camera.blend > 0.6) scene.landing(land.x, land.y, land.z, rgb('#ffffff'));
       if (scene) scene.end();
       else drawFallback(ctx, W, H, course, k, fx, fy, fallbackList);
 
@@ -397,6 +526,7 @@ export function createGame() {
         L, C: course, me, mine: mine ? { done: mine.done, place: scoreOf(me).place } : null, rows,
         myRank: rank, runners: L.ents.length, banner, feed, left: core.secondsLeft(),
         cool: pred ? predictor.state.cool : 0, intro, now: t,
+        turned: pred && scene ? wrap(camera.yaw) : 0,
       });
     },
 

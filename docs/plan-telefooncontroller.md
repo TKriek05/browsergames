@@ -49,8 +49,8 @@ Doel: de telefoon werkt in elke game, ook in de shooter, met een ergonomische kn
 
 | Soort | Games | Wat de telefoon doet |
 |---|---|---|
-| `stick` | Neon Tikkertje, Turbo Kart GP, Slangenstrijd, Paddle Party, Stenenbreker, Boemstad, Spookjesdoolhof, Blokval, Ruimtegolf, Rotsregen, Pinguïnbotsen, Hapvis, Kladderkoning, Tuimelrace, Rammelrand, Luchtgevecht | Zwevende stick links, knoppen rechts in een boog (Rammelrand: SMASH en GRIJP als schouderknoppen). |
-| `twin` | Spetterveld, Verstoppertje (`look: 'delta'`), Tank Tumult (`look: 'stick'`) | Stick links; rechts slepen = rondkijken zoals met de muis, of een richtstick voor de koepel. Vanaf de vuurknop slepen kijkt/richt ook, dus vuren en richten met één duim. Spetterveld: BUK en LAAD als schouderknoppen. |
+| `stick` | Neon Tikkertje, Turbo Kart GP, Slangenstrijd, Paddle Party, Stenenbreker, Boemstad, Spookjesdoolhof, Blokval, Ruimtegolf, Rotsregen, Pinguïnbotsen, Hapvis, Kladderkoning, Rammelrand, Luchtgevecht | Zwevende stick links, knoppen rechts in een boog (Rammelrand: SMASH en GRIJP als schouderknoppen). |
+| `twin` | Spetterveld, Verstoppertje, Tuimelrace (`look: 'delta'`), Tank Tumult (`look: 'stick'`) | Stick links; rechts slepen = rondkijken zoals met de muis, of een richtstick voor de koepel. Vanaf de vuurknop slepen kijkt/richt ook, dus vuren en richten met één duim. Spetterveld: BUK en LAAD als schouderknoppen. |
 | `pointer` | Alle bordspellen, Zeeslag, Onthoud ’m, Pesten, Mijnenveger, Knalkanon, Minigolf, Raak de Roos, Kwek Kwek Knal | Trackpad met een virtueel pijltje in je eigen kleur op de laptop: slepen = bewegen, tik = klik, hoofdknop vasthouden + slepen = slepen (richten bij Knalkanon/Minigolf/Raak de Roos), lang drukken = rechterknop (Mijnenveger: vlag, Kwek Kwek Knal: herladen). Knoppen in het zijpaneel (dobbelsteen, draaien) klik je ook met het pijltje. |
 | `buttons` | Quizkoorts | Vier grote knoppen A–D; de vraag staat alleen op het scherm. |
 

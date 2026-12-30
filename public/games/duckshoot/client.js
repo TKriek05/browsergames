@@ -18,6 +18,7 @@ export const meta = {
 };
 
 const CURSOR_SPEED = 190; // px/s with keys or a gamepad
+const FINE = 0.35; // the right stick moves the crosshair this much slower
 const LOCAL_TRUST_MS = 350; // prefer our own ammo count this long after a shot
 
 function decode(snap) {
@@ -217,9 +218,11 @@ export function createGame() {
       }
 
       const inp = input.sample();
-      if (inp.ax || inp.ay) {
-        cursor.x = clamp(cursor.x + inp.ax * CURSOR_SPEED * dt, 0, DUCK_FIELD.width);
-        cursor.y = clamp(cursor.y + inp.ay * CURSOR_SPEED * dt, 0, DUCK_FIELD.height);
+      const mx = inp.ax + inp.rx * FINE;
+      const my = inp.ay + inp.ry * FINE;
+      if (mx || my) {
+        cursor.x = clamp(cursor.x + mx * CURSOR_SPEED * dt, 0, DUCK_FIELD.width);
+        cursor.y = clamp(cursor.y + my * CURSOR_SPEED * dt, 0, DUCK_FIELD.height);
         cursor.moved = true;
       }
       const pressed = inp.buttons & ~prevButtons;

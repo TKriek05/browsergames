@@ -1,7 +1,7 @@
 // Tuimelrace: game rules and the snapshot format both sides share.
 //
 // Snapshot body (one per recipient, see viewOf in server/games/tumble.js):
-//   u8 phase | course idx << 4, u16 phase time left (1/10 s), u8 num | total << 3,
+//   u8 phase | course idx << 4, u16 phase time left (1/10 s), u8 num | (total - 1) << 4,
 //   u16 seed, u16 course tick, u8 score slot, u8 score points, u8 score place,
 //   u8 n × runner.
 // A runner is 10 bytes (slot, flags, x, y, z, facing); your own runner also
@@ -27,7 +27,7 @@ const QY = 128;
 
 export function writeHeader(w, phase, left, idx, num, total, seed, tick) {
   w.u8((phase & 15) | ((idx & 15) << 4)).u16(Math.min(65535, Math.max(0, Math.ceil(left * 10))));
-  w.u8((num & 7) | ((total & 7) << 3));
+  w.u8((num & 15) | (((total - 1) & 15) << 4)); // up to 16 courses in a row
   w.u16(seed & 0xffff).u16(Math.min(65535, tick));
 }
 
@@ -37,8 +37,8 @@ export function readHeader(r, out) {
   out.course = p >> 4;
   out.left = r.u16() / 10;
   const c = r.u8();
-  out.num = c & 7;
-  out.total = (c >> 3) & 7;
+  out.num = c & 15;
+  out.total = (c >> 4) + 1;
   out.seed = r.u16();
   out.tick = r.u16();
   return out;

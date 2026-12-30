@@ -38,6 +38,10 @@ body.pad-page { min-height: 0; }
   position: absolute; left: 50%; top: 14px; transform: translateX(-50%); white-space: nowrap;
   font-size: 0.78rem; line-height: 1.35; color: var(--muted); text-align: center; pointer-events: none; opacity: 0.8;
 }
+/* On the side of the middle: never under a shoulder button. */
+.pc__zone--look .pc__hint { left: 14px; transform: none; }
+.pc[data-hand="left"] .pc__zone--look .pc__hint { left: auto; right: 14px; }
+.pc[data-orientation="portrait"] .pc__zone--look .pc__hint { top: 88px; }
 .pc__track .pc__hint { top: 50%; transform: translate(-50%, -50%); font-size: 0.9rem; }
 
 /* Floating stick: rests in the thumb corner, jumps to where the thumb lands. */

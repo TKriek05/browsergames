@@ -47,6 +47,7 @@ function decode(r, time) {
 }
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let tiles = new Uint8Array(N);
   const bombAt = new Uint8Array(N);
   const predictor = new Predictor({
@@ -68,6 +69,7 @@ export function createGame() {
       ctx = v.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       core.mount(net, c);
       scene = v.glCanvas ? createBomberScene(v.glCanvas, { reducedMotion: c.reducedMotion }) : null;
       if (!scene) v.glCanvas?.remove();
@@ -95,7 +97,10 @@ export function createGame() {
         case 'bomb': if (msg.s === slot) sfx.play('click'); break;
         case 'boom': sfx.play('explode'); scene?.blast(msg.x, msg.y); break;
         case 'item': if (msg.s === slot) sfx.play('coin'); break;
-        case 'die': sfx.play(msg.s === slot ? 'lose' : 'hit'); break;
+        case 'die':
+          sfx.play(msg.s === slot ? 'lose' : 'hit');
+          if (msg.s === slot) rumble?.('boom');
+          break;
         case 'sudden': sfx.play('error'); break;
         case 'wallDrop': sfx.play('thud'); scene?.shake(2); break;
         case 'roundEnd':

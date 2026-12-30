@@ -75,6 +75,7 @@ function decode(r, time) {
 }
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   const predictor = new Predictor({
     create: () => ({ p: 160 }),
     copy: (d, s) => { d.p = s.p; },
@@ -98,6 +99,7 @@ export function createGame() {
       ctx = view.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       core.mount(net, c);
       fx = createFx({ reducedMotion: c.reducedMotion });
       bg = drawStars();
@@ -129,6 +131,7 @@ export function createGame() {
           sfx.play('explode');
           fx.burst(msg.x, INV.shipY, core.hex(msg.s), 30, { speed: 70, life: 0.8 });
           fx.shake(msg.s === slot ? 6 : 3);
+          if (msg.s === slot) rumble?.('boom');
           break;
         case 'roundEnd': banner = { text: `GOLF ${msg.wave} VERSLAGEN!`, color: '#8ad84a' }; sfx.play('win'); break;
         case 'end': banner = msg.win ? { text: 'AARDE GERED!', color: '#8ad84a' } : { text: 'GAME OVER', color: '#ff4d6d' }; sfx.play(msg.win ? 'win' : 'lose'); break;
