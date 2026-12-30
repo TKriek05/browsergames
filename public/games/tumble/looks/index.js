@@ -13,6 +13,7 @@ import * as piraten from './piraten.js';
 import * as vulkaan from './vulkaan.js';
 import * as daken from './daken.js';
 import * as kermis from './kermis.js';
+import * as woestijn from './woestijn.js';
 
 export const LOOKS = {
   snoep,
@@ -20,4 +21,5 @@ export const LOOKS = {
   vulkaan,
   daken,
   kermis,
+  woestijn,
 };

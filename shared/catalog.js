@@ -428,6 +428,7 @@ const entries = [
         key: 'landscape', label: 'Landschap', type: 'select',
         options: [
           { value: 'mix', label: 'Afwisselend' }, { value: 'gras', label: 'Groene heuvels' },
+          { value: 'woestijn', label: 'Woestijn' }, { value: 'sneeuw', label: 'Sneeuwbergen' },
         ],
         default: 'mix',
       },
@@ -507,6 +508,7 @@ const entries = [
           { value: 'vulkaan', label: 'Lavakloof' },
           { value: 'daken', label: 'Dakenrace' },
           { value: 'kermis', label: 'Kermiskolder' },
+          { value: 'woestijn', label: 'Zandstormwoestijn' },
         ],
         default: 'tour',
       },
