@@ -13,6 +13,8 @@ const LAUNCH_VY = 0.3;
 const KO_VX = 0.15;
 const KO_VY = 0.34;
 const SHOT_SPAWN_X = 0.7;
+const FENCE_ZONE = 0.6; // this close to the fence counts as against it
+const FENCE_PUSH = 1.5; // the attacker's slide back, × the hit's push
 
 export const bodyHeight = (s) => (isCrouch(s.act) ? DUEL.CH : DUEL.H);
 
@@ -83,6 +85,7 @@ export const hitMethods = {
     if (a && !shot) confirm(a.s);
     if (!h.unblock && vs.face === -dir && blocks(vs.act, h.lvl)) {
       blockHit(vs, dir * h.push, h.bs);
+      if (!shot) this._fencePush(a, v, dir, h.push);
       if (h.chip) v.hp = Math.max(1, v.hp - h.chip);
       this.room.emit('block', { s: v.player.slot, x: Math.round(vs.x * 10), y: Math.round((vs.y + 1.2) * 10) });
       return true;
@@ -97,8 +100,17 @@ export const hitMethods = {
       return true;
     }
     this._damage(a, v, n, dir, h.kd, h.hs, h.push, kind);
+    if (!shot) this._fencePush(a, v, dir, h.push);
     if (h.slow) vs.sl = h.slow;
     return true;
+  },
+
+  // The one hit stands against the fence and cannot slide away: the
+  // attacker slides back instead, so a corner never holds anyone forever.
+  _fencePush(a, v, dir, push) {
+    if (!a || a.s.y > 0 || a.s.act === ACT.SPEC) return;
+    if (dir * v.s.x + FENCE_ZONE < q(DUEL.WALL - DUEL.HW)) return;
+    a.s.vx = q(-dir * push * FENCE_PUSH);
   },
 
   _damage(a, v, n, dir, kd, hs, push = 0.15, kind = 2) {

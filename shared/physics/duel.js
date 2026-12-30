@@ -203,7 +203,8 @@ export function stepFighter(s, F, ax, ay, buttons, ox) {
 
   // --- Move
   const airborne = s.y > 0 || s.vy > 0;
-  if (!airborne && (s.act === ACT.HURT || s.act === ACT.BSTUN || s.act === ACT.CBSTUN || s.act === ACT.DOWN || s.act === ACT.KO || s.act === ACT.RISE)) {
+  // Attacks slide too: the server pushes an attacker back when the other one is against the fence.
+  if (!airborne && (s.act === ACT.HURT || s.act === ACT.BSTUN || s.act === ACT.CBSTUN || s.act === ACT.DOWN || s.act === ACT.KO || s.act === ACT.RISE || (isAttack(s.act) && s.act !== ACT.SPEC))) {
     s.vx = q(s.vx * DUEL.FRICTION);
     if (s.vx < DUEL.STOP && s.vx > -DUEL.STOP) s.vx = 0; // rounding would keep 2/256 sliding forever
   }

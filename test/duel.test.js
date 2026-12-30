@@ -261,3 +261,24 @@ test('sliding stops: a knocked-down fighter comes to rest', () => {
   for (let i = 0; i < 20; i++) stepFighter(s, FIGHTERS[0], 0, 0, 0, 3);
   assert.equal(s.x, x);
 });
+
+test('no endless combo in the corner: mashing light punches lets the defender go', () => {
+  for (const id of ['ringo', 'zwier', 'gerrit', 'henk']) {
+    for (const guard of [0, BTN.Y]) {
+      const g = makeGame(id, 'ringo');
+      const lim = DUEL.WALL - DUEL.HW;
+      placeFighter(g.A.s, lim - 0.9, 1);
+      placeFighter(g.B.s, lim, -1);
+      let stunned = false;
+      let free = 0;
+      g.run(240, (i) => {
+        const st = g.B.s.act;
+        if (st === ACT.HURT || st === ACT.BSTUN) stunned = true;
+        else if (stunned && (st === ACT.IDLE || st === ACT.BLOCK)) free++;
+        return [[0, 0, i % 2 === 0 ? BTN.A : 0], [0, 0, guard]];
+      });
+      assert.ok(stunned && free > 100, `${id}: the defender is free again after the combo (${free})`);
+      assert.ok(g.B.hp > 70, `${id}: no knock-out from mashing (${g.B.hp})`);
+    }
+  }
+});
