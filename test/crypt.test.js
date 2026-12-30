@@ -187,6 +187,17 @@ test('a new room: no distance field of the old floor plan is left, also not the 
   }
 });
 
+test('Dorst heals per hit, but not from the curse (damage over time)', () => {
+  const g = makeGame().fight();
+  g.A.ups[up('dorst')] = 2;
+  const f = g.dummy(FOE.RAT, 200, 200);
+  g.A.hp = g.A.max - 20;
+  g.game.hurtFoe(f, 10, g.A, 'rot');
+  assert.equal(g.A.hp, g.A.max - 20, 'no healing from the curse');
+  g.game.hurtFoe(f, 50, g.A);
+  assert.ok(g.A.hp > g.A.max - 20, 'a hit does heal');
+});
+
 test('prediction: your own hero is exactly where the server puts it, also with a delay', () => {
   const g = makeGame().fight();
   const pred = new Predictor({ create: createRunner, copy: copyRunner, step: (s, inp) => stepRunner(s, inp.ax, inp.ay, inp.buttons, g.game.map.tiles) });
