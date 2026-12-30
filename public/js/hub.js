@@ -29,7 +29,7 @@ const views = {
 };
 const lobby = new Lobby(views.lobby, session, { onLeave: leaveRoom, party });
 const gameHost = new GameHost(views.game, session, { onLeave: leaveRoom });
-const splitHost = new SplitHost(views.game, party, { onLeave: leaveRoom });
+const splitHost = new SplitHost(views.game, party, { onLeave: leaveRoom, overlay: $('#conn-overlay') });
 // The host that runs the game now (gamepad-nav asks it for the controller).
 const activeHost = () => (splitHost.active ? splitHost : gameHost);
 const unmountGame = () => {
@@ -457,6 +457,7 @@ createGamepadNav({
   },
   overlay,
   sfx,
+  busy: () => !!party.waitingPad,
 });
 
 const params = new URLSearchParams(location.search);

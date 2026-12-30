@@ -15,6 +15,7 @@ import { createTicker } from './core/loop.js';
 import { setSplitBudget } from './core/canvas.js';
 import { createControlsOverlay } from './controls-panel.js';
 import { createGamepadMenu } from './gamepad-menu.js';
+import { createGamepadNav } from './gamepad-nav.js';
 import { gamepadSpec, PAD_BUTTONS } from '../../shared/gamepads.js';
 import { splitLayout } from './split-layout.js';
 import * as sfx from './core/audio.js';
@@ -25,8 +26,9 @@ const btn = (name) => 1 << PAD_BUTTONS[name];
 const DEBUG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('split-debug');
 
 export class SplitHost {
-  constructor(root, party, { onLeave }) {
+  constructor(root, party, { onLeave, overlay }) {
     this.root = root;
+    this.overlay = overlay; // "connection lost": no controller goes to a game under it
     this.party = party;
     this.onLeave = onLeave;
     this.panes = []; // { session, host, el, head, timing }
@@ -87,11 +89,14 @@ export class SplitHost {
     const el = h('section', { class: 'split__pane', role: 'region' }, head, body);
     const pane = { session, el, head, timing: { ms: 0, n: 0 } };
     const ticker = DEBUG ? this._timedTicker(pane.timing) : this.ticker;
+    const main = session === this.party.main;
+    const pads = this.party.readerFor(session);
     pane.host = new GameHost(body, session, {
       onLeave: () => {},
       pane: {
-        keyboard: session === this.party.main,
-        pads: this.party.readerFor(session),
+        keyboard: main,
+        focusGame: main ? null : () => this._focusGame(), // the keyboard is the main player's
+        pads,
         music: index === 0,
         ticker,
         header: head,
@@ -103,6 +108,8 @@ export class SplitHost {
     // The main player's START for everyone: the guest's own one may arrive a
     // moment later, and what it has now can be of the previous game.
     pane.host.mount(start);
+    // Each player's own controller drives its own board and side panel.
+    pane.nav = createGamepadNav({ host: pane.host, overlay: this.overlay, pads, sfx, pane: { blocked: () => !!this.menu?.isOpen } });
   }
 
   // Name, colour (also as a word) and the ✕ of a guest in the pane header.
@@ -140,6 +147,7 @@ export class SplitHost {
     let changed = false;
     for (const pane of [...this.panes]) {
       if (keep.has(pane.session) && pane.session.room) continue;
+      pane.nav.destroy();
       pane.host.unmount();
       pane.el.remove();
       this.panes.splice(this.panes.indexOf(pane), 1);
@@ -261,11 +269,11 @@ export class SplitHost {
     else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   }
 
-  // --- Controller (gamepad-nav.js): the menu once for the screen; a board game's
-  // cursor drives the first pane.
+  // --- Controller (gamepad-nav.js): the menu once for the screen, from any
+  // controller. The games get theirs from the nav of each pane (_addPane).
   padScope() {
     if (this.menu?.isOpen) return { key: 'menu', roots: [this.menu.panel], scroller: this.menu.panel, back: () => this.menu.close() };
-    return this.panes[0]?.host.padScope() ?? null;
+    return null;
   }
 
   padSystem(went) {
@@ -279,15 +287,16 @@ export class SplitHost {
       else this.controls.open();
       return true;
     }
-    return this.panes[0]?.host.padSystem(went & ~(btn('Start') | btn('Select'))) ?? false;
+    return false;
   }
 
-  onGamepad(went, step, dt) {
-    this.panes[0]?.host.onGamepad(went, step, dt);
-  }
+  onGamepad() {}
 
   unmount() {
-    for (const pane of this.panes) pane.host.unmount();
+    for (const pane of this.panes) {
+      pane.nav.destroy();
+      pane.host.unmount();
+    }
     this.panes = [];
     music.stopMusic();
     sfx.setShared(false);

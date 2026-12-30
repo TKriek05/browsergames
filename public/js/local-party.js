@@ -222,16 +222,21 @@ export class LocalParty {
     return session.me ? this.pads.get(session.me) ?? -1 : -1;
   }
 
-  // The controllers a player on this screen may read in a game.
+  // The controllers a player on this screen may read in a game: a guest only
+  // its own, the main player every one no guest has (also when a guest comes
+  // back later). Always an instance of its own: the shared `gamepads` drives
+  // the menu of the whole screen.
   readerFor(session) {
-    if (session === this.main) {
-      if (!this.pads.size) return gamepads; // nothing assigned: as without splitscreen
-      const mine = this.padOf(session);
-      const taken = new Set(this.pads.values());
-      return new Gamepads({ accept: (i) => i === mine || !taken.has(i) });
-    }
-    const index = this.padOf(session);
-    return new Gamepads({ accept: (i) => i === index });
+    if (session !== this.main) return new Gamepads({ accept: (i) => i === this.padOf(session) });
+    const reader = new Gamepads({ accept: (i) => !this._taken(i) });
+    if (!this._taken(gamepads.chosen)) reader.chosen = gamepads.chosen;
+    return reader;
+  }
+
+  // Does a guest (other than `except`) have this controller?
+  _taken(index, except = null) {
+    for (const [id, i] of this.pads) if (i === index && id !== except) return true;
+    return false;
   }
 
   // Waits for a button on a controller that no one on this screen has yet.
@@ -239,14 +244,14 @@ export class LocalParty {
     this.cancelPad();
     return new Promise((resolve) => {
       const base = new Map(gamepads.list().map((p) => [p.index, held(p)]));
-      const taken = () => new Set([...this.pads].filter(([id]) => id !== session.me).map(([, i]) => i));
       const poll = () => {
         for (const p of gamepads.list()) {
           const was = base.get(p.index) ?? 0;
           const now = held(p);
           base.set(p.index, now);
-          if (now & ~was && !taken().has(p.index)) {
+          if (now & ~was && !this._taken(p.index, session.me)) {
             this.pads.set(session.me, p.index);
+            this.save(); // it survives a reload
             return this._padDone(p.index);
           }
         }
@@ -275,6 +280,7 @@ export class LocalParty {
 
   releasePad(session) {
     if (session.me) this.pads.delete(session.me);
+    this.save();
     this._changed();
   }
 }

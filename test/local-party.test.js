@@ -134,3 +134,38 @@ test('after a reload: restored resolves once every guest is back, and not when w
     t.done();
   }
 });
+
+const pad = (index, a = false) => ({ index, id: `pad ${index}`, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: [{ pressed: a, value: a ? 1 : 0 }] });
+
+test('a controller for a guest: stored at once, read by that guest alone, given back on release', async (ctx) => {
+  ctx.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  const t = setup();
+  const { party, main, saved } = t;
+  const [guest] = t.guests;
+  let list = [pad(0), pad(1)];
+  t.dom.win.isSecureContext = true;
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => list } });
+  try {
+    const mine = party.readerFor(main);
+    const theirs = party.readerFor(guest);
+    assert.equal(theirs.poll().connected, false);
+    const got = party.assignPad(guest);
+    list = [pad(0), pad(1, true)];
+    ctx.mock.timers.tick(60);
+    assert.equal(await got, 1);
+    assert.equal(saved()[0].pad, 1, 'it survives a reload');
+    list = [pad(0), pad(1)];
+    assert.equal(theirs.poll().index, 1);
+    mine.poll();
+    list = [pad(0), pad(1, true)];
+    mine.poll();
+    assert.equal(mine.index, 0, 'the main player does not read it any more');
+    party.releasePad(guest);
+    assert.equal(saved()[0].pad, -1);
+    assert.equal(theirs.poll().connected, false);
+  } finally {
+    if (old) Object.defineProperty(globalThis, 'navigator', old);
+    t.done();
+  }
+});

@@ -94,6 +94,8 @@ export function createRepeater() {
   };
 }
 
+const WAIT = Object.freeze({ key: 'wacht', roots: [], scroller: null }); // a pane while a menu is open
+
 const isText = (el) => !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable || (el.tagName === 'INPUT' && TEXT_TYPES.has(el.type)));
 const isValue = (el) => el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type === 'range');
 
@@ -116,7 +118,13 @@ export function focusables(roots) {
 }
 
 // host: the GameHost. overlay: the "connection lost" overlay.
-export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null }) {
+// busy(): someone waits for a button on a controller (splitscreen, "press a
+// button"): that press, until it is let go, is not for the page.
+// pane: { blocked() } for one player of a splitscreen (split-host.js), with
+// the controllers of that player as pads. It only drives that pane: the board
+// and its side panel. Dialogs and the menu belong to the nav of the page;
+// while one is open (or blocked()) this player's controller does nothing.
+export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, busy = null, pane = null }) {
   const sink = pads.sink();
   const repeater = createRepeater();
   let raf = 0;
@@ -126,10 +134,15 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null })
   let edit = null; // { el, key, was } a <select> or slider being changed
   let scopeKey = '';
   let seen = pads.connected;
+  let held = false; // busy() was true and its button is not let go yet
 
   // What the controller drives now: { key, roots, scroller, back? } or null (the game).
   function scope() {
     const dialogs = document.querySelectorAll('dialog[open]');
+    if (pane) {
+      if (dialogs.length || !overlay.hidden || document.body.dataset.view !== 'game' || pane.blocked()) return WAIT;
+      return host.padScope();
+    }
     if (dialogs.length) {
       const d = dialogs[dialogs.length - 1];
       return { key: 'dialog', roots: [d], scroller: d, back: () => d.close() };
@@ -249,6 +262,11 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null })
     pads.capture(!!s);
     const went = sink.tapped;
     sink.tapped = 0;
+    if (busy?.() || held) {
+      held = !!busy?.() || pads.raw !== 0;
+      repeater.reset();
+      return;
+    }
     if (edit && !keepEdit()) return;
     const d = repeater.step(now, pads.lx, pads.ly, pads.raw, went);
     const key = s?.key ?? 'spel';
@@ -259,6 +277,7 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null })
       // Another screen while you play with the controller: start at its main button.
       if (s && pads.usedWithin(4000) && !isText(document.activeElement)) focus(defaultTarget(focusables(s.roots)));
     }
+    if (s === WAIT) return;
     if (document.body.dataset.view === 'game' && !s?.key.match(/^(dialog|overlay)$/) && host.padSystem(went)) return;
     if (!s) {
       host.onGamepad(went, d, dt);
@@ -298,6 +317,7 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null })
     if (pads.connected) start();
     if (pads.connected === seen) return;
     seen = pads.connected;
+    if (pane) return; // the nav of the page says it
     if (seen) toast(`🎮 ${pads.name} verbonden. ${padLabel('A', pads.kind).text} = kiezen, ${padLabel('B', pads.kind).text} = terug.`, { type: 'ok' });
     else {
       delete document.body.dataset.input;
@@ -311,7 +331,7 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null })
   };
   window.addEventListener('gamepadconnected', poll);
   window.addEventListener('gamepaddisconnected', poll);
-  for (const type of ['pointerdown', 'pointermove', 'keydown']) window.addEventListener(type, human, { passive: true, capture: true });
+  if (!pane) for (const type of ['pointerdown', 'pointermove', 'keydown']) window.addEventListener(type, human, { passive: true, capture: true });
   pads.poll(); // already there (page reload)
   if (pads.connected) start();
 
