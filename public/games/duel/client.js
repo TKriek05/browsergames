@@ -17,7 +17,7 @@ import { drawPuppet } from './rig.js';
 import { LOOKS } from './looks.js';
 import { createPose, poseFor } from './poses.js';
 import { drawShot, shotTrail } from './shots.js';
-import { drawPicker, pickHit, readyHit, tapIsForPicker, drawBars, drawBanner, drawHint } from './hud.js';
+import { drawPicker, pickHit, readyHit, tapIsForPicker, drawBars, drawBanner, middleText, drawHint } from './hud.js';
 
 export const meta = {
   width: 480,
@@ -417,12 +417,8 @@ export function createGame() {
         return;
       }
       drawBars(ctx, view.width, L, core, shown);
-      const left = core.secondsLeft();
-      if (L.phase === ARCADE_PHASE.COUNTDOWN) {
-        drawBanner(ctx, view.width, view.height, String(Math.max(1, Math.ceil(left))), L.round === 1 ? 'Maak je klaar …' : `Ronde ${L.round}`, '#ffffff');
-      } else if (banner && t < banner.until) {
-        drawBanner(ctx, view.width, view.height, banner.text, banner.sub, banner.color);
-      }
+      const mid = middleText(banner, t, L.phase === ARCADE_PHASE.COUNTDOWN, core.secondsLeft(), L.round);
+      if (mid) drawBanner(ctx, view.width, view.height, mid.text, mid.sub, mid.color);
       if (me < 0) drawHint(ctx, view.width, view.height, 'JE KIJKT MEE');
       else if (L.phase === ARCADE_PHASE.PLAY && predictor.ready && !specialReady(predictor.state)) {
         const F = FIGHTERS[myFighter];

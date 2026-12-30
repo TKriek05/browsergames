@@ -15,7 +15,7 @@ import { Predictor } from '../public/js/core/predict.js';
 import { LOOKS } from '../public/games/duel/looks.js';
 import { cameraTarget } from '../public/games/duel/stage.js';
 import { PADS } from '../shared/pads.js';
-import { tapIsForPicker } from '../public/games/duel/hud.js';
+import { tapIsForPicker, middleText } from '../public/games/duel/hud.js';
 import { installFakeDom } from './fake-dom.js';
 
 const idx = (id) => FIGHTERS.findIndex((f) => f.id === id);
@@ -367,6 +367,14 @@ test('picker on touch: only taps on the canvas or the touch layer count, not on 
   } finally {
     restore();
   }
+});
+
+test('the round banner shows before the countdown digits', () => {
+  const banner = { text: 'RONDE 2', sub: '', color: '#ffffff', until: 1.6 };
+  assert.equal(middleText(banner, 0.5, true, 2, 2).text, 'RONDE 2');
+  assert.equal(middleText(banner, 1.7, true, 0.8, 2).text, '1');
+  assert.equal(middleText(null, 0, true, 2.5, 1).sub, 'Maak je klaar …');
+  assert.equal(middleText(banner, 1.7, false, 0, 2), null, 'nothing during the fight');
 });
 
 test('touch buttons: one main action, first in the corner; the camera keeps the right fighter clear of them', () => {

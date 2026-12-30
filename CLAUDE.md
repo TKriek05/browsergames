@@ -326,6 +326,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   pantser en duwen (lijven overlappen niet), en schrijft de uitkomst in de staat (`hurt`/`launch`/`blockHit`/`confirm`).
   Per stapronde (hoogstens 2 inputs per vechter per tick) stappen eerst beide vechters, dan worden alle treffers samen
   toegepast (eerlijk ruilen). Staat de verdediger tegen het hek, dan schuift de aanvaller terug (geen eindeloze hoekcombo).
+  Eén eigen projectiel tegelijk: zolang het vliegt (`s.sh`, niet op de draad, de client leidt het af uit de projectielen)
+  start een schietstreek niet (`specialReady`).
   Duwen zit bewust niet in de voorspelling (de server verdeelt de overlap; tegen de ander aan lopen geeft een kleine,
   gladgestreken correctie); al het andere eigen bewegen is exact voorspeld (getest).
   `GAME_LIMITS.duel = { min: 2, max: 2 }`: de rest kijkt mee. Kiezen in het aftellen van ronde 1 (`{ pick, ok }`), daarna

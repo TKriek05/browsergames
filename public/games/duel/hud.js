@@ -150,6 +150,17 @@ export function drawBars(ctx, vw, L, core, shown) {
   drawText(ctx, `RONDE ${L.round}`, vw / 2, BAR_Y + 24, { color: '#f3e8ff', scale: 0.8, align: 'center', shadow: SHADOW });
 }
 
+// What stands in the middle of the picture: a running banner goes before the
+// countdown (RONDE 2 first, then the last seconds). Returns a reused object or null.
+const middle = { text: '', sub: '', color: '#ffffff' };
+export function middleText(banner, t, counting, left, round) {
+  if (banner && t < banner.until) return banner;
+  if (!counting) return null;
+  middle.text = String(Math.max(1, Math.ceil(left)));
+  middle.sub = round === 1 ? 'Maak je klaar …' : `Ronde ${round}`;
+  return middle;
+}
+
 export function drawBanner(ctx, vw, vh, text, sub, color) {
   drawText(ctx, text, vw / 2, vh / 2 - 46, { color, scale: 3, align: 'center', shadow: SHADOW });
   if (sub) drawText(ctx, sub, vw / 2, vh / 2 - 12, { color: '#ffffff', scale: 1.1, align: 'center', shadow: SHADOW });

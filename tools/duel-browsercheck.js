@@ -195,6 +195,13 @@ try {
   if (moved < 0.5) fail('the desktop fighter did not move');
   if (phoneWalk < 0.5) fail('the phone fighter did not walk with the stick');
   if (a.dealt + b.dealt === 0) fail('nobody got hit');
+
+  // Round 2: the banner RONDE 2 comes before the countdown (look at the screenshot).
+  b.hp = 0;
+  for (let i = 0; i < 60 && g.round !== 2; i++) await sleep(100);
+  if (g.round !== 2) fail('round 2 did not start');
+  await sleep(500);
+  await shot(desk, 'duel-ronde.png', 640);
   await deskCtx.close();
   await phoneCtx.close();
 } catch (err) {
