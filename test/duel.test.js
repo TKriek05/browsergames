@@ -366,3 +366,24 @@ test('prediction: the client predicts exactly what the server does', () => {
     for (const k of STATE_KEYS) assert.equal(pred.state[k], g.A.s[k], `${F.id}: ${k}`);
   }
 });
+
+test('bots: they act on what they saw a reaction time ago, and forget it at a reset', async () => {
+  const { createDuelBot, stepDuelBot } = await import('../server/games/duel-bots.js');
+  const me = { s: createFighter(), fighter: 0, hp: 100, bot: createDuelBot('hard') };
+  const other = { s: createFighter(), fighter: 0 };
+  placeFighter(me.s, 0, 1);
+  const game = { shots: [], other: () => other };
+  const zero = () => 0; // always takes the first choice (block when threatened)
+  const far = () => { placeFighter(other.s, 8, -1); };
+  const punching = () => { placeFighter(other.s, 1.1, -1); other.s.act = ACT.LP; other.s.t = 3; };
+  // Long far away, then suddenly a punch next to it: within the reaction time it does not block yet.
+  far();
+  for (let i = 0; i < 12; i++) { me.bot.hold = 0; stepDuelBot(me, game, zero); }
+  punching();
+  me.bot.hold = 0;
+  me.bot.threat = 0;
+  assert.equal(stepDuelBot(me, game, zero).buttons & BTN.Y, 0, 'too soon to react');
+  // A new round: the old picture is gone, it sees the new one at once.
+  me.bot.reset();
+  assert.equal(stepDuelBot(me, game, zero).buttons & BTN.Y, BTN.Y, 'after a reset it sees what is there');
+});

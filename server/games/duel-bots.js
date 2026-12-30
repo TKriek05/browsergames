@@ -11,15 +11,17 @@ const LEVELS = {
   normal: { react: 8, block: 0.55, anti: 0.45, combo: 0.5, act: 0.16, idle: 0.01 },
   hard: { react: 5, block: 0.8, anti: 0.75, combo: 0.85, act: 0.24, idle: 0 },
 };
-const RING = 16;
+const RING = 16; // > the slowest reaction (13) + 2
 
 export function createDuelBot(level = 'normal') {
   return {
     L: LEVELS[level] ?? LEVELS.normal,
-    ring: Array.from({ length: RING }, () => ({ act: 0, t: 0, x: 0, y: 0, vy: 0 })),
-    head: 0, out: { ax: 0, ay: 0, buttons: 0 }, hold: 0, keep: 0, threat: 0, air: 0, cancel: 0,
+    // What the bot saw of the other one, tick by tick (it acts on what it saw `react` ticks ago).
+    ring: Array.from({ length: RING }, () => ({ act: 0, t: 0, x: 0, y: 0, vy: 0, ch: 0, shot: 99 })),
+    head: 0, seen: 0, out: { ax: 0, ay: 0, buttons: 0 }, hold: 0, keep: 0, threat: 0, air: 0, cancel: 0,
+    // New round: forget everything (the old positions are gone).
     reset() {
-      this.hold = this.keep = this.threat = this.air = this.cancel = 0;
+      this.hold = this.keep = this.threat = this.air = this.cancel = this.seen = 0;
     },
   };
 }
@@ -57,7 +59,17 @@ export function stepDuelBot(e, game, rng) {
   r.x = o.s.x;
   r.y = o.s.y;
   r.vy = o.s.vy;
-  const seen = b.ring[(b.head - L.react + RING) % RING];
+  r.ch = o.s.ch;
+  // The nearest shot of the other one flying at the bot (distance), as seen now.
+  r.shot = 99;
+  for (const p of game.shots) {
+    if (p.owner === o && (p.x - s.x) * p.vx < 0) r.shot = Math.min(r.shot, Math.abs(p.x - s.x));
+  }
+  b.seen = Math.min(RING, b.seen + 1);
+  // Everything below reads only what was seen `react` ticks ago (less right after a reset).
+  const delay = Math.min(L.react, b.seen - 1);
+  const seen = b.ring[(b.head - delay + RING) % RING];
+  const before = b.ring[(b.head - Math.min(delay + 2, b.seen - 1) + RING) % RING];
   const F = FIGHTERS[e.fighter];
   const OF = FIGHTERS[o.fighter];
   const sp = F.special;
@@ -101,17 +113,14 @@ export function stepDuelBot(e, game, rng) {
   // --- Threats: an attack in reach, a shot on its way, a jump coming in.
   const oppAir = seen.act === ACT.JUMP || seen.act === ACT.JLP || seen.act === ACT.JHP;
   const melee = isAttack(seen.act) && dist < reach(OF, seen.act) + 0.6;
-  let shot = null;
-  for (const p of game.shots) {
-    if (p.owner === o && (p.x - s.x) * p.vx < 0 && Math.abs(p.x - s.x) < 2.6) shot = p;
-  }
+  const shot = seen.shot < 2.6;
   if (melee || shot) {
     if (!b.threat) {
       b.threat = 1;
       if (melee && sp.kind === 'counter' && ready && rng() < 0.55) return set(b, 0, 0, BTN.L);
       if (oppAir && sp.kind === 'rise' && ready && rng() < L.anti) return set(b, 0, 0, BTN.L);
       // A claw or a full hammer goes through the block: step away or jump instead.
-      const through = seen.act === ACT.SPEC && (OF.special.kind === 'grab' || (OF.special.kind === 'charge' && o.s.ch >= OF.special.max));
+      const through = seen.act === ACT.SPEC && (OF.special.kind === 'grab' || (OF.special.kind === 'charge' && seen.ch >= OF.special.max));
       if (through && rng() < L.block) return rng() < 0.3 ? set(b, -dir, 0, 0, 8) : set(b, -dir, 0, BTN.X, 2);
       if (!through && rng() < L.block) {
         const low = melee && (seen.act === ACT.CLP || seen.act === ACT.CHP);
@@ -120,7 +129,7 @@ export function stepDuelBot(e, game, rng) {
     }
   } else b.threat = 0;
 
-  if (oppAir && dist < 2.6 && (seen.x - s.x) * (r.x - seen.x) <= 0.01) {
+  if (oppAir && dist < 2.6 && (seen.x - s.x) * (seen.x - before.x) <= 0.01) {
     if (!b.air) {
       b.air = 1;
       if (rng() < L.anti) {
