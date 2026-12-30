@@ -93,10 +93,20 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 ## Telefoon als controller
 
 - **Kernbesluit:** de telefoon is een extra invoerbron van de laptop, geen tweede speler. Telefoon →
-  `BIN.PAD_IN` (7 B: seq u8, knoppen u16, ax/ay i8) → server stuurt het meteen (in de message-handler, niet in de tick)
-  als `BIN.PAD_OUT` door naar `player.conn` van dezelfde speler → `Input.setRemote` voegt het samen met
-  toetsenbord/gamepad/touch (knoppen OR, stick van de telefoon wint buiten het midden, korte tik telt, na
-  `PAD_STALE_MS` zonder bericht alles los). Daarna gewoon één `INPUT` per tick: voorspelling en `InputQueue` blijven gelijk.
+  `BIN.PAD_IN` (10 B: seq u8, knoppen u16, ax/ay i8, mode u8, rx/ry i8) → server decodeert, klemt elke waarde en codeert
+  opnieuw (in de message-handler, niet in de tick) als `BIN.PAD_OUT` naar `player.conn` van dezelfde speler. `mode`
+  (`PAD_MODE` in `shared/binary.js`): `STICK` = rx/ry is een rechterstick, `DELTA` = rx/ry is een beweging in pixels sinds
+  het vorige pakket (kijken of trackpad; wat niet in ±127 past volgt in het volgende pakket, een herhaald pakket beweegt nooit
+  twee keer). Op de laptop kiest `gamehost.js` per game (`phonePad(id).mode`):
+  - `stick`/`twin` → `Input.setRemote` voegt het samen met toetsenbord/gamepad/touch (knoppen OR, stick van de telefoon
+    wint buiten het midden, korte tik telt, na `PAD_STALE_MS` zonder bericht alles los). Rechterstick → `state.rx/ry` (zoals
+    een gamepad: Tank Tumult richt zo); kijkbeweging → `input.takeLook()` × `PAD_LOOK_SENS` (Spetterveld, Verstoppertje).
+    Daarna gewoon één `INPUT` per tick: voorspelling en `InputQueue` blijven gelijk.
+  - `pointer` → virtueel pijltje (`public/js/pad-pointer.js`): BTN.A = linkerknop, BTN.B = rechterknop (`contextmenu`).
+    Synthetische pointer-events alleen naar elementen **binnen het spelgebied** (`stage`), nooit naar invoervelden, met
+    "capture" naar het element waar de knop omlaag ging. Een game roept `setPointerCapture` alleen aan als `e.isTrusted`
+    (anders gooit hij voor de nep-id).
+  - `buttons` → `game.onPad(state)` (Quizkoorts: A–D, `ANSWER_BITS`).
 - Koppelen: laptop `C2S.PAD_TOKEN` → eenmalig token (128 bit, 120 s; na verversen blijft het vorige nog `PAD_TOKEN_OVERLAP_MS` geldig, max. 2 open per speler, een geslaagde koppeling sluit het andere) in `PadRegistry`
   (`server/pads.js`, sleutel = sha256). QR = `https://<host>/pad#<token>`: het token staat in het fragment, nooit
   een kamercode. Telefoon `C2S.PAD_PAIR { token | resume }`; elke mislukking geeft `ERR.PAD_EXPIRED` en telt als verkeerde
@@ -109,13 +119,20 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   `RECONNECT_GRACE_MS`; opruimen bij verlaten, kick, bot-overname, ontkoppelen en kamer dicht.
 - **Nooit spelinhoud naar de telefoon:** alleen `PAD_OK`/`PAD_INFO { game, phase, name, color }` (via `padInfo`, niet
   `publicState`). Geen snapshots, events, room-state of kamercode. **Token en resume nooit loggen** (test in `test/pad.test.js`).
-- Telefoonpagina `/pad` (`public/pad.html`, `js/pad.js`, `js/pad-sender.js`, `css/pad.css`): eigen lichte pagina, geen
-  Umami (ook niet in de CSP), hergebruikt `core/net.js` en `core/touch.js`. Knoppen per game uit `shared/pads.js`: de
-  enige bron, ook voor `touchButtons` van de games (`phone: false` = fase 2, de telefoon zegt "speel op het scherm").
-  Nieuwe realtime game met touchknoppen = entry in `PADS` (test `test/pads-layout.test.js`).
+- Telefoonpagina `/pad` (`public/pad.html`, `js/pad.js`, `js/pad-sender.js`, `js/pad-controls.js`, `js/pad-layout.js`,
+  `css/pad.css`): eigen lichte pagina, geen Umami (ook niet in de CSP), hergebruikt `core/net.js`. **Elke game uit de
+  catalogus heeft een entry in `PADS` (`shared/pads.js`)**: `mode` `stick` | `twin` (+ `look: 'delta' | 'stick'`) | `pointer` |
+  `buttons`, knoppen met `main` (één per game) en `shoulder`. Ook de bron voor `touchButtons` van de games. Nieuwe game =
+  entry in `PADS` (test `test/pads-layout.test.js` dwingt het af).
+- Ergonomie (`pad-layout.js`, puur, test `test/pad-ergonomics.test.js`): liggend zwevende stick links-onder, hoofdactie het
+  grootst in de duimhoek rechtsonder, de rest kleiner in een boog erboven, schouderknoppen bovenaan, niets in het midden
+  (38–62 % van de breedte), tikdoelen ≥ 56 px (hoofdactie ≥ 72), ≥ 12 px ertussen; linkshandig spiegelt, drie knopgroottes
+  (`local 'padSettings'`). Twin: slepen rechts = kijken/richten, ook vanaf de vuurknop. Trackpad: slepen (versneld) = pijltje,
+  tik = klik, lang drukken = rechterknop (alleen als de game BTN.B heeft), hoofdknop vasthouden + slepen = slepen.
 - Laptop: koppelblok in `public/js/pad-link.js` (geel, "niet doorsturen", anders dan de uitnodigings-QR), HUD-knop
   📱 in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
-- Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js`.
+- Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Spetterveld, Vier op een rij,
+  Quizkoorts, Mijnenveger, linkshandig).
 
 ## Party-lobby
 
@@ -392,5 +409,6 @@ clientmodule, tests. Ingewikkelder besturing: een entry in `shared/controls.js`.
    Spetterveld, Kladderkoning (verfbattle), Raak de Roos (3D-boogschieten), Dammen voor 4 ✅
 8. Grote update: kart-botsingen, banen v2 met schansen/bruggen/afgronden en 4 grote banen, Spetterveld in echt 3D
    (springen, trappen, gebouwen, 3 grote velden, pitch), reviewronde langs alle games ✅
-9. Telefoon als controller (MVP): QR koppelen, `/pad`, realtime games met stick + knoppen ✅. Fase 2: Quizkoorts,
-   tweede stick (Spetterveld, Tank Tumult, Verstoppertje), Klaar in de lobby, trillen bij een treffer
+9. Telefoon als controller: QR koppelen, `/pad`, realtime games met stick + knoppen ✅; elke game (tweede stick/kijkvlak,
+   trackpad met virtueel pijltje, quizknoppen), ergonomische indeling, linkshandig en knopgrootte ✅. Nog: Klaar in de
+   lobby, trillen bij een treffer

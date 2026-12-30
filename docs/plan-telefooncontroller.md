@@ -18,8 +18,8 @@ officieel alleen via https, lokaal werkt het zonder wake lock en met een melding
 - Laptop: `Input.setRemote` (`core/input.js`), koppelblok `public/js/pad-link.js`, HUD-overlay `public/js/pad-overlay.js`.
   Het koppelblok staat in de lobby onder de knop "📱 Telefoon als controller" (geel, gestreepte rand, "niet doorsturen").
 - Telefoon: `public/pad.html`, `public/js/pad.js`, `public/js/pad-sender.js`, `public/css/pad.css`; knoppen uit
-  `shared/pads.js` (ook de bron voor `touchButtons` van alle games). Ruimtegolf (`invaders`) doet ook mee (stick + VUUR);
-  Tank Tumult, Spetterveld, Verstoppertje en Stenenbreker hebben `phone: false` (fase 2 / buiten scope).
+  `shared/pads.js` (ook de bron voor `touchButtons` van alle games). *(Sinds de uitbreiding van 2026-12-30 werkt elke
+  game, zie hieronder.)*
 - `/pad` krijgt een CSP zonder de Umami-host, ook als Umami aan staat.
 - Controle: `test/pad.test.js`, `test/pads-layout.test.js`, `test/input-remote.test.js`, `node tools/botclients.js --pad --chaos`,
   `node tools/pad-browsercheck.js` (laptop- en telefoon-page, Turbo Kart GP en Tuimelrace). Screenshots in `docs/img/pad-*.png`.
@@ -34,6 +34,47 @@ officieel alleen via https, lokaal werkt het zonder wake lock en met een melding
 - **Nog te doen op een echte telefoon** (kan niet headless): iPhone Safari en Android Chrome via https: koppelen met de
   camera, wake lock, trillen (alleen Android), liggend/staand, volledig scherm + liggend vastzetten (alleen Android),
   scherm uit en weer aan (resume), latency in Rammelrand en Turbo Kart GP op wifi.
+
+## Uitbreiding: elke game, ergonomisch (2026-12-30)
+
+Wens van Timon: "Het moet werken in elke game, dus ook in de shooter en alle andere games. De layout van de knoppen
+moet een beetje ergonomisch zijn." Gebouwd op branch `ai/pad2`:
+
+- **Wire:** `PROTOCOL_VERSION` 15 → 16. `PAD_IN`/`PAD_OUT` zijn 10 bytes: `[type][versie][seq][u16 knoppen][i8 ax][i8 ay]
+  [u8 mode][i8 rx][i8 ry]`. `mode` 0 = geen tweede besturing, 1 = rechterstick (−1..1), 2 = beweging in telefoonpixels
+  sinds het vorige pakket (−127..127). De server decodeert, klemt alles (onbekende knoppen en modes, −128, NaN) en codeert
+  opnieuw. Veiligheid verder ongewijzigd: eenmalig token, alleen naar de laptop van dezelfde speler, seq, limieten, en
+  de telefoon krijgt nog steeds alleen game-id, fase, naam en kleur.
+- **Per soort game** (`shared/pads.js`, een test dwingt een entry voor elke game in de catalogus af):
+
+| Soort | Games | Wat de telefoon doet |
+|---|---|---|
+| `stick` | Neon Tikkertje, Turbo Kart GP, Slangenstrijd, Paddle Party, Stenenbreker, Boemstad, Spookjesdoolhof, Blokval, Ruimtegolf, Rotsregen, Pinguïnbotsen, Hapvis, Kladderkoning, Tuimelrace, Rammelrand, Luchtgevecht | Zwevende stick links, knoppen rechts in een boog (Rammelrand: SMASH en GRIJP als schouderknoppen). |
+| `twin` | Spetterveld, Verstoppertje (`look: 'delta'`), Tank Tumult (`look: 'stick'`) | Stick links; rechts slepen = rondkijken zoals met de muis, of een richtstick voor de koepel. Vanaf de vuurknop slepen kijkt/richt ook, dus vuren en richten met één duim. Spetterveld: BUK en LAAD als schouderknoppen. |
+| `pointer` | Alle bordspellen, Zeeslag, Onthoud ’m, Pesten, Mijnenveger, Knalkanon, Minigolf, Raak de Roos, Kwek Kwek Knal | Trackpad met een virtueel pijltje in je eigen kleur op de laptop: slepen = bewegen, tik = klik, hoofdknop vasthouden + slepen = slepen (richten bij Knalkanon/Minigolf/Raak de Roos), lang drukken = rechterknop (Mijnenveger: vlag, Kwek Kwek Knal: herladen). Knoppen in het zijpaneel (dobbelsteen, draaien) klik je ook met het pijltje. |
+| `buttons` | Quizkoorts | Vier grote knoppen A–D; de vraag staat alleen op het scherm. |
+
+- **Verborgen info:** de telefoon toont nooit kaarten, een vloot of een vraag. Het pijltje werkt op de laptop, die toch al
+  alles van zijn eigen speler ziet; de telefoon stuurt alleen bewegingen en knoppen.
+- **Pijltje (laptop):** `public/js/pad-pointer.js` stuurt synthetische `pointermove/down/up`, `click` en `contextmenu`
+  alleen naar elementen binnen het spelgebied, nooit naar invoervelden (geen focusdiefstal: synthetische events verplaatsen
+  de focus niet). `setPointerCapture` alleen bij `e.isTrusted` (Minigolf, Knalkanon, Raak de Roos).
+- **Ergonomie (telefoon):** `public/js/pad-layout.js` (puur, getest voor elke game op vijf liggende en drie staande
+  formaten, beide handen, drie groottes): tikdoelen ≥ 56 px, hoofdactie ≥ 72 px, ≥ 12 px tussenruimte, niets in het midden,
+  hoofdactie in de duimhoek, schouderknoppen bovenaan. Instellingen (⚙): linkshandig (spiegelt alles) en knopgrootte, in
+  `localStorage`. Indrukken: knop zakt in en kleurt, trillen waar het kan (Android), staand werkt met een draaihint.
+- **Controle:** `node tools/pad-browsercheck.js` speelt Turbo Kart GP (GAS), Spetterveld (kijken + vuren), Vier op een rij
+  (zet met het trackpad), Quizkoorts (antwoord B) en Mijnenveger (tik opent, lang drukken = vlag) en zet linkshandig aan;
+  geen consolefouten. `botclients --pad --chaos` stuurt ook tweede-stick- en delta-pakketten (deels buiten bereik).
+
+![Telefoon: Spetterveld](img/pad-telefoon-spetterveld.png) ![Telefoon: trackpad](img/pad-telefoon-trackpad.png)
+![Telefoon: Quizkoorts](img/pad-telefoon-quiz.png) ![Telefoon: Mijnenveger, linkshandig](img/pad-telefoon-linkshandig.png)
+![Laptop: virtueel pijltje in Vier op een rij](img/pad-laptop-bordspel.png)
+
+**Nog te doen op een echte telefoon:** gevoeligheid van kijken (`PAD_LOOK_SENS`) en van het trackpad (versnelling,
+`GAIN`) afstellen; of de knoppen op kleine telefoons (iPhone SE liggend) en grote (Pro Max) goed onder de duim liggen;
+trillen (Android); iOS Safari: geen zoom bij dubbeltik/knijpen, geen tekstselectie bij lang drukken, de veilige randen
+(notch) liggend.
 
 ![Telefoon: lobby](img/pad-telefoon-lobby.png) ![Telefoon: knoppen](img/pad-telefoon-knoppen.png)
 ![Laptop met gekoppelde telefoon](img/pad-laptop-spel.png)
