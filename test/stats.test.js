@@ -12,7 +12,7 @@ const ALLOWED = {
   lobby: ['players', 'bots', 'kijkers'],
   party_mode: ['mode', 'order', 'lengte', 'pool'],
   game_gekozen: ['game', 'via'],
-  game_start: ['game', 'players', 'bots', 'mode', 'kaart', 'variant', 'telefoon', 'telefoons'],
+  game_start: ['game', 'players', 'bots', 'mode', 'kaart', 'variant', 'telefoon', 'telefoons', 'lokaal'],
   game_end: ['game', 'players', 'duur', 'afgemaakt'],
   pad_koppelen: ['telefoons'],
   pad_ontkoppelen: ['telefoons'],
@@ -97,7 +97,7 @@ test('payload keeps only the allowed fields, whatever is passed in', () => {
   const sent = fakeUmami();
   const evil = {
     game: 'chess', players: 2, bots: 1, mode: 'free', duur: 61.4, afgemaakt: true,
-    order: 'vote', lengte: 7, pool: 12, kijkers: 1, via: 'stemmen', kaart: 'canyon', variant: 'coop', telefoon: true, telefoons: 2,
+    order: 'vote', lengte: 7, pool: 12, kijkers: 1, via: 'stemmen', kaart: 'canyon', variant: 'coop', telefoon: true, telefoons: 2, lokaal: 3,
     fase: 'spel', touch: false, scherm: 'groot',
     name: 'Timon', code: 'KXQF', room: 'KXQF', token: 'tok_9f8e7d6c5b4a', chat: 'hallo allemaal', move: 'e2e4',
     url: 'https://x/?room=KXQF', names: ['Timon'], results: { rows: [{ name: 'Timon' }] },
@@ -110,7 +110,7 @@ test('payload keeps only the allowed fields, whatever is passed in', () => {
     lobby: { players: 2, bots: 1, kijkers: 1 },
     party_mode: { mode: 'free', order: 'vote', lengte: 7, pool: 12 },
     game_gekozen: { game: 'chess', via: 'stemmen' },
-    game_start: { game: 'chess', players: 2, bots: 1, mode: 'free', kaart: 'canyon', variant: 'coop', telefoon: 'ja', telefoons: 2 },
+    game_start: { game: 'chess', players: 2, bots: 1, mode: 'free', kaart: 'canyon', variant: 'coop', telefoon: 'ja', telefoons: 2, lokaal: 3 },
     game_end: { game: 'chess', players: 2, duur: 61, afgemaakt: 'ja' },
     pad_koppelen: { telefoons: 2 },
     pad_ontkoppelen: { telefoons: 2 },
@@ -162,7 +162,7 @@ test('host flow: lobby, party mode, start with settings and phones, end with dur
   assert.deepEqual(sent.map((e) => e.name), ['lobby', 'party_mode', 'game_start', 'game_end']);
   assert.deepEqual(sent[0].data, { players: 1, bots: 1, kijkers: 1 });
   assert.deepEqual(sent[1].data, { mode: 'tournament', order: 'random', lengte: 7, pool: 2 });
-  assert.deepEqual(sent[2].data, { game: 'kartrace', players: 1, bots: 1, mode: 'tournament', kaart: 'canyon', telefoon: 'ja', telefoons: 1 });
+  assert.deepEqual(sent[2].data, { game: 'kartrace', players: 1, bots: 1, mode: 'tournament', kaart: 'canyon', telefoon: 'ja', telefoons: 1, lokaal: 1 });
   assert.equal(sent[3].data.afgemaakt, 'nee');
   assert.equal(sent[3].data.players, 1);
   assert.ok(Number.isInteger(sent[3].data.duur));
@@ -181,7 +181,7 @@ test('a lobby that fills up counts once; a quick start sends it first', () => {
   assertClean(sent);
   assert.deepEqual(sent.map((e) => e.name), ['lobby', 'party_mode', 'game_start']);
   assert.equal(sent[0].data.players, 4);
-  assert.deepEqual(sent[2].data, { game: 'ludo', players: 4, bots: 0, mode: 'free', telefoon: 'nee', telefoons: 0 });
+  assert.deepEqual(sent[2].data, { game: 'ludo', players: 4, bots: 0, mode: 'free', telefoon: 'nee', telefoons: 0, lokaal: 1 });
 });
 
 test('kaart and variant: only the setting that matters in this game', () => {

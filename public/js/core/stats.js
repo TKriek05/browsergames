@@ -40,7 +40,7 @@ const EVENTS = {
   game_start: {
     game, players: count, bots: count, mode,
     kaart: oneOf(optionValues(MAP_KEYS)), variant: oneOf(optionValues(VARIANT_KEYS)),
-    telefoon: yesno, telefoons: count,
+    telefoon: yesno, telefoons: count, lokaal: count,
   },
   game_end: { game, players: count, duur: seconds, afgemaakt: yesno },
   pad_koppelen: { telefoons: count },
@@ -195,6 +195,7 @@ export function gameStarted(session, start) {
       game: start?.game, players, bots, mode: room?.party?.mode,
       ...gameSettings(start?.game, start?.settings),
       telefoon: phones > 0, telefoons: phones,
+      lokaal: 1 + (room?.players ?? []).filter((p) => p.group === session.me).length,
     });
   } catch {
     running = null;

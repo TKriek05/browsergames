@@ -9,6 +9,7 @@ import { createQr, drawQr } from './core/qr.js';
 import { h, toast } from './core/ui.js';
 
 const links = new WeakMap();
+let nextId = 0;
 
 export function padLinkFor(session) {
   if (!links.has(session)) links.set(session, new PadLink(session));
@@ -31,6 +32,8 @@ class PadLink {
     this.listeners = new Set();
     this.qrCanvas = null;
     this.qrFor = null;
+    this.titleId = nextId++ ? `padlink-title-${nextId}` : 'padlink-title'; // unique with several players on one screen
+    this.who = ''; // splitscreen: whose phone this is (name), shown in the title
     session.on('padToken', ({ token }) => {
       if (!this.isOpen) return;
       this.token = token;
@@ -138,8 +141,8 @@ class PadLink {
     if (this.isOpen && !paired) {
       body.push(h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'pad-hide', onclick: () => { this.close(); onHide?.(); } }, 'Verberg'));
     }
-    return h('section', { class: 'padlink', 'aria-labelledby': 'padlink-title' },
-      h('h3', { id: 'padlink-title', class: 'padlink__title' }, '📱 Telefoon als controller'),
+    return h('section', { class: 'padlink', 'aria-labelledby': this.titleId },
+      h('h3', { id: this.titleId, class: 'padlink__title' }, this.who ? `📱 Telefoon van ${this.who}` : '📱 Telefoon als controller'),
       ...body);
   }
 }

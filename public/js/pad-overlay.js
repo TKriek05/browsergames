@@ -3,9 +3,10 @@
 // closes by itself once a phone is paired; the button then shows the state.
 import { h } from './core/ui.js';
 
-const OVERLAY_ID = 'pad-overlay';
+let overlays = 0; // splitscreen: one overlay per pane, each with its own id
 
 export function createPadOverlay(link, { focusGame }) {
+  const OVERLAY_ID = overlays++ ? `pad-overlay-${overlays}` : 'pad-overlay';
   const keepFocus = (e) => e.preventDefault(); // a click must not steal the game's focus
   const button = h('button', {
     class: 'hud__btn pad-toggle', type: 'button', 'data-key': 'pad',

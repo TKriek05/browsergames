@@ -4,14 +4,43 @@
 
 const MAX_FRAME_S = 0.25;
 
-export function createLoop({ step = 1 / 60, update, render }) {
+// One requestAnimationFrame for several loops (splitscreen: all panes are
+// updated and drawn one after the other in the same frame).
+export function createTicker() {
+  const fns = new Set();
+  let raf = 0;
+  function tick(ts) {
+    raf = requestAnimationFrame(tick);
+    for (const fn of fns) fn(ts);
+  }
+  return {
+    add(fn) {
+      fns.add(fn);
+      if (!raf) raf = requestAnimationFrame(tick);
+    },
+    remove(fn) {
+      fns.delete(fn);
+      if (!fns.size && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    },
+    get size() {
+      return fns.size;
+    },
+  };
+}
+
+// ticker: optional shared frame source (createTicker); without it the loop
+// asks for its own animation frames.
+export function createLoop({ step = 1 / 60, update, render, ticker = null }) {
   let acc = 0;
   let last = 0;
   let raf = 0;
   let running = false;
 
   function frame(ts) {
-    raf = requestAnimationFrame(frame);
+    if (!ticker) raf = requestAnimationFrame(frame);
     const now = ts / 1000;
     let dt = last ? now - last : 0;
     last = now;
@@ -38,11 +67,13 @@ export function createLoop({ step = 1 / 60, update, render }) {
       last = 0;
       acc = 0;
       document.addEventListener('visibilitychange', onVisibility);
-      raf = requestAnimationFrame(frame);
+      if (ticker) ticker.add(frame);
+      else raf = requestAnimationFrame(frame);
     },
     stop() {
       running = false;
-      cancelAnimationFrame(raf);
+      if (ticker) ticker.remove(frame);
+      else cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onVisibility);
     },
     get running() {
