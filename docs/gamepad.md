@@ -30,6 +30,9 @@ Een keuzelijst: A opent, omhoog en omlaag kiest, A bevestigt, B zet terug. Een t
 als de stick een beetje scheef staat; alleen de D-pad haalt je eruit. Typen kan niet met een controller. Heb je nog geen
 naam, dan staat er een voorstel klaar ('Speler 42').
 
+Splitscreen: een controller die in de lobby aan een extra speler is gegeven, bestuurt in het spel alleen het vak van die speler
+(ook het bord en de knoppen ernaast). Start en Select openen het menu en de besturingslijst van het hele scherm.
+
 ## Per spel
 
 'Was' is de stand vóór deze ronde. 'Nu' is gecontroleerd met een nagebootste controller in een echte browser

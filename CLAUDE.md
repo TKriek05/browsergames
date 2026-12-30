@@ -11,7 +11,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `node tools/botclients.js --pad --chaos` – elke nep-speler koppelt ook een nep-telefoon als controller
 - `node tools/pad-browsercheck.js [--shots docs/img]` – Playwright: laptop + telefoon, speler beweegt met de telefoon
 - `node tools/botclients.js --local 3 --pad --chaos` – splitscreen: elke nep-laptop is een scherm met 3 spelers (elk een nep-telefoon)
-- `node tools/split-browsercheck.js [--shots docs/img] [--only id,id]` – Playwright: splitscreen, laptop + 2–3 telefoons (Kart, Rammelrand, Kermisknokkers, Tuimelrace)
+- `node tools/split-browsercheck.js [--shots docs/img] [--only id,id]` – Playwright: splitscreen, laptop + 2–3 telefoons (Kart, Rammelrand, Kermisknokkers, Tuimelrace), plus `reeks` (potjes na elkaar, herladen tijdens een spel) en `controllers` (`tools/split/scenarios.js`)
 - `node tools/gamepad-browsercheck.js [--shots docs/img] [--all] [--only id,id]` – Playwright: lobby en spellen met een nagebootste gamepad
 - `node tools/brawl-balance.js [--games N] [--jobs 0] [--json f]` – Rammelrand-balans: bots headless tegen elkaar (zie `docs/brawl-balans.md`; alleen `tools/brawl/adapter.js` kent het roster)
 - `node tools/duel-balance.js [--games N] [--level hard] [--matrix]` – Kermisknokkers-balans: winstpercentage per knokker (bots, headless)
@@ -189,7 +189,14 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   (lobbyblok), `split-host.js` (één HUD-balk, raster uit `split-layout.js` (puur, getest), vakken met kleur/naam/📱/✕,
   één `createTicker()` voor alle loops, muziek alleen in het eerste vak, `sfx.setShared` ontdubbelt geluiden). Elk vak is een
   gewone `GameHost` met `pane: { keyboard, pads, music, ticker, header }`: **het toetsenbord gaat nooit naar een gast**;
-  `Input(keys, spec, { keyboard, pads })`, `Gamepads({ accept })`.
+  `Input(keys, spec, { keyboard, pads })`, `Gamepads({ accept })`. Een game met eigen toetshandlers registreert die alleen
+  als `ctx.keyboard` waar is (test `test/split-keyboard.test.js`).
+- **De sockets van één scherm lopen niet gelijk.** De START van de hoofdspeler mount alle vakken; een gast kan dan nog in het
+  vorige potje zitten. START draagt daarom een potjesnummer `n` en `GameHost` neemt alleen snapshots en events aan als
+  `session.inGame(start)`. Vakken krijgen altijd de START (instellingen) van de hoofdspeler; 'klaar' en rol van gasten komen
+  uit de kamerstaat van de hoofdspeler. Na herladen tijdens een spel wacht `hub.js` op `party.restored` (max. 4 s).
+- Controllers: elk vak heeft een eigen `createGamepadNav({ pane })` met de controllers van die speler (bord en zijpaneel); de
+  nav van de pagina doet alleen menu, dialogen en lobby. Tijdens "druk op een knop" (`waitingPad`) negeert hij die druk.
 - **Game-clients blijven per instantie:** geen module-brede staat die per frame of tussen frames per speler verschilt
   (layout, klikvlakken, camera) en geen vaste DOM-id's; caches en scratch binnen één aanroep mogen. Twee instanties staan
   naast elkaar op één pagina.

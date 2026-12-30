@@ -451,6 +451,17 @@ ook voor de games met één gedeeld veld; gasten mogen een gamepad gebruiken; ga
 - Bij 3 spelers blijft het vierde vak leeg (geen overzichtsvak).
 - De pane-kop is 28 px; tekst in de HUD van een klein vak schaalt met het canvas (niet apart begrensd).
 
+**Na de risico-review (PR #16)**
+
+- 'Klaar' van gasten volgt de kamerstaat van de hoofdspeler, zodat Start na elk potje vanzelf aangaat.
+- START heeft een potjesnummer `n`; een vak neemt alleen snapshots en events van dat potje aan (`session.inGame`), en
+  krijgt altijd de instellingen uit de START van de hoofdspeler.
+- Herladen tijdens een spel: de pagina wacht maximaal 4 s op de gasten; komt iemand later terug, dan komt zijn vak er alsnog bij.
+- Elke controller bestuurt zijn eigen vak, ook de cursor en het zijpaneel van bordspellen. Er is maar één focus op de
+  pagina: staan twee spelers tegelijk in hun zijpaneel, dan pakt wie het laatst drukt de focus.
+- Toewijzen met A werkt, de toewijzing blijft bewaard, en per gast is er een knop 'Kijk mee' / 'Speel mee'.
+- Het toetsenbord gaat ook in games met eigen toetshandlers alleen naar speler 1 (`ctx.keyboard`).
+
 **Gemeten (headless Chromium met software-3D, dus alleen werking)**
 
 - `node tools/split-browsercheck.js`: Kart (3), Rammelrand (3), Kermisknokkers (2), Tuimelrace (3): toevoegen, koppelen,

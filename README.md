@@ -88,9 +88,10 @@ verbinding; het scherm wordt verdeeld in vakken.
 3. Start: elk vak heeft een gekleurde rand met naam en kleur, een eigen 📱 en (voor extra spelers) ✕ om te stoppen.
    Herladen in de lobby of tijdens het spel brengt iedereen terug op zijn plek.
 4. Spellen met geheime informatie (Zeeslag, Pesten, Verstoppertje, Quizkoorts) starten niet met twee of meer spelers van
-   één scherm op een plek; meekijken mag. Bij willekeurig en toernooi worden ze dan overgeslagen.
+   één scherm op een plek; meekijken mag (knop **Kijk mee** per speler). Bij willekeurig en toernooi worden ze dan overgeslagen.
 5. Automatisch: `node tools/split-browsercheck.js [--shots docs/img]` (laptop-page + 2–3 telefoon-pages: Kart, Rammelrand,
-   Kermisknokkers, Tuimelrace) en `node tools/botclients.js --local 3 --pad --chaos`. Met `?split-debug` in de URL toont elk
+   Kermisknokkers, Tuimelrace; `reeks` = potjes na elkaar en herladen tijdens een spel, `controllers` = twee nagebootste
+   controllers en het toetsenbord) en `node tools/botclients.js --local 3 --pad --chaos`. Met `?split-debug` in de URL toont elk
    vak zijn frametijd.
 
 Per scherm: 4 spelers + 4 telefoons = 8 verbindingen; `MAX_CONN_PER_IP` (24) houdt twee volle schermen plus gasten in
