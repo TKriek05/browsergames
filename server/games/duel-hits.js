@@ -186,11 +186,11 @@ export const hitMethods = {
       const v = this.other(p.owner);
       const dir = p.vx >= 0 ? 1 : -1;
       if (v && !this._safe(v) && touches(p.x - d.w, p.x + d.w, p.y - d.h, p.y + d.h, v.s.x, v.s.y, bodyHeight(v.s))) {
-        if (d.area) this._burst(p, v);
+        if (d.area) this._burst(p, v, dir);
         else if (this._hit(p.owner, v, d, dir, d.dmg, 2, true)) p.life = 0;
         continue;
       }
-      if (p.y <= 0 && d.grav > 0) this._burst(p, v);
+      if (p.y <= 0 && d.grav > 0) this._burst(p, v, 0);
       else if (Math.abs(p.x) > DUEL.WALL) p.life = 0;
     }
     // Drop spent shots in place (no new array every tick).
@@ -199,14 +199,16 @@ export const hitMethods = {
     this.shots.length = n;
   },
 
-  // A firework bursts: everything within its radius is hit.
-  _burst(p, v) {
+  // A firework bursts: everything within its radius is hit. dir = the flying
+  // direction for a direct hit (a rocket from above may touch past the middle of
+  // the body), 0 for a burst on the floor: then the blow comes from where it burst.
+  _burst(p, v, dir) {
     const d = p.def;
     p.life = 0;
     this.room.emit('boom', { x: Math.round(p.x * 10), y: Math.round(Math.max(0, p.y) * 10), k: p.kind });
     if (!v) return;
     const dx = v.s.x - p.x;
     const dy = v.s.y + bodyHeight(v.s) / 2 - Math.max(0, p.y);
-    if (dx * dx + dy * dy <= (d.area + DUEL.HW) * (d.area + DUEL.HW)) this._hit(p.owner, v, d, dx >= 0 ? 1 : -1, d.dmg, 2, true);
+    if (dx * dx + dy * dy <= (d.area + DUEL.HW) * (d.area + DUEL.HW)) this._hit(p.owner, v, d, dir || (dx >= 0 ? 1 : -1), d.dmg, 2, true);
   },
 };

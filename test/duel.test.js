@@ -227,6 +227,20 @@ test('shots: Ringo hits from afar, Suus slows, Vonk bursts', () => {
   assert.ok(g.B.hp < FIGHTERS[idx('kees')].hp);
 });
 
+test('Vonk: a rocket coming down on someone can be blocked at every distance', () => {
+  // Around 4.8 the rocket only touches past the middle of the body: the blow still comes from Vonk's side.
+  for (const gap of [4.5, 4.8, 5, 5.1]) {
+    for (const vonk of [0, 1]) {
+      const g = vonk === 0 ? makeGame('vonk', 'kees', { gap }) : makeGame('kees', 'vonk', { gap });
+      g.run(60, (i) => [0, 1].map((k) => [0, 0, k !== vonk ? BTN.Y : i === 0 ? BTN.L : 0]));
+      const other = g.game.ents[1 - vonk];
+      const { shot } = FIGHTERS[idx('vonk')].special;
+      assert.ok(g.events.some((e) => e.e === 'block'), `gap ${gap}, slot ${vonk}: blocked`);
+      assert.equal(other.hp, FIGHTERS[idx('kees')].hp - shot.chip, `gap ${gap}, slot ${vonk}: chip only`);
+    }
+  }
+});
+
 test('bodies do not overlap on the ground', () => {
   const g = makeGame('ringo', 'kees', { gap: 2 });
   g.run(40, [[1, 0, 0], [-1, 0, 0]]);
