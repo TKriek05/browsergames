@@ -88,7 +88,7 @@ try {
   watchConsole(phone, 'telefoon', problems);
   await phone.goto(`${base}/?room=${code}`);
   await phone.locator('input:visible').first().fill('Bram');
-  await phone.click('text=Doe mee');
+  await phone.locator('#view-message').locator('text=Doe mee').click();
   await phone.waitForSelector('.lobby [data-key=ready]');
   await phone.click('.lobby [data-key=ready]');
   await desk.click('text=Start spel');
