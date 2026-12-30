@@ -1,7 +1,8 @@
 // Controls per game, shown as a structured list in the lobby and in the
 // in-game "Besturing" overlay (public/js/controls-panel.js). Pure data: no DOM,
-// no Node APIs. Games with simple controls have no entry; the lobby then
-// shows the short catalog text (`controls` in shared/catalog.js) instead.
+// no Node APIs. Every game has an entry. The group 'Controller' (device 'pad')
+// is not written here: it comes from the button map in shared/gamepads.js and
+// is added to every entry at the bottom of this file.
 //
 // Structure (keep it stable; test/controls-list.test.js checks it):
 //
@@ -9,13 +10,14 @@
 //     groups: [
 //       {
 //         title: 'Bewegen',          // short heading, Dutch, not empty
-//         device: 'keys',            // optional: 'keys' (default) | 'mouse' | 'touch' | 'pad'
+//         device: 'keys',            // optional: 'keys' (default) | 'mouse' | 'touch' ('pad' = added below)
 //         rows: [
 //           { keys: [['W', 'A', 'S', 'D'], ['↑', '←', '↓', '→']], text: 'Lopen' },
 //         ],
 //       },
 //     ],
 //     tips: ['…'],                   // optional: extra lines under the list
+//     simple: true,                  // optional: click and choose, no flash the first time
 //   }
 //
 // - `keys` is a list of alternatives (shown with "of" between them). An
@@ -33,11 +35,66 @@
 //   test/controls-list.test.js: update those too when a game gets new keys).
 // - H opens and closes the overlay in every game: never give H a game action.
 
+import { gamepadGroup } from './gamepads.js';
+
 const MOVE = [['W', 'A', 'S', 'D'], ['↑', '←', '↓', '→']];
 const ACTION = ['Spatie', 'J', 'Enter']; // BTN.A in the default key map
 const SECOND = ['Shift', 'K']; // BTN.B in the default key map
 
+// Board and card games: click on the board, or choose with the arrows.
+const boardGame = (click, choose, enter, { esc = null, keys = [], mouse = [], tips } = {}) => ({
+  simple: true,
+  groups: [
+    { title: 'Muis en touch', device: 'mouse', rows: [{ keys: ['Klik', 'Tik'], text: click }, ...mouse] },
+    {
+      title: 'Toetsenbord', rows: [
+        ...(choose ? [{ keys: choose.keys ?? [['↑', '←', '↓', '→']], text: choose.text ?? choose }] : []),
+        { keys: ['Enter', 'Spatie'], text: enter },
+        ...(esc ? [{ keys: ['Esc'], text: esc }] : []),
+        ...keys,
+      ],
+    },
+  ],
+  ...(tips ? { tips } : {}),
+});
+const SIDEWAYS = [['←', '→']];
+
 export const CONTROLS = {
+  tictactoe: boardGame('Zetten', 'Vak kiezen', 'Zetten'),
+  connect4: boardGame('Schijf laten vallen', { keys: SIDEWAYS, text: 'Kolom kiezen' }, 'Schijf laten vallen'),
+  checkers: boardGame('Eerst je stuk, dan het doelveld', 'Veld kiezen', 'Stuk pakken en zetten', {
+    esc: 'Stuk loslaten', tips: ['Kan je slag op twee manieren? Kies dan ook de tussenvelden.'],
+  }),
+  checkers4: boardGame('Eerst je stuk, dan het doelveld', 'Veld kiezen', 'Stuk pakken en zetten', {
+    esc: 'Stuk loslaten', tips: ['Kan je slag op twee manieren? Kies dan ook de tussenvelden.'],
+  }),
+  reversi: boardGame('Steen leggen op een vak met een stip', 'Vak kiezen', 'Steen leggen'),
+  chess: boardGame('Eerst je stuk, dan het doelveld', 'Veld kiezen', 'Stuk pakken en zetten', { esc: 'Stuk loslaten' }),
+  ludo: boardGame('Gooien met de knop, daarna op je pion', { keys: SIDEWAYS, text: 'Pion kiezen' }, 'Gooien, en daarna je pion zetten', {
+    keys: [{ keys: [['1', '2', '3', '4']], text: 'Pion meteen zetten' }],
+  }),
+  goose: boardGame('Gooien met de knop', null, 'Gooien'),
+  battleship: boardGame('Schip plaatsen of oppakken; daarna schieten', 'Vak kiezen', 'Schip plaatsen of oppakken; daarna schieten', {
+    keys: [{ keys: ['R'], text: 'Schip draaien' }],
+  }),
+  memory: boardGame('Kaart omdraaien', 'Kaart kiezen', 'Omdraaien'),
+  pesten: boardGame('Kaart spelen, of op de stapel om te pakken', { keys: SIDEWAYS, text: 'Kaart kiezen (na de laatste: de stapel)' }, 'Kaart spelen', {
+    esc: 'Gevraagde kleur annuleren',
+  }),
+  quiz: {
+    simple: true,
+    groups: [
+      { title: 'Muis en touch', device: 'mouse', rows: [{ keys: ['Klik', 'Tik'], text: 'Antwoord kiezen' }] },
+      { title: 'Toetsenbord', rows: [{ keys: [['1', '2', '3', '4'], ['A', 'B', 'C', 'D']], text: 'Antwoord A t/m D' }] },
+    ],
+  },
+  ghosts: {
+    groups: [
+      { title: 'Bewegen', rows: [{ keys: MOVE, text: 'Lopen' }] },
+      { title: 'Touch', device: 'touch', rows: [{ keys: ['Joystick'], text: 'Lopen' }] },
+    ],
+  },
+
   tag: {
     groups: [
       { title: 'Bewegen', rows: [{ keys: MOVE, text: 'Rennen' }] },
@@ -83,7 +140,6 @@ export const CONTROLS = {
           { keys: ['Klik'], text: 'Schieten' },
         ],
       },
-      { title: 'Gamepad', device: 'pad', rows: [{ keys: ['Rechter stick'], text: 'Mikken' }] },
       {
         title: 'Touch', device: 'touch', rows: [
           { keys: ['Joystick'], text: 'Rijden' },
@@ -211,7 +267,6 @@ export const CONTROLS = {
           { keys: ACTION, text: 'Slaan' },
         ],
       },
-      { title: 'Gamepad', device: 'pad', rows: [{ keys: ['Rechter stick'], text: 'Richten' }] },
     ],
   },
 
@@ -570,7 +625,7 @@ export const CONTROLS = {
           { keys: ['SPRING'], text: 'Springen' },
           { keys: ['SLA'], text: 'Aanval' },
           { keys: ['SMASH'], text: 'Smash, vasthouden = opladen' },
-          { keys: ['SPECIAAL'], text: 'Speciaal' },
+          { keys: ['TRUC'], text: 'Speciaal' },
           { keys: ['GRIJP'], text: 'Grijpen' },
           { keys: ['SCHILD'], text: 'Schild en ontwijken' },
         ],
@@ -623,7 +678,7 @@ export const CONTROLS = {
           { keys: ['Joystick'], text: 'Lopen; omlaag bukken, omhoog springen' },
           { keys: ['LICHT'], text: 'Lichte klap' },
           { keys: ['ZWAAR'], text: 'Zware klap' },
-          { keys: ['SPECIAAL'], text: 'Speciale streek' },
+          { keys: ['STREEK'], text: 'Speciale streek' },
           { keys: ['SPRING'], text: 'Springen' },
           { keys: ['BLOK'], text: 'Blokkeren (met de joystick omlaag: gebukt)' },
         ],
@@ -637,7 +692,12 @@ export const CONTROLS = {
   },
 };
 
-// The controls of one game, or null when it has none (simple controls).
+for (const [id, entry] of Object.entries(CONTROLS)) {
+  const group = gamepadGroup(id);
+  if (group) entry.groups.push(group);
+}
+
+// The controls of one game, or null for an unknown id.
 export function getControls(gameId) {
   return Object.hasOwn(CONTROLS, gameId) ? CONTROLS[gameId] : null;
 }
