@@ -256,7 +256,7 @@ session.on('outdated', () => {
 // ---------------------------------------------------------------------------
 function showOverlay(title, text, actions = []) {
   clear(overlay);
-  overlay.append(h('div', { class: 'overlay__box', role: 'alertdialog', 'aria-live': 'assertive', 'aria-labelledby': 'ov-title' },
+  overlay.append(h('div', { class: 'overlay__box papier', role: 'alertdialog', 'aria-live': 'assertive', 'aria-labelledby': 'ov-title' },
     h('div', { class: 'spinner', 'aria-hidden': 'true', hidden: actions.length > 0 }),
     h('h2', { id: 'ov-title' }, title),
     h('p', {}, text),

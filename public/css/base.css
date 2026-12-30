@@ -1,30 +1,74 @@
-/* Design tokens, reset, typography and shared components. */
+/* "De kaartjeskraam" (docs/ontwerp-ui/README.md): design tokens, reset,
+   typography and shared components for the site (not the games). */
 :root {
-  --bg: #0a0a16;
-  --bg-2: #10102a;
-  --panel: #151532;
-  --panel-2: #1c1c40;
-  --line: #2c2c5e;
-  --text: #eef0ff;
-  --muted: #a6abd8;
-  --cyan: #3ef0ff;
-  --pink: #ff3ea5;
-  --yellow: #ffe14d;
-  --green: #5dff8a;
-  --red: #ff5c7a;
-  --focus: #ffe14d;
+  /* Palette: stall green, ticket paper, one action red. */
+  --groen-950: #0f2a22;
+  --groen-900: #173a2f;
+  --groen-800: #1f4a3c;
+  --groen-700: #2e5e4c;
+  --groen-400: #6e9884;
+  --groen-300: #a9c9b8;
+  --papier: #f3e7b3;
+  --papier-2: #e6d693;
+  --papier-3: #fbf4d6;
+  --inkt: #1d1a14;
+  --inkt-2: #5e5644;
+  --rood: #cf3a30;      /* actions only */
+  --rood-diep: #a82b23;
+  --wit: #ffffff;
 
-  --p0: #ff4d6d; --p1: #3ec5ff; --p2: #ffd23e; --p3: #5dff8a; --p4: #c77dff; --p5: #ff9a3e;
+  /* Player colours: same hue order as the games, always with dark ink on top. */
+  --p0: #e0525a; --p1: #3d8fe0; --p2: #f2c230; --p3: #3fae62; --p4: #a173db; --p5: #ee8a3a;
 
-  --radius: 14px;
-  --radius-sm: 8px;
-  --gap: clamp(12px, 2.5vw, 24px);
+  /* Semantic colours. A paper surface (.papier, dialogs, toasts) swaps them. */
+  --fg: var(--papier);
+  --fg-2: var(--groen-300);
+  --edge: var(--groen-400);       /* control borders, ≥ 3:1 */
+  --edge-soft: var(--groen-700);  /* decorative lines */
+  --field: var(--groen-950);
+  --hover: var(--groen-800);
+  --focus: var(--papier);
+  --surface: var(--groen-900);
+
+  /* Type: one system sans plus the arcade's own dot-matrix (SVG, dots.js). */
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  --glow-cyan: 0 0 12px rgba(62, 240, 255, 0.45);
-  --glow-pink: 0 0 14px rgba(255, 62, 165, 0.45);
+  --t-14: 0.875rem; --t-16: 1rem; --t-20: 1.25rem; --t-28: 1.75rem; --t-40: 2.5rem;
+  --lh-tight: 1.15; --lh: 1.5; --measure: 66ch;
+
+  /* Spacing on a 4 px grid. */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-6: 24px; --s-8: 32px; --s-12: 48px; --s-16: 64px;
+
+  /* Shape and depth: small radius, a shadow only for what floats. */
+  --r-ticket: 4px; --r-btn: 6px; --r-pill: 999px; --hole: 10px;
+  --shadow-float: 0 8px 24px rgb(5 15 11 / 0.45);
+
+  /* Motion: only as an answer to an action. */
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1); --t-fast: 160ms; --t-med: 220ms;
+
+  --page: 1200px; --tap: 44px;
+
+  /* Older names, still read by a few game side panels (board.css). */
+  --bg: var(--groen-950); --bg-2: var(--groen-950); --panel: var(--groen-900); --panel-2: var(--groen-800);
+  --line: var(--groen-700); --text: var(--papier); --muted: var(--groen-300);
+  --cyan: var(--papier); --yellow: var(--papier); --green: var(--papier); --pink: var(--rood); --red: #f19a8f;
+  --radius: var(--r-ticket); --radius-sm: var(--r-btn); --mono: var(--font); --gap: var(--s-6);
+  --shadow: var(--shadow-float);
   color-scheme: dark;
+}
+
+/* A paper surface: ink on ticket stock. Everything inside follows. */
+.papier, .dialog, .toast {
+  --fg: var(--inkt);
+  --fg-2: var(--inkt-2);
+  --edge: var(--inkt);
+  --edge-soft: rgb(29 26 20 / 0.2);
+  --field: var(--papier-3);
+  --hover: var(--papier-2);
+  --focus: var(--inkt);
+  --surface: var(--papier-2);
+  --text: var(--inkt); --muted: var(--inkt-2); --line: rgb(29 26 20 / 0.2);
+  background: var(--papier);
+  color: var(--inkt);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -33,143 +77,192 @@ body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
-  background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(255, 62, 165, 0.12), transparent 60%),
-    radial-gradient(900px 500px at 110% 10%, rgba(62, 240, 255, 0.1), transparent 60%),
-    var(--bg);
-  color: var(--text);
-  font: 16px/1.5 var(--font);
+  background: var(--groen-950);
+  color: var(--fg);
+  font: 400 var(--t-16) / var(--lh) var(--font);
   -webkit-font-smoothing: antialiased;
 }
 img, canvas, svg { display: block; max-width: 100%; }
 button, input, select { font: inherit; color: inherit; }
-h1, h2, h3, h4 { line-height: 1.15; margin: 0 0 0.5em; }
+h1, h2, h3, h4 { line-height: var(--lh-tight); margin: 0 0 0.5em; font-weight: 800; letter-spacing: -0.01em; }
 p { margin: 0 0 0.75em; }
 [hidden] { display: none !important; }
 
-:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-  border-radius: 6px;
-}
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .skip-link {
-  position: absolute; left: 12px; top: -60px; z-index: 100;
-  background: var(--yellow); color: #111; padding: 8px 14px; border-radius: var(--radius-sm); font-weight: 700;
+  position: absolute; left: var(--s-3); top: -80px; z-index: 100;
+  background: var(--papier); color: var(--inkt); padding: var(--s-2) var(--s-4); font-weight: 700;
 }
-.skip-link:focus { top: 12px; }
+.skip-link:focus { top: var(--s-3); }
 
 .visually-hidden {
   position: absolute !important; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
 }
 
-.muted { color: var(--muted); }
-.small { font-size: 0.875rem; }
-.eyebrow {
-  font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase;
-  color: var(--cyan); margin-bottom: 0.4em;
-}
-.neon { color: var(--pink); text-shadow: var(--glow-pink); }
+.muted { color: var(--fg-2); }
+.small { font-size: var(--t-14); }
+/* A small plain label above a block (no capitals, no tracking). */
+.eyebrow { font-size: var(--t-14); font-weight: 700; color: var(--fg-2); margin-bottom: var(--s-1); }
+
+/* --- Icons (icons.js): one set, 24 grid, 2 px stroke ---------------------- */
+.icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon--16 { width: 16px; height: 16px; }
+.icon--24 { width: 24px; height: 24px; }
+
+/* --- Dot-matrix text (dots.js): the arcade's 5×7 font as printer dots ------ */
+.dots { display: block; height: var(--dot-h, 28px); width: auto; max-width: 100%; overflow: visible; }
+.dots path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 0.78; }
+.dots--vet path { stroke-width: 0.98; }   /* small sizes keep their weight */
+.dots--v { width: 14px; height: auto; }
 
 /* --- Buttons ------------------------------------------------------------ */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.4em;
-  min-height: 44px; padding: 0.55em 1.1em;
-  border: 2px solid var(--line); border-radius: var(--radius-sm);
-  background: var(--panel-2); color: var(--text);
-  font-weight: 650; cursor: pointer; text-decoration: none;
-  transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: var(--tap); padding: 0 var(--s-4);
+  border: 2px solid var(--edge); border-radius: var(--r-btn);
+  background: transparent; color: var(--fg);
+  font-weight: 700; line-height: 1.2; cursor: pointer; text-decoration: none; text-align: center;
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
-.btn:hover:not(:disabled) { border-color: var(--cyan); box-shadow: var(--glow-cyan); }
-.btn:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn--primary { background: var(--pink); border-color: var(--pink); color: #14001a; }
-.btn--primary:hover:not(:disabled) { border-color: #ff7cc4; box-shadow: var(--glow-pink); }
-.btn--ok { background: var(--green); border-color: var(--green); color: #002b10; }
-.btn--ghost { background: transparent; }
-.btn--small { min-height: 34px; padding: 0.25em 0.7em; font-size: 0.875rem; }
-.btn--big { min-height: 52px; padding: 0.7em 1.6em; font-size: 1.1rem; }
+.btn:hover:not(:disabled) { background: var(--hover); border-color: var(--fg); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn--primary { background: var(--rood); border-color: var(--rood); color: var(--wit); }
+.btn--primary:hover:not(:disabled) { background: var(--rood-diep); border-color: var(--rood-diep); }
+/* "Klaar" (pressed): paper, so it reads as chosen, not as the next action. */
+.btn--ok { background: var(--papier); border-color: var(--papier); color: var(--inkt); }
+.papier .btn--ok { background: var(--papier-2); border-color: var(--inkt); }
+.btn--ok:hover:not(:disabled) { background: var(--papier-2); border-color: var(--papier-2); }
+.btn--ghost { border-color: transparent; }
+.btn--small { min-height: 36px; padding: 0 var(--s-3); font-size: var(--t-14); }
+.btn--big { min-height: 56px; padding: 0 var(--s-6); font-size: var(--t-20); }
+@media (pointer: coarse) { .btn--small { min-height: var(--tap); } }
 
 .icon-btn {
-  width: 44px; height: 44px; border-radius: 50%;
-  border: 2px solid var(--line); background: var(--panel); cursor: pointer; font-size: 1.1rem;
+  display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0;
+  border: 2px solid transparent; border-radius: var(--r-btn); background: transparent; color: var(--fg); cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
-.icon-btn:hover { border-color: var(--cyan); }
+.icon-btn:hover { background: var(--hover); border-color: var(--edge); }
+.icon-btn[aria-pressed="true"].icon-btn--mute { color: var(--fg-2); }
 
 /* --- Forms ----------------------------------------------------------------- */
-.field { display: grid; gap: 6px; margin-bottom: 14px; }
-.field label, .field__label { font-weight: 600; font-size: 0.9rem; color: var(--muted); }
-.field--readonly { grid-template-columns: 1fr auto; align-items: center; }
-.field--toggle { grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
-.field--toggle label { color: var(--text); font-weight: 600; cursor: pointer; }
-.checkbox { width: 22px; height: 22px; accent-color: var(--pink); cursor: pointer; }
-.field__value { font-weight: 650; }
+.field { display: grid; gap: var(--s-1); margin-bottom: var(--s-4); }
+.field label, .field__label { font-weight: 700; font-size: var(--t-14); color: var(--fg); }
+.field--readonly { grid-template-columns: 1fr auto; align-items: center; gap: var(--s-3); }
+.field--readonly .field__label { font-weight: 600; color: var(--fg-2); }
+.field--toggle { grid-template-columns: auto 1fr; align-items: center; gap: var(--s-3); min-height: var(--tap); }
+.field--toggle label { font-weight: 600; font-size: var(--t-16); cursor: pointer; }
+.field__value { font-weight: 700; }
+/* Checkbox as a small switch. */
+.checkbox {
+  appearance: none; margin: 0; width: 40px; height: 24px; flex: none; position: relative; cursor: pointer;
+  border: 2px solid var(--edge); border-radius: var(--r-pill); background: var(--field);
+  transition: background-color var(--t-fast) var(--ease);
+}
+.checkbox::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--fg-2); transition: transform var(--t-fast) var(--ease);
+}
+.checkbox:checked { background: var(--fg); border-color: var(--fg); }
+.checkbox:checked::after { background: var(--field); transform: translateX(16px); }
 .input, .select {
-  width: 100%; min-height: 44px; padding: 0.5em 0.8em;
-  background: var(--bg-2); border: 2px solid var(--line); border-radius: var(--radius-sm);
+  width: 100%; min-height: var(--tap); padding: 0 var(--s-3);
+  background: var(--field); color: var(--fg); border: 2px solid var(--edge); border-radius: var(--r-ticket);
 }
-.input:focus, .select:focus { border-color: var(--cyan); }
-.input--big { font-size: 1.15rem; }
-.select--small { width: auto; min-height: 34px; padding: 0.2em 0.5em; font-size: 0.875rem; }
+.select {
+  appearance: none; padding-right: var(--s-8);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+}
+.input:focus, .select:focus { border-color: var(--fg); }
+.input--big { font-size: var(--t-20); min-height: 56px; }
+.select--small { width: auto; min-height: 36px; font-size: var(--t-14); }
 
-/* --- Panels ------------------------------------------------------------------ */
-.panel {
-  background: linear-gradient(180deg, var(--panel), var(--bg-2));
-  border: 1px solid var(--line); border-radius: var(--radius);
-  padding: clamp(16px, 3vw, 24px); box-shadow: var(--shadow);
+/* --- Panels: plain blocks, no frames or shadows ------------------------------- */
+.panel { display: grid; gap: var(--s-3); align-content: start; min-width: 0; }
+.panel > * { margin: 0; }
+.panel__title { font-size: var(--t-20); display: flex; align-items: baseline; gap: var(--s-3); flex-wrap: wrap; }
+.panel__count { font-size: var(--t-14); font-weight: 400; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.panel__subtitle { font-size: var(--t-16); margin-top: var(--s-3); }
+
+/* --- Ticket (kaartje): paper with a tear-off stub and two notches ------------- */
+.kaartje {
+  --gat: var(--groen-950);
+  --strook: 56px;
+  position: relative; display: grid; grid-template-columns: var(--strook) minmax(0, 1fr);
+  border-radius: var(--r-ticket);
 }
-.panel__title { font-size: 1.1rem; }
-.panel__subtitle { font-size: 0.95rem; color: var(--muted); margin-top: 1.2em; }
+.kaartje__strook {
+  display: grid; align-content: space-between; justify-items: center; gap: var(--s-3);
+  padding: var(--s-4) var(--s-2); background: var(--papier-2); color: var(--inkt);
+  border-radius: var(--r-ticket) 0 0 var(--r-ticket); border-right: 2px dashed var(--inkt-2);
+}
+.kaartje__lijf { padding: var(--s-4) var(--s-4) var(--s-4) var(--s-6); min-width: 0; }
+.kaartje::before, .kaartje::after {
+  content: ''; position: absolute; left: calc(var(--strook) - var(--hole) + 1px);
+  width: calc(var(--hole) * 2); height: calc(var(--hole) * 2); border-radius: 50%; background: var(--gat);
+}
+.kaartje::before { top: calc(var(--hole) * -1); }
+.kaartje::after { bottom: calc(var(--hole) * -1); }
+.kaartje__kop { font-size: var(--t-20); margin: 0 0 var(--s-1); }
 
 /* --- Toasts ------------------------------------------------------------------ */
 .toasts {
-  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-  display: grid; gap: 8px; z-index: 60; width: min(92vw, 420px); pointer-events: none;
+  position: fixed; left: 50%; bottom: max(var(--s-4), env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: grid; gap: var(--s-2); z-index: 60; width: min(92vw, 420px); pointer-events: none;
 }
 .toast {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 12px 16px; border-radius: var(--radius-sm);
-  background: var(--panel-2); border: 1px solid var(--line); box-shadow: var(--shadow);
-  animation: toast-in 0.2s ease-out; pointer-events: auto;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+  padding: var(--s-3) var(--s-4); border-radius: var(--r-ticket); box-shadow: var(--shadow-float);
+  border-left: 6px solid var(--groen-700); font-weight: 600;
+  animation: toast-in var(--t-med) var(--ease); pointer-events: auto;
 }
-.toast--ok { border-color: var(--green); }
-.toast--error { border-color: var(--red); }
-@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
+.toast--ok { border-left-color: var(--groen-400); }
+.toast--error { border-left-color: var(--rood); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 
 /* --- Dialog ------------------------------------------------------------------ */
 .dialog {
-  width: min(92vw, 440px); padding: 24px; border-radius: var(--radius);
-  border: 1px solid var(--line); background: var(--panel); color: var(--text); box-shadow: var(--shadow);
+  width: min(92vw, 440px); padding: var(--s-6); border: 0; border-radius: var(--r-ticket); box-shadow: var(--shadow-float);
 }
-.dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(2px); }
-.dialog__title { font-size: 1.25rem; }
-.dialog__actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+.dialog::backdrop { background: rgb(8 22 17 / 0.72); }
+.dialog form { display: grid; gap: var(--s-3); }
+.dialog form > * { margin: 0; }
+.dialog__title { font-size: var(--t-20); }
+.dialog__actions { display: flex; gap: var(--s-2); justify-content: flex-end; margin-top: var(--s-2); flex-wrap: wrap; }
 
 /* --- Connection overlay ----------------------------------------------------- */
 .overlay {
-  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px;
-  background: rgba(5, 5, 15, 0.78); backdrop-filter: blur(3px);
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--s-4);
+  background: rgb(8 22 17 / 0.8);
 }
 .overlay__box {
-  width: min(92vw, 420px); text-align: center; padding: 28px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  width: min(92vw, 420px); padding: var(--s-6); border-radius: var(--r-ticket); box-shadow: var(--shadow-float);
+  display: grid; gap: var(--s-2);
 }
+.overlay__box > * { margin: 0; }
+.overlay__box h2 { font-size: var(--t-20); }
 .spinner {
-  width: 40px; height: 40px; margin: 0 auto 16px; border-radius: 50%;
-  border: 4px solid var(--line); border-top-color: var(--cyan); animation: spin 0.9s linear infinite;
+  width: 32px; height: 32px; border-radius: 50%;
+  border: 4px solid var(--edge-soft); border-top-color: var(--inkt); animation: spin 0.9s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.message { max-width: 560px; margin: 8vh auto 0; }
-.message__title { font-size: clamp(1.4rem, 4vw, 2rem); }
-.message__actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; justify-content: center; }
-.message .message__actions { justify-content: flex-start; }
-.invite { display: grid; gap: 8px; margin: 12px 0 18px; }
-.invite label { font-weight: 600; color: var(--muted); }
-.invite__row { display: flex; gap: 10px; }
+/* --- Message view (errors, invite) ------------------------------------------ */
+.message { max-width: 560px; margin: 8vh 0 0; display: grid; gap: var(--s-3); }
+.message > * { margin: 0; }
+.message__title { font-size: var(--t-28); }
+.message__text { max-width: var(--measure); }
+.message__actions { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-2); }
+.invite { display: grid; gap: var(--s-2); }
+.invite label { font-weight: 700; font-size: var(--t-14); }
+.invite__row { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.invite__row .input { flex: 1 1 12em; }
 
-.noscript { padding: 24px; text-align: center; }
+.noscript { padding: var(--s-6); }
 
 /* Player colours (no inline styles: the CSP forbids them) */
 [data-color="0"] { --pc: var(--p0); }
