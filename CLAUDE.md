@@ -152,8 +152,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   (38–62 % van de breedte), tikdoelen ≥ 56 px (hoofdactie ≥ 72), ≥ 12 px ertussen; linkshandig spiegelt, drie knopgroottes
   (`local 'padSettings'`, ook de snelheid van pijltje en kijken). Labels max. 7 tekens, `labelSize` maakt ze passend. Twin: slepen rechts = kijken/richten, ook vanaf de vuurknop. Trackpad: slepen (versneld) = pijltje,
   tik = klik, lang drukken = rechterknop (alleen als de game BTN.B heeft), hoofdknop vasthouden + slepen = slepen.
-- Laptop: koppelblok in `public/js/pad-link.js` (geel, "niet doorsturen", anders dan de uitnodigings-QR), HUD-knop
-  📱 in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
+- Laptop: koppelblok in `public/js/pad-link.js` (wit met inkt-stippelrand, "niet doorsturen" met rode streep, anders dan het gele kamerkaartje met de uitnodigings-QR), HUD-knop
+  met telefoonicoon in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
 - Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Kermisknokkers, Krochtkruipers, Spetterveld, Tuimelrace, Vier op een rij,
   Quizkoorts, Mijnenveger, linkshandig).
 

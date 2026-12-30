@@ -7,6 +7,7 @@ import { C2S } from '../../shared/messages.js';
 import { PAD_TOKEN_REFRESH_MS } from '../../shared/constants.js';
 import { createQr, drawQr } from './core/qr.js';
 import { h, toast } from './core/ui.js';
+import { icon } from './core/icons.js';
 
 const links = new WeakMap();
 let nextId = 0;
@@ -41,9 +42,9 @@ class PadLink {
       this._changed();
     });
     session.on('padState', ({ paired, connected, prev, replaced }) => {
-      if (replaced) toast('📱 Andere telefoon gekoppeld. De vorige is losgekoppeld.', { type: 'ok' });
-      else if (connected && !prev?.paired) toast('📱 Telefoon gekoppeld.', { type: 'ok' });
-      else if (!paired && prev?.paired) toast('📱 Telefoon losgekoppeld.');
+      if (replaced) toast('Andere telefoon gekoppeld. De vorige is losgekoppeld.', { type: 'ok' });
+      else if (connected && !prev?.paired) toast('Telefoon gekoppeld.', { type: 'ok' });
+      else if (!paired && prev?.paired) toast('Telefoon losgekoppeld.');
       if (connected) this.close(false); // the QR goes away as soon as a phone is paired
       this._changed();
     });
@@ -105,7 +106,7 @@ class PadLink {
         const qr = createQr(this.url);
         const px = 5;
         canvas.width = canvas.height = (qr.size + 8) * px;
-        drawQr(canvas.getContext('2d'), qr, px, { dark: '#1a1300', light: '#fff4c2' });
+        drawQr(canvas.getContext('2d'), qr, px, { dark: '#1d1a14', light: '#ffffff' });
       } catch {
         /* link too long: cannot happen with a 22-character token */
       }
@@ -135,15 +136,15 @@ class PadLink {
     } else {
       body.push(
         this.token ? this._qr() : h('p', { class: 'muted small' }, 'Koppelcode ophalen…'),
-        h('p', { class: 'padlink__warn' }, 'Scan met je eigen telefoon. Niet doorsturen: wie deze code scant, bestuurt jouw speler.'),
+        h('p', { class: 'padlink__warn padlink__warn--stop' }, h('strong', {}, 'Niet doorsturen.'), ' Scan met je eigen telefoon: wie deze code scant, bestuurt jouw speler.'),
         h('p', { class: 'muted small' }, 'De code werkt één keer en ververst zichzelf.'),
       );
     }
     if (this.isOpen && !paired) {
       body.push(h('button', { class: 'btn btn--small', type: 'button', 'data-key': `pad-hide-${this.id}`, onclick: () => { this.close(); onHide?.(); } }, 'Verberg'));
     }
-    return h('section', { class: 'padlink', 'aria-labelledby': this.titleId },
-      h('h3', { id: this.titleId, class: 'padlink__title' }, this.who ? `📱 Telefoon van ${this.who}` : '📱 Telefoon als controller'),
+    return h('section', { class: 'padlink papier', 'aria-labelledby': this.titleId },
+      h('h3', { id: this.titleId, class: 'padlink__title' }, icon('telefoon'), this.who ? `Telefoon van ${this.who}` : 'Telefoon als controller'),
       ...body);
   }
 }

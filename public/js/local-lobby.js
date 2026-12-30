@@ -10,6 +10,8 @@ import { gamepads } from './core/gamepad.js';
 import { isTouchFirst } from './core/input.js';
 import { padLinkFor } from './pad-link.js';
 import * as sfx from './core/audio.js';
+import { icon } from './core/icons.js';
+import { initial } from './lobby-bits.js';
 
 export function localBlock(party) {
   const room = party.main.room;
@@ -23,12 +25,12 @@ export function localBlock(party) {
     class: 'btn', type: 'button', 'data-key': 'local-add', disabled: !!reason || party.busy,
     'aria-describedby': reason ? 'local-reason' : null,
     onclick: () => addGuest(party),
-  }, party.busy ? 'Speler toevoegen…' : '👥 Speler toevoegen op dit scherm');
+  }, party.busy ? 'Speler toevoegen…' : [icon('plus'), 'Speler toevoegen op dit scherm']);
   const secret = game?.split === false && party.guests.length
     ? h('p', { class: 'padlink__warn' }, 'Dit spel heeft geheime informatie: met meer spelers op één scherm kan het niet starten. Zet de extra spelers op ‘Kijk mee’ of kies een ander spel.')
     : null;
   return h('section', { class: 'panel local', 'aria-labelledby': 'local-title' },
-    h('h3', { id: 'local-title', class: 'panel__title' }, '👥 Spelers op dit scherm'),
+    h('h2', { id: 'local-title', class: 'panel__title' }, icon('spelers'), 'Spelers op dit scherm'),
     h('p', { class: 'muted small' }, party.guests.length
       ? 'Elke speler krijgt een eigen vak op dit scherm en bestuurt met een eigen telefoon of controller. Het toetsenbord blijft van jou.'
       : 'Met meer mensen voor dit scherm? Voeg ze toe: iedereen krijgt een eigen vak en speelt met een eigen telefoon of controller.'),
@@ -54,7 +56,7 @@ function mainPadNotice(party) {
   const link = padLinkFor(party.main);
   return h('div', { class: 'local__notice' },
     h('p', { class: 'padlink__warn' }, `${party.main.myPlayer.name}, jij hebt ook een telefoon of controller nodig. Met meer spelers op één scherm zijn er geen knoppen op het scherm zelf. Alleen met een toetsenbord kan het zonder.`),
-    link.isOpen ? null : h('button', { class: 'btn btn--small btn--pad', type: 'button', 'data-key': 'local-main-pad', onclick: () => link.open() }, '📱 Koppel jouw telefoon'));
+    link.isOpen ? null : h('button', { class: 'btn btn--small btn--pad', type: 'button', 'data-key': 'local-main-pad', onclick: () => link.open() }, icon('telefoon', 'icon--16'), 'Koppel jouw telefoon'));
 }
 
 async function addGuest(party) {
@@ -75,17 +77,18 @@ function guestRow(party, g, n) {
   const pad = party.padOf(g);
   const waiting = party.waitingPad?.session === g;
   let control = 'Nog geen telefoon of controller';
-  if (g.pad.paired) control = g.pad.connected ? '📱 Telefoon gekoppeld' : '📱 Telefoon even weg';
-  else if (pad >= 0) control = `🎮 Controller ${pad + 1}`;
+  if (g.pad.paired) control = g.pad.connected ? 'Telefoon gekoppeld' : 'Telefoon even weg';
+  else if (pad >= 0) control = `Controller ${pad + 1}`;
   const tools = h('span', { class: 'player__tools' },
     h('button', {
       class: 'btn btn--small btn--pad', type: 'button', 'data-key': `local-pad-${p.id}`, 'aria-pressed': String(link.isOpen),
       onclick: () => (link.isOpen ? link.close() : link.open()),
-    }, g.pad.paired ? '📱' : '📱 Telefoon'),
+      'aria-label': g.pad.paired ? `Telefoon van ${p.name}` : null,
+    }, icon('telefoon', 'icon--16'), g.pad.paired ? null : 'Telefoon'),
     gamepads.supported ? h('button', {
       class: 'btn btn--small', type: 'button', 'data-key': `local-gp-${p.id}`, 'aria-pressed': String(waiting),
-      onclick: () => (waiting ? party.cancelPad() : pad >= 0 ? party.releasePad(g) : party.assignPad(g).then((i) => i < 0 || toast(`🎮 Controller ${i + 1} is van ${g.myPlayer?.name ?? 'deze speler'}.`, { type: 'ok' }))),
-    }, waiting ? 'Druk op een knop…' : pad >= 0 ? '🎮 Los' : '🎮 Controller') : null,
+      onclick: () => (waiting ? party.cancelPad() : pad >= 0 ? party.releasePad(g) : party.assignPad(g).then((i) => i < 0 || toast(`Controller ${i + 1} is van ${g.myPlayer?.name ?? 'deze speler'}.`, { type: 'ok' }))),
+    }, waiting ? 'Druk op een knop…' : [icon('controller', 'icon--16'), pad >= 0 ? 'Los' : 'Controller']) : null,
     h('button', {
       class: 'btn btn--small', type: 'button', 'data-key': `local-role-${p.id}`, 'aria-label': p.role === 'player' ? `Kijk mee: ${p.name}` : `Speel mee: ${p.name}`,
       onclick: () => g.send(C2S.ROLE, { role: p.role === 'player' ? 'spectator' : 'player' }),
@@ -102,13 +105,13 @@ function guestRow(party, g, n) {
         });
         if (ok) party.remove(g);
       },
-    }, '✕'),
+    }, icon('sluit')),
   );
   return h('li', { class: 'local__item' },
     h('div', { class: 'player', 'aria-label': `Speler ${n}, ${p.name}, kleur ${PLAYER_COLORS[p.color]?.name ?? ''}` },
-      h('span', { class: 'player__chip', 'aria-hidden': 'true', dataset: { color: String(p.color) } }, String(n)),
+      h('span', { class: 'player__chip', 'aria-hidden': 'true', dataset: { color: String(p.color) } }, initial(p.name)),
       h('span', { class: 'player__name' }, p.name),
-      h('span', { class: 'player__status' }, p.role === 'player' ? control : `Kijkt mee · ${control}`),
+      h('span', { class: 'player__status' }, p.role === 'player' ? control : `Kijkt mee, ${control.toLowerCase()}`),
       tools),
     link.isOpen || (g.pad.paired && !g.pad.connected) ? link.element() : null);
 }
