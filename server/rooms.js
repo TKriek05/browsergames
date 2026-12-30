@@ -101,8 +101,9 @@ export class RoomManager {
         return this._attachPad(conn, target, true);
       }
     }
-    const target = token ? this._padTarget(this.pads.take(token)) : null;
+    // Check the wait first: a good token is not burnt during a wait.
     if (this.ipLimiter.joinBlocked(conn.ip)) return conn.error(ERR.JOIN_LIMITED);
+    const target = token ? this._padTarget(this.pads.take(token)) : null;
     if (!target) {
       this.ipLimiter.joinMissed(conn.ip);
       return conn.error(ERR.PAD_EXPIRED);

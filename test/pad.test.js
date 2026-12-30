@@ -132,6 +132,9 @@ test('wrong tokens count as wrong room codes, then a good token is refused too',
     next.send('padPair', { token });
     assert.equal((await next.waitType('error')).code, ERR.JOIN_LIMITED, 'the same answer for a good token');
     next.close();
+    const other = await openPhone(server, { token }, { ip: '198.51.100.7' });
+    assert.equal(other.answer.t, 'padOk', 'the token was not burnt during the wait');
+    other.close();
     laptop.close();
   } finally {
     await server.close();
