@@ -47,7 +47,7 @@ node tools/botclients.js --rooms 8 --duration 60
 node tools/botclients.js --party --clients 2 --duration 120   # party-lobby: wisselt steeds van game (rooktest voor álle games)
 node tools/botclients.js --vote --clients 3 --duration 60     # stem-lobby: iedereen stemt, de stemmen wisselen de game
 node tools/botclients.js --pad --chaos                         # elke nep-speler koppelt een nep-telefoon als controller
-node tools/pad-browsercheck.js --shots docs/img                # Playwright: laptop + telefoon, vijf soorten games met de telefoon
+node tools/pad-browsercheck.js --shots docs/img                # Playwright: laptop + telefoon, zes games met de telefoon
 node tools/duel-browsercheck.js --shots docs/img               # Playwright: Kermisknokkers met twee pagina's (desktop + mobiel)
 node tools/duel-balance.js --games 10 --level hard             # Kermisknokkers: winstpercentage per knokker (bots)
 ```

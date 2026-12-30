@@ -139,7 +139,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   tik = klik, lang drukken = rechterknop (alleen als de game BTN.B heeft), hoofdknop vasthouden + slepen = slepen.
 - Laptop: koppelblok in `public/js/pad-link.js` (geel, "niet doorsturen", anders dan de uitnodigings-QR), HUD-knop
   📱 in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
-- Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Spetterveld, Vier op een rij,
+- Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Kermisknokkers, Spetterveld, Vier op een rij,
   Quizkoorts, Mijnenveger, linkshandig).
 
 ## Party-lobby
