@@ -13,7 +13,7 @@ const run = promisify(execFile); // the game server runs in this process: never 
 const BLANK = 0.012; // standard deviation (0–1) of a pane where nothing was drawn
 const SAME = 0.06; // 2D canvases of one shared field: at most this far apart (0–1; names and marks differ)
 
-async function open(kit, title, name, { init, url = kit.base } = {}) {
+export async function open(kit, title, name, { init, url = kit.base } = {}) {
   const ctx = await kit.browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
@@ -28,7 +28,7 @@ async function open(kit, title, name, { init, url = kit.base } = {}) {
 }
 
 // A second player on this screen; its pairing QR is closed again.
-async function addGuest(kit, page, room) {
+export async function addGuest(kit, page, room) {
   const before = room.players.length;
   await page.click('[data-key=local-add]');
   const guest = await kit.until(() => room.players.length > before && room.players.at(-1), 'a guest');
@@ -36,26 +36,26 @@ async function addGuest(kit, page, room) {
   return guest;
 }
 
-const pick = (room, main, game, settings) => {
+export const pick = (room, main, game, settings) => {
   room.handle(main, { t: 'game', game });
   if (settings) room.handle(main, { t: 'settings', settings });
 };
 
 // Start with the button in the lobby: it must come on by itself (guests ready).
-async function start(kit, page, room, panes, what) {
+export async function start(kit, page, room, panes, what) {
   await page.waitForSelector('[data-key=start]:not([disabled])', { timeout: 5000 }).catch(() => kit.fail(`${what}: Start stays off (${room.players.map((p) => `${p.name} ${p.ready}`)})`));
   await page.click('[data-key=start]');
   await kit.until(async () => (await page.locator('.split__pane canvas').count()) >= panes, `${what}: a canvas in ${panes} panes`);
 }
 
-async function stopGame(page) {
+export async function stopGame(page) {
   await page.locator('.hud button', { hasText: 'Stop' }).click();
   await page.locator('dialog button', { hasText: 'Stop' }).click();
   await page.waitForSelector('.lobby');
 }
 
 // Every pane draws something, and (one shared field) the same as the first.
-async function checkPanes(kit, page, what, { same = false } = {}) {
+export async function checkPanes(kit, page, what, { same = false } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'split-'));
   try {
     let spread = [];

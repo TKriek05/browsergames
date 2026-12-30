@@ -18,6 +18,7 @@ import { gamepads } from './core/gamepad.js';
 import { createGamepadNav } from './gamepad-nav.js';
 import { LocalParty } from './local-party.js';
 import { SplitHost } from './split-host.js';
+import { GameStage } from './game-stage.js';
 
 const session = new Session();
 const party = new LocalParty(session); // splitscreen: the other players on this screen
@@ -34,14 +35,15 @@ const views = {
 const lobby = new Lobby(views.lobby, session, { onLeave: leaveRoom, party });
 const gameHost = new GameHost(views.game, session, { onLeave: leaveRoom });
 const splitHost = new SplitHost(views.game, party, { onLeave: leaveRoom, overlay: $('#conn-overlay') });
-// The host that runs the game now (gamepad-nav asks it for the controller).
-const activeHost = () => (splitHost.active ? splitHost : gameHost);
-const unmountGame = () => {
-  gameHost.unmount();
-  splitHost.unmount();
-};
+const stage = new GameStage({
+  session, party, gameHost, splitHost,
+  view: {
+    isOpen: () => current === 'game',
+    open: () => show('game', { focus: false }),
+    wait: () => views.game.replaceChildren(h('p', { class: 'game__wait', role: 'status' }, 'De spelers op dit scherm komen terug…')),
+  },
+});
 const overlay = $('#conn-overlay');
-const RESTORE_WAIT_MS = 4000; // after a reload during a game: wait this long for the other players on this screen
 let current = 'hub';
 let lastGameId = null;
 // What the statistics call a close code (another tab took over: no error).
@@ -54,7 +56,7 @@ function show(name, { focus = true } = {}) {
   for (const [key, el] of Object.entries(views)) el.hidden = key !== name;
   current = name;
   document.body.dataset.view = name;
-  if (name !== 'game') unmountGame();
+  if (name !== 'game') stage.unmount();
   if (focus) {
     const target = views[name].querySelector('h1, h2, [data-autofocus]');
     if (target) {
@@ -187,7 +189,7 @@ function handleRequestError(err, gameId) {
 
 function leaveRoom() {
   session.leave(); // local guests leave with us (server and LocalParty)
-  unmountGame();
+  stage.unmount();
   goHub();
 }
 
@@ -204,28 +206,7 @@ session.on('joined', (room) => {
 
 session.on('start', (msg) => {
   stats.gameStarted(session, msg);
-  if ((gameHost.active || splitHost.active) && current === 'game') return; // already running (reconnect)
-  show('game', { focus: false });
-  if (!party.restoring) return mountGame(msg);
-  // Page reloaded during a game: the other players of this screen are on their
-  // way back to their seats, wait for them (not for ever).
-  views.game.replaceChildren(h('p', { class: 'game__wait', role: 'status' }, 'De spelers op dit scherm komen terug…'));
-  Promise.race([party.restored, new Promise((r) => setTimeout(r, RESTORE_WAIT_MS))]).then(() => {
-    if (current === 'game' && session.lastStart === msg && !gameHost.active && !splitHost.active) mountGame(msg);
-  });
-});
-
-function mountGame(msg) {
-  if (splitHost.wants()) splitHost.mount(msg);
-  else gameHost.mount(msg);
-}
-
-// Someone of this screen came back later than that: split the screen after all.
-party.onChange(() => {
-  if (current !== 'game' || !gameHost.active || !session.lastStart || !splitHost.wants()) return;
-  if (party.seatedSessions().some((s) => s.room.state !== 'playing')) return; // the game is just ending
-  gameHost.unmount();
-  splitHost.mount(session.lastStart);
+  stage.start(msg);
 });
 
 session.on('room', ({ room, prev }) => {
@@ -249,7 +230,7 @@ session.on('end', (msg) => {
 session.on('error', (msg) => {
   stats.failed(msg.code);
   if ([ERR.ROOM_CLOSED, ERR.KICKED, ERR.ROOM_NOT_FOUND, ERR.JOIN_LIMITED].includes(msg.code) && current !== 'hub') {
-    unmountGame();
+    stage.unmount();
     hideOverlay();
     setUrl(null);
     return errorMessage(msg.code);
@@ -455,9 +436,9 @@ renderHub();
 stats.pageLoaded();
 createGamepadNav({
   host: {
-    padScope: () => activeHost().padScope(),
-    padSystem: (went) => activeHost().padSystem(went),
-    onGamepad: (went, step, dt) => activeHost().onGamepad(went, step, dt),
+    padScope: () => stage.host.padScope(),
+    padSystem: (went) => stage.host.padSystem(went),
+    onGamepad: (went, step, dt) => stage.host.onGamepad(went, step, dt),
   },
   overlay,
   sfx,

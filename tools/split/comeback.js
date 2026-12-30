@@ -1,0 +1,91 @@
+// Scenarios of tools/split-browsercheck.js about coming back into a running
+// game: what a page shows after it missed something.
+import { execFile } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { open, pick } from './scenarios.js';
+
+const run = promisify(execFile);
+const SAME = 0.06; // two pictures of one field: at most this far apart (0–1)
+
+// How far two canvases (data URLs) are apart, 0–1.
+async function difference(a, b) {
+  const dir = await mkdtemp(join(tmpdir(), 'split-'));
+  try {
+    const files = [join(dir, 'a.png'), join(dir, 'b.png')];
+    await Promise.all([a, b].map((u, i) => writeFile(files[i], Buffer.from(u.split(',')[1], 'base64'))));
+    // compare exits with 1 when the pictures differ; the number is on stderr: "x (0..1)".
+    const out = await run('compare', ['-metric', 'RMSE', ...files, 'null:']).catch((e) => e);
+    return Number(/\(([\d.e-]+)\)/.exec(out.stderr)?.[1]);
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+}
+
+const picture = (page, n = 0) => page.evaluate((i) => new Promise((r) => {
+  requestAnimationFrame(() => r([...document.querySelectorAll('#view-game canvas')][i]?.toDataURL('image/png') ?? ''));
+}), n);
+
+// window.__cut(true): every socket closes and no new one opens, until __cut(false).
+function breakable() {
+  const Real = window.WebSocket;
+  const all = new Set();
+  let off = false;
+  window.WebSocket = class extends Real {
+    constructor(...args) {
+      if (off) throw new Error('offline');
+      super(...args);
+      all.add(this);
+    }
+  };
+  window.__cut = (v) => {
+    off = v;
+    if (v) for (const ws of all) ws.close();
+  };
+  localStorage.setItem('arcade:name', '"Wegvaller"');
+}
+
+// No splitscreen: a player loses the connection, the game ends, a new one
+// starts, the player comes back and sees the new game.
+export async function missed(kit) {
+  const { page, room, main, ctx } = await open(kit, 'Neon Tikkertje', 'Gastheer');
+  const ctx2 = await kit.browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+  await ctx2.addInitScript(breakable);
+  const other = await ctx2.newPage();
+  kit.watchConsole(other, 'wegvaller', kit.problems);
+  await other.goto(`${kit.base}/?room=${room.code}`);
+  const player = await kit.until(() => room.players.find((p) => p.name === 'Wegvaller'), 'the second player');
+  const play = async (game, settings) => {
+    pick(room, main, game, settings);
+    room.handle(player, { t: 'ready', ready: true });
+    room.handle(main, { t: 'start' });
+    if (!room.game) kit.fail(`${game} did not start`);
+    await page.waitForSelector('#view-game canvas');
+  };
+  const shows = async (what) => {
+    await kit.until(async () => {
+      const [a, b] = await Promise.all([picture(page), picture(other)]);
+      return a && b && (await difference(a, b)) < SAME;
+    }, `${what}: the player that came back sees another picture than the host`, 8000);
+  };
+
+  await play('tag', { arena: 'open' });
+  await other.waitForSelector('#view-game canvas');
+  await shows('Tikkertje');
+  // The same game with another arena, and then another game.
+  for (const [game, settings, what] of [['tag', { arena: 'maze' }, 'Tikkertje (doolhof)'], ['snake', undefined, 'Slangenstrijd']]) {
+    await other.evaluate(() => window.__cut(true));
+    await kit.until(() => !player.connected, 'the connection is gone');
+    room.handle(main, { t: 'toLobby' });
+    await page.waitForSelector('.lobby');
+    await play(game, settings);
+    await other.evaluate(() => window.__cut(false));
+    await kit.until(() => player.connected, 'the player is back');
+    await shows(what);
+    kit.log(`  ${what}: einde en nieuwe start gemist, na terugkomen het nieuwe spel`);
+  }
+  await ctx2.close();
+  await ctx.close();
+}

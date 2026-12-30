@@ -7,10 +7,11 @@
 //   - start: one pane per player, each phone moves only its own player
 //     (checked on the server), the pane of a guest can be closed (a bot takes over)
 //   - no console errors or warnings, no token in an address
-// And two longer ones (tools/split/scenarios.js):
+// And longer ones (tools/split/scenarios.js and comeback.js):
 //   reeks        Blokval, Kart (with a reload during the game), Rammelrand and twice Tikkertje with
 //                another arena: Start comes on by itself, every pane draws the right game
 //   controllers  two fake controllers and the keyboard: everyone drives only their own pane
+//   wegval       (one player per page) connection lost while the game ends and the next one starts
 // Headless Chromium draws 3D in software: this checks that it works, not how fast.
 //
 //   node tools/split-browsercheck.js                     # everything (about 2 minutes)
@@ -26,6 +27,7 @@ import { startServer } from '../server/app.js';
 import { loadConfig } from '../server/config.js';
 import { createLogger } from '../server/log.js';
 import { rounds, controllers } from './split/scenarios.js';
+import { missed } from './split/comeback.js';
 
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
@@ -280,6 +282,7 @@ const todo = [
   ...GAMES.map((game) => ({ id: game.id, run: (kit) => checkGame(kit, game) })),
   { id: 'reeks', run: rounds },
   { id: 'controllers', run: controllers },
+  { id: 'wegval', run: missed },
 ].filter((t) => !ONLY || ONLY.includes(t.id));
 // One at a time: three 3D panes in software WebGL need the whole machine, next
 // to another page the players hardly move and the check fails for nothing.
