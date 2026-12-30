@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import tumble from '../server/games/tumble.js';
 import { TB, EV, HZ, NONE, sinTurn, cosTurn, phase, boxOffset, boxTilt, hazardAngle, createRunner, placeRunner, stepRunner, stepInput, spawnPoint, groundAt } from '../shared/physics/tumble.js';
 import { TUMBLE_COURSES, buildCourse } from '../shared/maps/tumble-courses.js';
-import { TF, writeRunner, readRunner, readHeader } from '../shared/games/tumble.js';
+import { TF, writeRunner, readRunner, readHeader, writeHeader } from '../shared/games/tumble.js';
 import { createTumbleBot, stepTumbleBot, beginBotTick } from '../server/games/tumble-bots.js';
 import { ARCADE_PHASE } from '../shared/games/arcade.js';
 import { ByteWriter, ByteReader, quantizeAxis } from '../shared/binary.js';
@@ -304,4 +304,85 @@ test('settings: the room only accepts catalog values, the game clamps the rest',
   assert.deepEqual(make({ course: 'maan' }).order, ['fabriek']);
   assert.deepEqual(make({ course: { x: 1 } }).order.length, 3);
   assert.deepEqual(make({ course: 'kasteel' }).order, ['kasteel']);
+});
+
+// Speed after n ticks of running forward from standing still on box i.
+function speedAfter(C, i, n) {
+  const b = C.boxes[i];
+  const s = createRunner(0);
+  Object.assign(s, { x: b.cx, y: b.cy - b.hy + 1.5, z: b.z, plat: i, k: 0 });
+  for (let t = 0; t < n; t++) stepRunner(s, C, 0, 1, 0);
+  return s.vy;
+}
+
+test('course tour and header: the course index fits, box ids fit a byte, tour draws 3 different, alles plays all', () => {
+  assert.ok(TUMBLE_COURSES.length <= 16, 'four bits in the phase byte');
+  assert.ok(TUMBLE_COURSES.length <= 7, "'alles': num and total have three bits each");
+  const w = new ByteWriter(16);
+  for (let i = 0; i < 16; i++) {
+    for (const ph of [ARCADE_PHASE.COUNTDOWN, ARCADE_PHASE.END]) {
+      w.reset();
+      writeHeader(w, ph, 12.3, i, 5, 6, 4321, 999);
+      const h = readHeader(new ByteReader(w.toBytes()), {});
+      assert.deepEqual([h.phase, h.course, h.num, h.total, h.seed, h.tick], [ph, i, 5, 6, 4321, 999]);
+    }
+  }
+  for (const id of IDS) for (const seed of SEEDS) assert.ok(buildCourse(id, seed).boxes.length < NONE, 'plat is a u8');
+  const make = (course, seed) => tumble.create(fakeRoom([bot(0), bot(1)]), { seed, course });
+  assert.deepEqual([...make('alles', 4).order].sort(), IDS.slice().sort());
+  const seen = new Set();
+  for (let seed = 1; seed <= 16; seed++) {
+    const tour = make('tour', seed).order;
+    assert.equal(new Set(tour).size, Math.min(3, IDS.length));
+    tour.forEach((id) => seen.add(id));
+  }
+  assert.equal(seen.size, IDS.length, 'a tour can draw every course');
+  for (const course of ['alles', ...IDS]) assert.equal(normalizeSettings('tumble', { course }).course, course);
+});
+
+test('Glibbergletsjer: ice has little grip', () => {
+  const I = buildCourse('ijs', 2);
+  const F = buildCourse('fabriek', 2);
+  assert.equal(speedAfter(F, F.boxes.findIndex((b) => b.look === 'metal'), 6), TB.RUN);
+  assert.ok(speedAfter(I, I.boxes.findIndex((b) => b.ice && !b.P), 6) < TB.RUN * 0.25, 'ice: slow to get going');
+});
+
+test('Junglerunie: the river drags you sideways', () => {
+  const J = buildCourse('jungle', 2);
+  const ri = J.boxes.findIndex((b) => b.cvx);
+  const rb = J.boxes[ri];
+  const s = createRunner(0);
+  Object.assign(s, { x: rb.cx, y: rb.cy, z: rb.z, plat: ri, k: 0 });
+  for (let t = 0; t < 30; t++) stepRunner(s, J, 0, 0, 0);
+  assert.ok(Math.abs(s.x - rb.cvx) < 0.05 && Math.abs(s.x) > 3, `drifted to ${s.x}`);
+});
+
+test('Sterrenstation: trampolines launch you, a jump press adds height, low gravity', () => {
+  const R = buildCourse('ruimte', 2);
+  assert.ok(R.g < TB.G && R.g > 0);
+  const tb = R.boxes.find((b) => b.bounce);
+  const launch = (btn) => {
+    const r = createRunner(0);
+    Object.assign(r, { x: tb.cx, y: tb.cy, z: tb.z + 0.3, vz: -6, plat: NONE, air: 10, k: 0 });
+    let ev = 0;
+    for (let t = 0; t < 10 && !(ev & EV.BOUNCE); t++) ev = stepRunner(r, R, 0, 0, t === 0 ? btn : 0);
+    assert.ok(ev & EV.BOUNCE, 'bounced');
+    assert.equal(r.plat, NONE);
+    return r.vz;
+  };
+  assert.equal(launch(0), tb.bounce);
+  assert.equal(launch(1), tb.bounce + TB.BOUNCE_BOOST);
+  const peak = (C) => {
+    const r = createRunner(2);
+    placeRunner(r, C, 0, 0);
+    const z0 = r.z;
+    let top = z0;
+    for (let t = 0; t < 60; t++) {
+      stepRunner(r, C, 0, 0, t === 0 ? 1 : 0);
+      top = Math.max(top, r.z);
+    }
+    return top - z0;
+  };
+  const F = buildCourse('fabriek', 2);
+  assert.ok(peak(R) > peak(F) * 1.4, `space jump ${peak(R)} vs ${peak(F)}`);
 });

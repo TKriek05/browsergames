@@ -17,6 +17,7 @@ const COS = ANGLES.map(Math.cos);
 const SIN = ANGLES.map(Math.sin);
 const MAX_DECISIONS = 3; // per server tick, over all bots
 const STUCK_TICKS = 120;
+const IDLE_TICKS = 240; // standing still this long (afraid of every way through) also counts as stuck
 const WANDER_TICKS = 24;
 const PUSH_RANGE = 2.3;
 const FALL_TICKS = 36; // keep simulating a flight this long after the horizon
@@ -54,6 +55,7 @@ function evaluate(s, C, tx, ty, wx, wy, jump, ticks, hold) {
     const ev = stepRunner(sim, C, go ? wx : 0, go ? wy : 0, jump && t === 0 ? 1 : 0);
     if (ev & EV.RESPAWN) return -1e6 + t;
     if (ev & EV.HIT) pen += 40;
+    if (ev & EV.BOUNCE) break; // a trampoline counts as a landing: the next decision steers the flight
   }
   if (sim.plat === NONE && groundAt(C, sim.x, sim.y, sim.k, sim.z + 0.6, gnd) < sim.z - 12) pen += 400;
   const dx = tx - sim.x;
@@ -76,13 +78,12 @@ export function stepTumbleBot(e, C, others, rng) {
   const b = e.bot;
   const s = e.s;
   const L = b.L;
-  // Progress watchdog: no progress for a while → wander a bit.
   // Progress watchdog: trying to move without getting anywhere → prefer a
   // sideways way around for a while (still never a deadly one).
   if (s.y > b.best + 0.5) {
     b.best = s.y;
     b.since = 0;
-  } else if ((b.wx || b.wy) && ++b.since > STUCK_TICKS) {
+  } else if (++b.since > (b.wx || b.wy ? STUCK_TICKS : IDLE_TICKS)) {
     b.since = 0;
     b.best = s.y;
     b.wander = WANDER_TICKS;

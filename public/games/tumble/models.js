@@ -1,54 +1,13 @@
-// Tuimelrace in 3D: themes per course and the low-poly meshes (floors per
-// look, obstacles, the runner, scenery). Game (x, y, z) → 3D (x, z, -y):
-// the course runs into the screen (-z), height is up.
+// Tuimelrace in 3D: the low-poly meshes (floors per look, obstacles, the
+// runner) and the static world. Themes in themes.js, scenery in scenery.js.
+// Game (x, y, z) → 3D (x, z, -y): the course runs into the screen (-z).
 import { MeshBuilder } from '../../js/gl/mesh.js';
 import { createRng } from '../../../shared/rng.js';
 import { HZ } from '../../../shared/physics/tumble.js';
+import { RAINBOW } from './themes.js';
+import { scenery } from './scenery.js';
 
-// Sky, light and the colours of every floor look, per course.
-export const THEMES = {
-  fabriek: {
-    sky: ['#7cc6f2', '#fde7c8'], fog: ['#f6dcc0', 90, 260],
-    light: { dir: [-0.45, -1, -0.3], color: '#fff6e6', ambient: '#a8a2b8' },
-    sun: { dir: [0.4, 0.42, -0.8], radius: 0.05, top: '#fffbe8', bottom: '#ffd9a0' },
-    clouds: { count: 9, color: '#ffffff', shade: '#f2dccb', seed: 12 },
-    pit: '#e2559a', pitDeep: '#b63578', pitZ: -6.5, ground: '#d9c7a8',
-    looks: {
-      start: ['#ffd23e', '#d9a81a'], checkpoint: ['#5cc8ff', '#2f8fc4'], finish: ['#ffffff', '#3a3a4a'],
-      floor: ['#ffd23e', '#d9a81a'], belt: ['#3b3f4c', '#2a2d36'], rail: ['#e8423f', '#b52b29'], tile: ['#3e7bff', '#2a56c0'],
-      metal: ['#9fb0c4', '#6f8096'], lift: ['#ff9a3e', '#c96a1c'], turntable: ['#b77dff', '#7f4cc4'],
-    },
-    bars: { sweeper: '#e8423f', sweeperHigh: '#3e7bff', windmill: '#5dd46a', hammer: '#ff9a3e', ball: '#e8423f', post: '#f4f0e6' },
-  },
-  kasteel: {
-    sky: ['#5f9bd6', '#e4eef4'], fog: ['#d9e4ea', 100, 280],
-    light: { dir: [-0.6, -1, -0.2], color: '#fff3dc', ambient: '#8e9aa8' },
-    sun: { dir: [-0.5, 0.38, -0.75], radius: 0.05, top: '#fffbe8', bottom: '#ffe0a8' },
-    clouds: { count: 12, color: '#ffffff', shade: '#d6dde6', seed: 5 },
-    pit: '#2f6f78', pitDeep: '#1d4d55', pitZ: -6.5, ground: '#5d8f45',
-    looks: {
-      start: ['#b9b2a4', '#8c8576'], checkpoint: ['#c9a24a', '#8c6d28'], finish: ['#c9a24a', '#6d5420'],
-      floor: ['#b9b2a4', '#8c8576'], bridge: ['#9a6a3c', '#6a4426'], seesaw: ['#b07a44', '#6a4426'], stone: ['#a8a196', '#7d766a'],
-      wall: ['#a29b8e', '#77705f'], tower: ['#c9a24a', '#6d5420'], rail: ['#8c8576', '#6d675b'],
-    },
-    bars: { hammer: '#6b6f78', ball: '#3d4048', sweeper: '#8a5a2b', windmill: '#8a5a2b', post: '#5e3c23', sweeperHigh: '#8a5a2b' },
-  },
-  wolken: {
-    sky: ['#58a8f0', '#ffe9f4'], fog: ['#f3e6f4', 110, 300],
-    light: { dir: [-0.35, -1, -0.45], color: '#f4eee6', ambient: '#8a8aac' },
-    sun: { dir: [0.3, 0.5, -0.8], radius: 0.06, top: '#fffef0', bottom: '#ffe3f2' },
-    clouds: { count: 16, color: '#ffffff', shade: '#e8dcf0', seed: 21, height: 0.2 },
-    pit: '#6fa6e0', pitDeep: '#ffffff', pitZ: -26, ground: null,
-    looks: {
-      start: ['#f07ab4', '#c45a8e'], checkpoint: ['#f5c842', '#c99a1e'], finish: ['#f5b82e', '#c98a12'],
-      floor: ['#7fb4ec', '#5a84c4'], cloud: ['#7fb4ec', '#5a84c4'], stone: ['#7cc44a', '#7a5a3a'], rainbow: ['#ff6b6b', '#c94c6a'],
-      cloudTilt: ['#a98ae8', '#7c5fc0'], lift: ['#4fc4ea', '#2f94bc'], rail: ['#ffffff', '#dcd8ee'],
-    },
-    bars: { sweeper: '#ff9ad5', sweeperHigh: '#8fd1ff', windmill: '#ffd23e', hammer: '#b78cff', ball: '#b78cff', post: '#ffffff' },
-  },
-};
-
-const RAINBOW = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa'];
+export { THEMES } from './themes.js';
 
 // A floor/wall box in local space: top at y = 0, centred on x/z.
 export function boxMesh(b, theme) {
@@ -116,7 +75,68 @@ export function addBox(m, b, theme, ox, oy, oz) {
   } else if (b.look === 'stone') {
     m.color('#7bbf4a').box(ox, oy, oz, w * 0.94, 0.06, d * 0.94);
     m.color(side).cone(ox, oy - th, oz, Math.min(w, d) * 0.45, -2.2, 5);
+  } else {
+    addBoxExtra(m, b, top, side, ox, oy, oz, w, d, th);
   }
+}
+
+// Details of the looks of Glibbergletsjer, Junglerunie and Sterrenstation.
+function addBoxExtra(m, b, top, side, ox, oy, oz, w, d, th) {
+  const rnd = createRng(Math.round((b.cx + 50) * 17 + b.cy * 5 + b.z * 3));
+  if (b.look === 'ice' || b.look === 'icestep' || b.look === 'floe') {
+    // Shiny streaks on the ice.
+    m.color('#ffffff', { emissive: 0.25 });
+    const n = Math.max(2, Math.round((w * d) / 14));
+    for (let i = 0; i < n; i++) m.orientedBox(ox + (rnd() - 0.5) * w * 0.8, oy, oz + (rnd() - 0.5) * d * 0.8, 0.9 + rnd() * 1.6, 0.02, 0.1, rnd() * 3);
+    if (b.look === 'floe') m.color('#ffffff').box(ox, oy - th - 0.6, oz, w * 0.9, 0.6, d * 0.9);
+  } else if (b.look === 'snowbank') {
+    m.color('#ffffff');
+    for (let z = -b.hy + 0.6; z < b.hy; z += 1.6) m.sphere(ox, oy - 0.1, oz + z, 0.55 + rnd() * 0.2, 6, 3);
+  } else if (b.look === 'plank') {
+    m.color('#5a3a22');
+    for (let z = -b.hy + 0.5; z < b.hy; z += 1) m.box(ox, oy, oz + z, w, 0.03, 0.08);
+  } else if (b.look === 'rope') {
+    m.color('#5a4024');
+    for (let z = -b.hy + 0.5; z < b.hy; z += 1) m.box(ox, oy, oz + z, w, 0.03, 0.08);
+    // Hand ropes on posts along both sides (low, never in the way).
+    m.color('#d8c08a').box(ox - b.hx - 0.1, oy + 0.9, oz, 0.08, 0.08, d).box(ox + b.hx + 0.1, oy + 0.9, oz, 0.08, 0.08, d);
+    m.color('#6e5230');
+    for (let z = -b.hy; z <= b.hy; z += 4) m.box(ox - b.hx - 0.1, oy - 0.2, oz + z, 0.2, 1.2, 0.2).box(ox + b.hx + 0.1, oy - 0.2, oz + z, 0.2, 1.2, 0.2);
+  } else if (b.look === 'reed') {
+    m.color('#7fae4a');
+    for (let z = -b.hy + 0.4; z < b.hy; z += 0.9) m.cone(ox + (rnd() - 0.5) * 0.5, oy, oz + z, 0.25, 0.8 + rnd() * 0.9, 4);
+  } else if (b.look === 'mossy' || b.look === 'pillar') {
+    m.color('#6f9a45').box(ox + (rnd() - 0.5) * w * 0.4, oy, oz + (rnd() - 0.5) * d * 0.4, w * 0.5, 0.05, d * 0.4);
+  } else if (b.look === 'temple' || b.look === 'templestep' || b.look === 'ruinwall') {
+    m.color(side);
+    for (let z = -b.hy + 1.5; z < b.hy; z += 3) m.box(ox, oy, oz + z, w * 0.98, 0.02, 0.1);
+    if (b.look === 'temple') m.color('#c0502e').box(ox, oy, oz, Math.min(w, d) * 0.3, 0.03, Math.min(w, d) * 0.3);
+  } else if (b.look === 'deck' || b.look === 'panel') {
+    m.color('#5d6577');
+    for (let z = -b.hy + 2; z < b.hy; z += 4) m.box(ox, oy, oz + z, w * 0.98, 0.02, 0.08);
+    m.color('#5ad1ff', { emissive: 0.8 }).box(ox - b.hx + 0.2, oy, oz, 0.12, 0.03, d * 0.96).box(ox + b.hx - 0.2, oy, oz, 0.12, 0.03, d * 0.96);
+  } else if (b.look === 'pad') {
+    m.color('#ffffff', { emissive: 0.6 }).box(ox, oy, oz, w * 0.7, 0.03, 0.18).box(ox, oy, oz, 0.18, 0.03, d * 0.7);
+    m.color('#5ad1ff', { emissive: 0.9 }).cylinder(ox, oy - th - 0.5, oz, Math.min(w, d) * 0.3, 0.5, 8);
+  } else if (b.look === 'tramp') {
+    // A springy mat in a frame, springs underneath.
+    m.color('#2b2f40').box(ox, oy - 0.02, oz, w * 0.86, 0.06, d * 0.8);
+    m.color('#ff5a8a', { emissive: 0.3 }).box(ox, oy + 0.03, oz, w * 0.5, 0.02, d * 0.4);
+    m.color('#c8ced8');
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.cylinder(ox + sx * b.hx * 0.7, oy - th - 1.2, oz + sz * b.hy * 0.6, 0.22, 1.2, 6);
+  }
+}
+
+// Ripples on a river floor that flows sideways (scrolled by the scene along x).
+export function riverRipples(b) {
+  const m = new MeshBuilder().color('#d8f2ee', { emissive: 0.2 });
+  const rnd = createRng(Math.round(b.cy * 13));
+  for (let i = 0; i < Math.round(b.hx * b.hy * 0.5); i++) {
+    const x = (rnd() - 0.5) * (b.hx * 2 - 2.4);
+    const z = (rnd() - 0.5) * (b.hy * 2 - 0.6);
+    m.box(x, 0.03, z, 0.8 + rnd() * 0.8, 0.02, 0.1);
+  }
+  return m.build();
 }
 
 // Belt stripes (scrolled by the scene).
@@ -129,6 +149,12 @@ export function beltStripes(b) {
   return m.build();
 }
 
+// Pendulum arms per look: [colour, thickness] (default: a metal rod).
+const ARMS = {
+  icicle: ['#9fc6e0', 0.12],
+  log: ['#c9a66b', 0.12],
+};
+
 // The moving part of a hazard in local space (pivot at the origin).
 export function hazardMesh(h, theme) {
   const m = new MeshBuilder();
@@ -136,8 +162,17 @@ export function hazardMesh(h, theme) {
   if (h.type === HZ.SWEEP) {
     for (let a = 0; a < h.arms; a++) {
       const yaw = (a / (2 * h.arms)) * Math.PI * 2;
+      if (h.look === 'laser') {
+        m.color(col, { emissive: 1 }).orientedBox(0, 0, 0, h.L * 2, h.zh, h.r * 2, yaw);
+        continue;
+      }
       m.color(col).orientedBox(0, 0, 0, h.L * 2, h.zh, h.r * 2, yaw);
-      m.color('#ffffff').orientedBox(0, h.zh * 0.35, 0, h.L * 2 + 0.02, h.zh * 0.3, h.r * 2 + 0.02, yaw);
+      m.color(h.look === 'totem' ? '#f2d35a' : '#ffffff').orientedBox(0, h.zh * 0.35, 0, h.L * 2 + 0.02, h.zh * 0.3, h.r * 2 + 0.02, yaw);
+    }
+    if (h.look === 'totem') {
+      // A carved pole: stacked heads.
+      for (let i = 0; i < 3; i++) m.color(i % 2 ? '#c0502e' : '#3f8a6a').box(0, 0.9 + i * 0.9, 0, 1.5, 0.9, 1.5);
+      m.color('#f2d35a').box(0, 1.25, 0.76, 0.9, 0.2, 0.02).box(0, 2.15, 0.76, 0.9, 0.2, 0.02);
     }
     m.color(theme.bars.post).cylinder(0, -0.2, 0, 0.6, h.post - h.z0 + 0.2, 10, { top: col });
   } else if (h.type === HZ.WHEEL) {
@@ -165,9 +200,18 @@ export function hazardMesh(h, theme) {
     m.color('#ffffff').wheel(0, 0, 0, 0.9, h.w * 2 + 0.4, 10, theme.bars.post);
   } else {
     // Hammer/ball on an arm hanging down from the pivot.
-    m.color('#4a4d55').box(0, -h.L, 0, 0.25, h.L, 0.25);
+    const [armColor, armW] = ARMS[h.look] ?? ['#4a4d55', 0.25];
+    m.color(armColor).box(0, -h.L, 0, armW, h.L, armW);
     if (h.look === 'ball') m.color(col).sphere(0, -h.L, 0, h.r, 10, 7);
-    else {
+    else if (h.look === 'icicle') {
+      // A block of ice with icicles hanging from it.
+      m.color(col).octa(0, -h.L, 0, h.r * 1.05, h.r * 1.2);
+      m.color('#e8f7ff');
+      for (const dz of [-0.5, 0, 0.5]) m.cone(dz * 0.8, -h.L - h.r * 0.6, dz, 0.3, -1.2, 5);
+    } else if (h.look === 'log') {
+      m.color(col).wheel(0, -h.L, 0, h.r, h.w * 2, 10, '#c9a066');
+      m.color('#5a3a22').wheel(0, -h.L, 0, h.r + 0.04, 0.25, 10);
+    } else {
       m.color(col).wheel(0, -h.L, 0, h.r, h.w * 2, 10, '#ffffff');
       m.color('#ffffff').wheel(0, -h.L, 0, h.r + 0.05, 0.3, 10);
     }
@@ -214,86 +258,6 @@ export function buildWorld(C, theme) {
   m.color(theme.pit).box(0, theme.pitZ - 0.5, -len / 2 + 30, 400, 0.5, len + 260);
   scenery(m, C, theme);
   return m.build();
-}
-
-function scenery(m, C, theme) {
-  const rnd = createRng(C.seed * 7 + C.id.length);
-  const len = C.length;
-  if (C.id === 'fabriek') {
-    // Factory halls, chimneys, giant toy blocks and gears beside the course.
-    for (let y = -20; y < len + 40; y += 24) {
-      for (const s of [-1, 1]) {
-        const x = s * (34 + rnd() * 10);
-        m.color('#c9b8a0').box(x, -7, -y, 16, 14 + rnd() * 8, 20, { top: '#8c7a66' });
-        if (rnd() < 0.6) m.color('#9a3b32').cylinder(x + s * 4, 0, -y - 4, 1.6, 26 + rnd() * 10, 10, { top: '#3a3a44' });
-      }
-    }
-    const toys = ['#e8423f', '#3e7bff', '#ffd23e', '#5dd46a', '#ff9a3e', '#b77dff'];
-    for (let i = 0; i < 40; i++) {
-      const s = rnd() < 0.5 ? -1 : 1;
-      const x = s * (12 + rnd() * 14);
-      const y = rnd() * len;
-      const size = 1.5 + rnd() * 3;
-      m.color(toys[i % toys.length]).orientedBox(x, -7, -y, size, size + 7, size, rnd() * 3);
-      if (rnd() < 0.4) m.color(toys[(i + 2) % toys.length]).sphere(x, size, -y, size * 0.45, 8, 5);
-    }
-    for (let i = 0; i < 10; i++) {
-      const s = i % 2 ? -1 : 1;
-      m.color('#9fb0c4').wheel(s * (20 + rnd() * 6), 4 + rnd() * 8, -rnd() * len, 3 + rnd() * 2, 0.8, 12, '#6f8096');
-    }
-  } else if (C.id === 'kasteel') {
-    // Grass banks, towers with pointed roofs, the castle at the end.
-    m.color(theme.ground).box(-62, -7, -len / 2, 90, 4, len + 160).box(62, -7, -len / 2, 90, 4, len + 160);
-    for (let y = -10; y < len + 30; y += 18) {
-      for (const s of [-1, 1]) {
-        const x = s * (22 + rnd() * 8);
-        const h = 13 + rnd() * 10;
-        m.color('#a29b8e').cylinder(x, -3, -y, 3.2, h, 10, { top: '#8c8576' });
-        m.color('#b83a3a').cone(x, h - 3, -y, 3.8, 5 + rnd() * 3, 10);
-      }
-    }
-    for (let i = 0; i < 50; i++) {
-      const s = rnd() < 0.5 ? -1 : 1;
-      const x = s * (19 + rnd() * 40);
-      const y = rnd() * (len + 40);
-      m.color('#3f7a35').cone(x, -3, -y, 1.6 + rnd(), 4 + rnd() * 3, 6);
-    }
-    m.color('#a29b8e').box(0, 0, -(len + 30), 60, 22, 14, { top: '#8c8576' });
-    for (let x = -28; x <= 28; x += 4) m.color('#a29b8e').box(x, 22, -(len + 30) + 6, 2, 2, 2);
-  } else {
-    // A sea of clouds below, puffs and floating islands around.
-    m.color('#ffffff');
-    for (let i = 0; i < 90; i++) {
-      const x = (rnd() - 0.5) * 220;
-      const y = rnd() * (len + 120) - 40;
-      const r = 3 + rnd() * 5;
-      const base = Math.abs(x) < 12 + r ? -24 : -18; // deeper right under the course
-      m.color(rnd() < 0.3 ? '#f4ecff' : '#ffffff').sphere(x, base - r * 0.3 + rnd() * 3, -y, r, 8, 5);
-    }
-    for (let i = 0; i < 12; i++) {
-      const s = i % 2 ? -1 : 1;
-      const x = s * (26 + rnd() * 30);
-      const y = rnd() * len;
-      const z = 6 + rnd() * 18;
-      const r = 3 + rnd() * 3;
-      m.color('#7bbf4a').cylinder(x, z, -y, r, 1, 8, { top: '#8ed35a' });
-      m.color('#9a7a5a').cone(x, z, -y, r, -r * 1.6, 8);
-      m.color('#3f7a35').cone(x, z + 1, -y, 1.2, 3, 6);
-    }
-    // A rainbow arc behind the finish.
-    const zf = -(len + 50);
-    for (let i = 0; i < RAINBOW.length; i++) {
-      const R = 40 - i * 1.6;
-      const r = R - 1.6;
-      m.color(RAINBOW[i], { emissive: 0.4 });
-      for (let a = 0; a < 24; a++) {
-        const t0 = (a / 24) * Math.PI;
-        const t1 = ((a + 1) / 24) * Math.PI;
-        const p = (t, rr) => [Math.cos(t) * rr, Math.sin(t) * rr - 8, zf];
-        m.face([p(t0, R), p(t1, R), p(t1, r), p(t0, r)], [0, 0, 1]);
-      }
-    }
-  }
 }
 
 // --- The runner: a round "tuimelaar" with a visor, facing +x, feet at 0 ------------------------

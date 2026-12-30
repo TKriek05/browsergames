@@ -8,11 +8,15 @@
 // start, z up. Boxes: centre (cx, cy), half sizes (hx, hy), top z, thickness th.
 import { createRng } from '../rng.js';
 import { HZ, TB } from '../physics/tumble.js';
+import { ijs, jungle, ruimte } from './tumble-courses-extra.js';
 
 export const TUMBLE_COURSES = [
   { id: 'fabriek', name: 'Speelgoedfabriek' },
   { id: 'kasteel', name: 'Kasteel Kantelburcht' },
   { id: 'wolken', name: 'Wolkenparcours' },
+  { id: 'ijs', name: 'Glibbergletsjer' },
+  { id: 'jungle', name: 'Junglerunie' },
+  { id: 'ruimte', name: 'Sterrenstation' },
 ];
 export const courseIndex = (id) => Math.max(0, TUMBLE_COURSES.findIndex((c) => c.id === id));
 
@@ -35,7 +39,7 @@ function builder(seed) {
     box(o) {
       const b = {
         cx: 0, cy: 0, z: 0, hx: 7, hy: 2, th: 1.2, mx: 0, my: 0, mz: 0, tilt: 0, P: 0, off: 0, cvx: 0, cvy: 0,
-        cp: -1, finish: false, look: 'floor', ...o,
+        cp: -1, finish: false, ice: false, bounce: 0, look: 'floor', ...o,
       };
       C.boxes.push(b);
       return C.boxes.length - 1;
@@ -237,7 +241,7 @@ function wolken(B) {
   B.finish(14, { z: 4, look: 'finish' });
 }
 
-const BUILD = { fabriek, kasteel, wolken };
+const BUILD = { fabriek, kasteel, wolken, ijs, jungle, ruimte };
 
 // Index boxes and hazards per stretch of BUCKET units along y, so a query
 // only looks at what is near (moving boxes count for their whole path).

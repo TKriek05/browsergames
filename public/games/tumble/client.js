@@ -123,6 +123,10 @@ export function createGame() {
       scene?.dust(s.x, s.y, s.z, 6);
     }
     if (ev & EV.LAND) scene?.dust(s.x, s.y, s.z, 10);
+    if (ev & EV.BOUNCE) {
+      sfx.play('ready');
+      scene?.dust(s.x, s.y, s.z, 8);
+    }
     if (ev & EV.PUSH) {
       sfx.play('throw');
       scene?.push(s.x, s.y, s.z, s.fx, s.fy);

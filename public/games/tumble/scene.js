@@ -7,7 +7,7 @@ import { rgb } from '../../js/gl/mesh.js';
 import { create, compose } from '../../js/gl/mat4.js';
 import { createParticles3D } from '../../js/gl/particles.js';
 import { TB, HZ, boxOffset, boxTilt, hazardAngle } from '../../../shared/physics/tumble.js';
-import { THEMES, buildWorld, boxMesh, beltStripes, hazardMesh, runnerBody, runnerFoot, runnerHand, ringMesh } from './models.js';
+import { THEMES, buildWorld, boxMesh, beltStripes, riverRipples, hazardMesh, runnerBody, runnerFoot, runnerHand, ringMesh } from './models.js';
 
 const TAU = Math.PI * 2;
 const CAM_BACK = 11;
@@ -67,6 +67,7 @@ export function createTumbleScene(canvas, { reducedMotion }) {
       for (const b of C.boxes) {
         if (b.P) moving.push({ b, mesh: r.mesh(boxMesh(b, theme)) });
         if (b.look === 'belt') belts.push({ b, mesh: r.mesh(beltStripes(b)) });
+        else if (b.cvx) belts.push({ b, mesh: r.mesh(riverRipples(b)) });
       }
       for (const h of C.hazards) hazards.push({ h, mesh: r.mesh(hazardMesh(h, theme)) });
       cam.ready = false;
@@ -116,8 +117,13 @@ export function createTumbleScene(canvas, { reducedMotion }) {
         r.draw(mesh, m);
       }
       for (const { b, mesh } of belts) {
-        const shift = (((k * TB.DT * b.cvy) % 2) + 2) % 2;
-        compose(m, b.cx, b.z, -(b.cy + shift - 1));
+        if (b.cvx) {
+          const sx = (((k * TB.DT * b.cvx) % 2.4) + 2.4) % 2.4;
+          compose(m, b.cx + sx - 1.2, b.z, -b.cy);
+        } else {
+          const shift = (((k * TB.DT * b.cvy) % 2) + 2) % 2;
+          compose(m, b.cx, b.z, -(b.cy + shift - 1));
+        }
         r.draw(mesh, m);
       }
       for (const { h, mesh } of hazards) {

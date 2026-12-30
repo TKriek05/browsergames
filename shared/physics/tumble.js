@@ -40,11 +40,14 @@ export const TB = {
   HIT_STUN: 20,
   KILL_Z: -14,
   SPEED_MAX: 60,
+  ICE_ACCEL: 9, // steering on an ice floor (box.ice)
+  ICE_STUN: 4, // a stunned runner on ice barely slows down
+  BOUNCE_BOOST: 4.5, // a jump pressed as you land on a trampoline (box.bounce) adds this
 };
 
 export const NONE = 255; // no platform
 export const BIT = { PREV_A: 1, PREV_B: 2 };
-export const EV = { JUMP: 1, HIT: 2, RESPAWN: 4, CHECKPOINT: 8, PUSH: 16, LAND: 32 };
+export const EV = { JUMP: 1, HIT: 2, RESPAWN: 4, CHECKPOINT: 8, PUSH: 16, LAND: 32, BOUNCE: 64 };
 export const HZ = { SWEEP: 0, WHEEL: 1, HAMMER: 2 };
 // Buttons as the realtime input sends them (BTN.A, BTN.B).
 const BTN_JUMP = 1;
@@ -79,7 +82,10 @@ export function phase(k, P, off) {
 }
 
 // --- Boxes (floors, walls, moving/tilting/conveyor platforms) -----------------------
-// b: { cx, cy, z (top), hx, hy, th, mx, my, mz, tilt, P, off, cvx, cvy, cp, finish }
+// b: { cx, cy, z (top), hx, hy, th, mx, my, mz, tilt, P, off, cvx, cvy, cp, finish, ice, bounce }
+// ice: slippery (little grip); bounce > 0: a trampoline that launches you
+// upwards at that speed the moment you touch it. A course may set its own
+// gravity C.g (low gravity in space); default TB.G.
 const OFF = { x: 0, y: 0, z: 0 };
 export function boxOffset(b, k, out = OFF) {
   if (!b.P) {
@@ -376,6 +382,7 @@ export function stepRunner(s, C, wx, wy, btn) {
   const k0 = s.k;
   const k1 = k0 + 1;
   let ground = s.plat !== NONE;
+  const ice = ground && C.boxes[s.plat].ice;
 
   // 1. The floor you stand on carries you (moving, conveyor) or lets you slide (tilting).
   if (ground) {
@@ -416,7 +423,7 @@ export function stepRunner(s, C, wx, wy, btn) {
   const control = s.stun === 0;
   const tx = control ? wx * P.RUN : 0;
   const ty = control ? wy * P.RUN : 0;
-  const acc = (control ? (ground ? P.ACCEL : P.AIR_ACCEL) : ground ? P.STUN_GROUND : P.STUN_AIR) * DT;
+  const acc = (control ? (ground ? (ice ? P.ICE_ACCEL : P.ACCEL) : P.AIR_ACCEL) : ground ? (ice ? P.ICE_STUN : P.STUN_GROUND) : P.STUN_AIR) * DT;
   const dvx = tx - s.vx;
   const dvy = ty - s.vy;
   const dv = Math.sqrt(dvx * dvx + dvy * dvy);
@@ -450,7 +457,7 @@ export function stepRunner(s, C, wx, wy, btn) {
   s.y += s.vy * DT;
   walls(s, C, k1);
   const zPrev = s.z;
-  if (!ground) s.vz -= P.G * DT;
+  if (!ground) s.vz -= (C.g ?? P.G) * DT;
   s.z += s.vz * DT;
   const top = groundAt(C, s.x, s.y, k1, (zPrev > s.z ? zPrev : s.z) + P.STEP_UP, gnd);
   const wasGround = s.plat !== NONE;
@@ -460,6 +467,15 @@ export function stepRunner(s, C, wx, wy, btn) {
     s.vz = 0;
     s.plat = gnd.i;
     s.air = 0;
+    const bounce = C.boxes[gnd.i].bounce;
+    if (bounce) {
+      // Trampoline: straight back up (higher with a jump pressed just now).
+      s.vz = bounce + (s.jb > 0 && control ? P.BOUNCE_BOOST : 0);
+      s.jb = 0;
+      s.plat = NONE;
+      s.air = P.COYOTE + 1;
+      ev |= EV.BOUNCE;
+    }
   } else {
     s.plat = NONE;
     if (ground) s.vz = 0; // walked off a ledge: start falling from rest

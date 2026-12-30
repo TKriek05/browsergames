@@ -349,6 +349,11 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   ontvanger (`viewOf(player)` geeft de speler zelf, zie `gameloop.js`): alleen je eigen loper met volledige staat, geen obstakels.
   Bots (`server/games/tumble-bots.js`) simuleren een paar kandidaat-inputs vooruit, max. 3 beslissingen per tick.
   Test: elke baan is te halen (bot), spawns nooit in een obstakel, obstakels periodiek.
+  Zes banen (`tumble-courses.js` + `tumble-courses-extra.js`). Doos-eigenschappen `ice` (weinig grip, `TB.ICE_ACCEL`),
+  `bounce` (trampoline: lanceert met die snelheid, `EV.BOUNCE`; springen erbij = `BOUNCE_BOOST`), `cvx` (stroming opzij)
+  en per baan `C.g` (zwaartekracht, Sterrenstation). Baan-index zit in de bovenste 4 bits van de fase-byte (max. 16 banen);
+  `course: 'tour'` = 3 willekeurige verschillende banen, `'alles'` = allemaal. Thema's in `public/games/tumble/themes.js`,
+  decor in `scenery.js`. Bots zien een stuit als landing (simulatie stopt bij `EV.BOUNCE`).
 
 ## Turbo Kart GP
 
