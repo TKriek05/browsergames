@@ -97,7 +97,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   als `BIN.PAD_OUT` door naar `player.conn` van dezelfde speler → `Input.setRemote` voegt het samen met
   toetsenbord/gamepad/touch (knoppen OR, stick van de telefoon wint buiten het midden, korte tik telt, na
   `PAD_STALE_MS` zonder bericht alles los). Daarna gewoon één `INPUT` per tick: voorspelling en `InputQueue` blijven gelijk.
-- Koppelen: laptop `C2S.PAD_TOKEN` → eenmalig token (128 bit, 120 s, één open per speler) in `PadRegistry`
+- Koppelen: laptop `C2S.PAD_TOKEN` → eenmalig token (128 bit, 120 s; na verversen blijft het vorige nog `PAD_TOKEN_OVERLAP_MS` geldig, max. 2 open per speler, een geslaagde koppeling sluit het andere) in `PadRegistry`
   (`server/pads.js`, sleutel = sha256). QR = `https://<host>/pad#<token>`: het token staat in het fragment, nooit
   een kamercode. Telefoon `C2S.PAD_PAIR { token | resume }`; elke mislukking geeft `ERR.PAD_EXPIRED` en telt als verkeerde
   kamercode (`joinMissed`), tijdens een wachttijd ook voor een goed token `JOIN_LIMITED`.

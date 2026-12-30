@@ -37,6 +37,7 @@ export const RECONNECT_GIVE_UP_MS = 90_000;
 // Phone as controller: the phone is an extra input source of the laptop.
 export const PAD_TOKEN_TTL_MS = 120_000; // a pairing token (QR) is valid this long, once
 export const PAD_TOKEN_REFRESH_MS = 100_000; // the laptop asks for a fresh one while the QR is open
+export const PAD_TOKEN_OVERLAP_MS = 15_000; // after a refresh the previous token still works this long
 export const PAD_HEARTBEAT_MS = 500; // the phone repeats its state this often
 export const PAD_STALE_MS = 1_500; // the laptop drops the phone state after this long without news
 export const PAD_SEND_MIN_MS = 25; // the phone sends at most 40 states per second (conn limit is 60/s)

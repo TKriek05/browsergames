@@ -81,17 +81,34 @@ test('a phone pairs with a one-time token and gets only its own summary', async 
   }
 });
 
-test('a new token makes the open one invalid', async () => {
+test('after a refresh the previous token works briefly; pairing closes the other one', async () => {
   const server = await startTestServer();
   try {
     const laptop = await createRoom(server, 'Speler', 'kartrace');
     const first = await askToken(laptop);
     const second = await askToken(laptop);
-    assert.equal((await openPhone(server, { token: first })).answer.code, ERR.PAD_EXPIRED);
-    assert.equal((await openPhone(server, { token: second })).answer.t, 'padOk');
+    const third = await askToken(laptop);
+    assert.equal((await openPhone(server, { token: first })).answer.code, ERR.PAD_EXPIRED, 'at most two open tokens');
+    assert.equal((await openPhone(server, { token: second })).answer.t, 'padOk', 'the previous one still works');
+    assert.equal((await openPhone(server, { token: third })).answer.code, ERR.PAD_EXPIRED, 'the other open one stopped');
   } finally {
     await server.close();
   }
+});
+
+test('PadRegistry: the previous token stops after the overlap', () => {
+  const reg = new PadRegistry({ maxTokens: 10, ttlMs: 1000, overlapMs: 100 });
+  const a = reg.issue('ABCD', 'p1', 0);
+  const b = reg.issue('ABCD', 'p1', 500);
+  assert.equal(reg.take(a, 601), null, 'overlap over');
+  assert.deepEqual(reg.take(b, 601), { code: 'ABCD', playerId: 'p1' });
+  const c = reg.issue('ABCD', 'p1', 0);
+  const d = reg.issue('ABCD', 'p1', 50);
+  assert.deepEqual(reg.take(c, 90), { code: 'ABCD', playerId: 'p1' }, 'within the overlap');
+  reg.revokePlayer('ABCD', 'p1');
+  assert.equal(reg.take(d, 90), null, 'revoke closes all open tokens');
+  assert.equal(reg.size, 0);
+  assert.equal(reg.byPlayer.size, 0);
 });
 
 test('PadRegistry: tokens expire, are capped and are stored as hashes only', () => {

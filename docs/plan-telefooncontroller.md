@@ -64,7 +64,7 @@ Waarom zo, en niet de server de telefoon-input in de `InputQueue` laten zetten:
    (nieuw, `server/pads.js`, één per server naast `RoomManager`):
    `sha256(token) → { code, playerId, expiresAt: now + 120 s }`. De map is gesleuteld op de **hash**: opzoeken lekt
    via timing niets, en een heapdump bevat geen bruikbare tokens.
-   - Per speler maximaal **één openstaand token**: een nieuw verzoek maakt het vorige ongeldig.
+   - Per speler maximaal **twee openstaande tokens**: na een nieuw verzoek blijft het vorige nog 15 s geldig (wie net voor het verversen scande), oudere vervallen. Een geslaagde koppeling sluit het andere open token. *(Gebouwd na review; eerst was het één token zonder overlap.)*
    - Totaal maximaal `MAX_ROOMS × 6` openstaande tokens; verlopen tokens ruimt `RoomManager.sweep()` op (elke seconde).
    - Alleen voor mensen (`!player.isBot`) met een geldige zitplek. Toeschouwers mogen ook (kan na een rolwissel nut hebben).
 3. Antwoord: `S2C.PAD_TOKEN { token, ttl: 120 }`. De laptop zet in de QR:
@@ -140,7 +140,7 @@ Alleen wat de knoppenpagina nodig heeft, nooit spelinhoud:
 | Kamercodes raden makkelijker maken | Geen kamercode in de link of het antwoord; foute en goede tokens geven tijdens een wachttijd hetzelfde antwoord; `PAD_PAIR` zit in dezelfde limiet als `JOIN`. |
 | Token stelen (meekijken, foto van het scherm) | QR alleen na een klik, verdwijnt zodra er gekoppeld is, 120 s geldig, eenmalig. De laptop ziet altijd "📱 gekoppeld" met een ontkoppelknop. Schade is begrensd: een dief stuurt alleen die ene speler aan, ziet niets geheims en kan geen lobby-acties doen. |
 | Replay | Token wordt bij de eerste poging verbruikt. `resume` werkt alleen voor een bestaande koppeling en vervalt bij ontkoppelen, vervanging of na 60 s zonder verbinding. `seq` in `PAD_IN` maakt oude berichten op dezelfde verbinding waardeloos. |
-| Te veel controllers | Eén per speler (nieuwe vervangt oude), max. 6 per kamer, max. één openstaand token per speler, globaal plafond op tokens. |
+| Te veel controllers | Eén per speler (nieuwe vervangt oude), max. 6 per kamer, max. twee openstaande tokens per speler (korte overlap na verversen), globaal plafond op tokens. |
 | Flooding | Eigen per-verbinding-bucket (60/s), strikes bij onbekende of verboden berichten, `PAD_TOKEN` in de lobby-bucket. Doorsturen is O(1) en zonder allocatie (vaste buffer per speler). |
 | Origin | De telefoonpagina is dezelfde origin; de bestaande `originAllowed`-check in `ws.js` blijft gelden, niets erbij. |
 | Token in logs | Nooit loggen (ook niet in debug). Alleen `pad paired/ended { room, player, ip: logIp() }`. Fragment komt niet in http-logs; `Referrer-Policy: same-origin` staat al. Test die de logregels opvangt en controleert dat het token er niet in staat. |
@@ -232,7 +232,7 @@ Alleen wat de knoppenpagina nodig heeft, nooit spelinhoud:
 `PAD_IN` alleen (de route in `rooms.handleBinary` controleert dat het een pad-verbinding is, `INPUT` alleen van een speler).
 
 **Tests** (`test/pad.test.js`, `test/pads-layout.test.js`, uitbreiding van `robustness.test.js`):
-- token eenmalig, verlopen na 120 s, nieuw token maakt het oude ongeldig, plafond op aantal tokens;
+- token eenmalig, verlopen na 120 s, na verversen blijft het vorige token nog even geldig, plafond op aantal tokens;
 - fout/verlopen/gebruikt token → zelfde antwoord, telt als `joinMissed`; tijdens wachttijd ook een goed token geweigerd;
 - pad-verbinding mag geen lobby-actie of `INPUT` (strike), geen `JOIN`; laptop mag geen `PAD_IN`;
 - `PAD_IN` komt alleen bij de laptop van dezelfde speler aan, nooit bij anderen; nulstaat bij wegvallen telefoon;

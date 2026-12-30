@@ -22,7 +22,7 @@ export class RoomManager {
     this.registry = registry;
     this.refusals = refusals;
     this.rooms = new Map();
-    this.pads = new PadRegistry({ maxTokens: config.maxRooms * MAX_PEOPLE_PER_ROOM });
+    this.pads = new PadRegistry({ maxTokens: config.maxRooms * MAX_PEOPLE_PER_ROOM * 2 });
     this.timing = {
       reconnectGraceMs: RECONNECT_GRACE_MS,
       hostMigrateDelayMs: HOST_MIGRATE_DELAY_MS,
@@ -118,6 +118,7 @@ export class RoomManager {
   }
 
   _attachPad(conn, { room, player }, viaResume) {
+    this.pads.revokePlayer(room.code, player.id); // the other open token (overlap) stops too
     if (conn.pad && conn.pad.player !== player) conn.pad.room.padLost(conn);
     room.attachPad(player, conn, viaResume);
   }
