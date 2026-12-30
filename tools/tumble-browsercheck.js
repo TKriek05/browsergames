@@ -78,8 +78,10 @@ async function start(browser, app, base, id, touch) {
   await page.click('text=Start spel');
   const game = await until(() => [...app.rooms.rooms.values()].find((r) => r.players.some((p) => p.name === name))?.game, 'a game');
   await until(() => game.phase === 1, 'the race starts');
+  game._checkEnd = () => {}; // the bots are quick: do not end the race during the checks
   if (game.course.id !== id) fail(`course ${game.course.id} instead of ${id}`);
   const e = game.ents.find((x) => x.player.name === name);
+  for (const o of game.ents) if (o !== e) o.done = true; // bots out of the way: no shoving during the checks
   // Back to a checkpoint (its middle), standing still.
   const place = async (cp) => {
     placeRunner(e.s, game.course, cp, game.tickNo);
