@@ -40,6 +40,11 @@ function breakable() {
       all.add(this);
     }
   };
+  // Net gives up after 90 seconds: __late() makes it that much later.
+  const now = performance.now.bind(performance);
+  let shift = 0;
+  performance.now = () => now() + shift;
+  window.__late = () => { shift += 100000; };
   window.__cut = (v) => {
     off = v;
     if (v) for (const ws of all) ws.close();
@@ -132,5 +137,39 @@ export async function watching(kit) {
   await kit.until(async () => (await difference(before, await picture(page))) < 0.15, 'the watcher sees the same landscape');
   if (!room.game) kit.fail('the game stopped');
   kit.log('  meekijkende hoofdspeler: laatste gast stopt, het spel blijft in beeld');
+  await ctx.close();
+}
+
+// The connection is gone so long that every socket of the screen gave up:
+// "Opnieuw proberen" brings the guest back too, or removes it when its seat is gone.
+export async function again(kit) {
+  const { page, room, main, ctx } = await open(kit, 'Neon Tikkertje', 'Opnieuw', { init: breakable });
+  const guest = await addGuest(kit, page, room);
+  const giveUp = async () => {
+    await page.evaluate(() => window.__cut(true));
+    await kit.until(() => !room.players.some((p) => p.connected), 'every connection is gone');
+    await kit.sleep(100);
+    await page.evaluate(() => window.__late());
+    await page.waitForSelector('#conn-overlay button', { timeout: 15000 });
+    await kit.sleep(3000); // the guest's own socket gives up as well
+  };
+  const retry = async () => {
+    await page.evaluate(() => window.__cut(false));
+    await page.locator('#conn-overlay button', { hasText: 'Opnieuw proberen' }).click();
+    await page.waitForSelector('#conn-overlay', { state: 'hidden' });
+  };
+  await giveUp();
+  await retry();
+  await kit.until(() => main.connected && guest.connected, 'the main player and the guest are back');
+  if ((await page.locator('.local__item').count()) !== 1) kit.fail('the guest is not in the list');
+  kit.log('  opnieuw proberen: hoofdspeler en gast terug op hun plek');
+
+  await giveUp();
+  room.vacate(main, 'timeout'); // the grace period is over: the guest's seat goes along
+  await retry();
+  await kit.until(() => room.players.filter((p) => p.connected).length === 1, 'the main player is back');
+  await kit.until(async () => (await page.locator('.local__item').count()) === 0, 'the guest without a seat leaves the list');
+  await addGuest(kit, page, room);
+  kit.log('  plek verlopen: gast netjes uit de lijst, en er kan een nieuwe bij');
   await ctx.close();
 }

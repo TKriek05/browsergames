@@ -35,6 +35,7 @@ export class LocalParty {
     this.restored = Promise.resolve(); // done when the guests of before a reload are back (or gone)
     main.on('joined', (room) => {
       if (!this.restoring) this.restored = this._restore(room);
+      this._retryGuests();
     });
     main.on('room', () => this._followReady());
     main.on('left', () => this._dropAll());
@@ -135,10 +136,18 @@ export class LocalParty {
     this._changed();
   }
 
-  // The main player removes a guest (the server answers with room: null).
+  // The main player removes a guest (the server answers with room: null). No
+  // answer comes to a guest without a connection: that one goes right away.
   remove(guest) {
-    if (!guest.me) return this._drop(guest);
-    this.main.send(C2S.LOCAL_REMOVE, { id: guest.me });
+    if (guest.me) this.main.send(C2S.LOCAL_REMOVE, { id: guest.me });
+    if (!guest.me || !guest.net?.isOpen) this._drop(guest);
+  }
+
+  // The main player is back after "Opnieuw proberen": the guests whose
+  // connection gave up as well try again. Their seat still exists, or the
+  // server says SEAT_GONE and they leave the list.
+  _retryGuests() {
+    for (const g of this.guests) if (g.net?.status === 'failed') g.net.retry();
   }
 
   _drop(guest) {

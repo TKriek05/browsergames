@@ -135,6 +135,35 @@ test('after a reload: restored resolves once every guest is back, and not when w
   }
 });
 
+test('after "Opnieuw proberen" the guests that gave up try again too', () => {
+  const t = setup(['p2', 'p3', 'p4']);
+  const retried = [];
+  const status = { p2: 'failed', p3: 'open', p4: 'reconnecting' };
+  for (const g of t.guests) g.net = { status: status[g.me], retry: () => retried.push(g.me), close() {} };
+  t.main.emit('joined', t.main.room);
+  assert.deepEqual(retried, ['p2'], 'only the one that gave up');
+  // The server: that seat is gone. Session forgets the room and says 'left'.
+  t.guests[0].room = null;
+  t.guests[0].emit('left');
+  assert.deepEqual(t.party.guests.map((g) => g.me), ['p3', 'p4']);
+  assert.equal(t.saved().length, 2);
+  t.done();
+});
+
+test('✕ removes a guest without a connection right away, others when the server says so', () => {
+  const t = setup(['p2', 'p3']);
+  const [lost, there] = t.guests;
+  lost.net = { isOpen: false, close() {} };
+  there.net = { isOpen: true, close() {} };
+  t.main.sent.length = 0;
+  t.party.remove(there);
+  assert.equal(t.party.guests.length, 2, 'waits for the answer');
+  t.party.remove(lost);
+  assert.deepEqual(t.party.guests, [there]);
+  assert.deepEqual(t.main.sent, [['localRemove', { id: 'p3' }], ['localRemove', { id: 'p2' }]], 'the server hears it too, for a seat that still exists');
+  t.done();
+});
+
 const pad = (index, a = false) => ({ index, id: `pad ${index}`, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: [{ pressed: a, value: a ? 1 : 0 }] });
 
 test('a controller for a guest: stored at once, read by that guest alone, given back on release', async (ctx) => {
