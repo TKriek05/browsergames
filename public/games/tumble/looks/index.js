@@ -11,9 +11,11 @@
 import * as snoep from './snoep.js';
 import * as piraten from './piraten.js';
 import * as vulkaan from './vulkaan.js';
+import * as daken from './daken.js';
 
 export const LOOKS = {
   snoep,
   piraten,
   vulkaan,
+  daken,
 };
