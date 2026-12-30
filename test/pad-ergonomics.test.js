@@ -6,7 +6,8 @@ import { padLayout, PAD_SIZES, MIN_TAP, MIN_MAIN, MIN_GAP, MIDDLE, overlaps, cir
 import { PADS } from '../shared/pads.js';
 
 // Free area under the header (CSS px): small, medium and big phones.
-const LANDSCAPE = [[568, 262], [640, 300], [740, 318], [844, 330], [932, 372]];
+// 240 px: a low phone with the browser bar showing (the lowest we support).
+const LANDSCAPE = [[568, 240], [640, 240], [667, 240], [740, 240], [844, 240], [568, 262], [640, 300], [740, 318], [844, 330], [932, 372]];
 const PORTRAIT = [[320, 500], [375, 600], [430, 800]];
 
 function* layouts(sizes) {

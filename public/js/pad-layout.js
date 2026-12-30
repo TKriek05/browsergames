@@ -83,6 +83,19 @@ function shoulderButtons(list, s, w, m) {
   return out;
 }
 
+function slideShoulders(buttons, s) {
+  const g = BASE.gap * s;
+  const arc = buttons.filter((b) => b.kind !== 'shoulder');
+  return buttons.map((b) => {
+    if (b.kind !== 'shoulder') return b;
+    const hits = arc.filter((a) => overlaps(a, b, MIN_GAP));
+    if (!hits.length) return b;
+    const right = b.x + b.w / 2 > Math.min(...arc.map((a) => a.x));
+    const x = right ? Math.min(...hits.map((a) => a.x)) - g - b.w : Math.max(...hits.map((a) => a.x + a.w)) + g;
+    return { ...b, x };
+  });
+}
+
 function pick(b) {
   return { bit: b.bit, label: b.label };
 }
@@ -140,6 +153,10 @@ export function padLayout(spec, { w, h, hand = 'right', size = 'M' } = {}) {
     if (!bad(buttons, w, h) || s <= minScale) break;
     s = Math.max(minScale, s - 0.03);
   }
+  // A low screen (browser bar showing): the top of the arc reaches the top
+  // edge. Slide a shoulder button inward along the top edge, past the arc
+  // buttons under it; it stays at the top, out of the middle.
+  if (bad(buttons, w, h)) buttons = slideShoulders(buttons, s);
   out.scale = s;
   out.buttons = buttons;
 
