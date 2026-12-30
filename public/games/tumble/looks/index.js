@@ -1,0 +1,13 @@
+// Tuimelrace: the look of every course with its own file (the first six
+// courses live in themes.js, models.js and scenery.js). A look file exports:
+//   theme     sky, fog, light, looks (floor colours: [top, side]), bars (obstacle
+//             colours), stripe/ripple (belt and current colour), noPillar (looks
+//             that float: no pillar underneath)
+//   boxes     { look: (m, g) => … } details on a box, on top of the plain box;
+//             g = { b, ox, oy, oz, w, d, th, top, side, rnd } (3D, oy = the top)
+//   hazards   { look: (m, h, col, theme) => … } the whole moving part, local
+//             space with the pivot at the origin
+//   scenery   (m, C, theme, rnd) => … everything around the course
+
+export const LOOKS = {
+};

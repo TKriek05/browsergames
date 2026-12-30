@@ -4,10 +4,13 @@
 import { MeshBuilder } from '../../js/gl/mesh.js';
 import { createRng } from '../../../shared/rng.js';
 import { HZ } from '../../../shared/physics/tumble.js';
-import { RAINBOW } from './themes.js';
+import { THEMES as BASE, RAINBOW } from './themes.js';
+import { LOOKS } from './looks/index.js';
 import { scenery } from './scenery.js';
 
-export { THEMES } from './themes.js';
+// Every course's theme: the first six in themes.js, the others in looks/<id>.js.
+export const THEMES = { ...BASE };
+for (const [id, look] of Object.entries(LOOKS)) THEMES[id] = { ...look.theme, id };
 
 // A floor/wall box in local space: top at y = 0, centred on x/z.
 export function boxMesh(b, theme) {
@@ -19,6 +22,7 @@ export function boxMesh(b, theme) {
 // Box at (ox, oy, oz) (3D); the details depend on its look.
 export function addBox(m, b, theme, ox, oy, oz) {
   const [top, side] = theme.looks[b.look] ?? theme.looks.floor;
+  const own = LOOKS[theme.id]?.boxes?.[b.look];
   const w = b.hx * 2;
   const d = b.hy * 2;
   const th = b.th;
@@ -43,6 +47,11 @@ export function addBox(m, b, theme, ox, oy, oz) {
     return;
   }
   m.color(side).box(ox, oy - th, oz, w, th, d, { top });
+  if (own) {
+    // A look of the course's own file (looks/<id>.js), on top of the plain box.
+    own(m, { b, ox, oy, oz, w, d, th, top, side, rnd: createRng(Math.round((b.cx + 50) * 17 + b.cy * 5 + b.z * 3)) });
+    return;
+  }
   if (b.look === 'start' || b.look === 'finish' || b.look === 'checkpoint') {
     // Checkered band across the line.
     const cells = Math.max(2, Math.round(w / 1.2));
@@ -128,8 +137,8 @@ function addBoxExtra(m, b, top, side, ox, oy, oz, w, d, th) {
 }
 
 // Ripples on a river floor that flows sideways (scrolled by the scene along x).
-export function riverRipples(b) {
-  const m = new MeshBuilder().color('#d8f2ee', { emissive: 0.2 });
+export function riverRipples(b, color = '#d8f2ee') {
+  const m = new MeshBuilder().color(color, { emissive: 0.2 });
   const rnd = createRng(Math.round(b.cy * 13));
   for (let i = 0; i < Math.round(b.hx * b.hy * 0.5); i++) {
     const x = (rnd() - 0.5) * (b.hx * 2 - 2.4);
@@ -140,8 +149,8 @@ export function riverRipples(b) {
 }
 
 // Belt stripes (scrolled by the scene).
-export function beltStripes(b) {
-  const m = new MeshBuilder().color('#ffd23e');
+export function beltStripes(b, color = '#ffd23e') {
+  const m = new MeshBuilder().color(color);
   for (let z = -b.hy; z <= b.hy - 0.5; z += 2) {
     m.face([[-b.hx * 0.9, 0.03, z], [0, 0.03, z - 0.6], [0, 0.03, z - 0.2], [-b.hx * 0.9, 0.03, z + 0.4]], [0, 1, 0]);
     m.face([[0, 0.03, z - 0.6], [b.hx * 0.9, 0.03, z], [b.hx * 0.9, 0.03, z + 0.4], [0, 0.03, z - 0.2]], [0, 1, 0]);
@@ -159,6 +168,11 @@ const ARMS = {
 export function hazardMesh(h, theme) {
   const m = new MeshBuilder();
   const col = theme.bars[h.look] ?? theme.bars.sweeper;
+  const own = LOOKS[theme.id]?.hazards?.[h.look];
+  if (own) {
+    own(m, h, col, theme);
+    return m.build();
+  }
   if (h.type === HZ.SWEEP) {
     for (let a = 0; a < h.arms; a++) {
       const yaw = (a / (2 * h.arms)) * Math.PI * 2;
@@ -222,12 +236,13 @@ export function hazardMesh(h, theme) {
 // Fixed parts around a hazard (supports), in world space.
 function addHazardFrame(m, h, theme) {
   const post = theme.bars.post;
+  const y0 = Math.min(-8, theme.pitZ - 1); // the posts reach the bottom of the pit
   if (h.type === HZ.WHEEL) {
-    m.color(post).box(h.cx - h.L - 1.6, -8, -h.cy, 0.9, h.cz + 8.4, 0.9).box(h.cx + h.L + 1.6, -8, -h.cy, 0.9, h.cz + 8.4, 0.9);
+    m.color(post).box(h.cx - h.L - 1.6, y0, -h.cy, 0.9, h.cz + 0.4 - y0, 0.9).box(h.cx + h.L + 1.6, y0, -h.cy, 0.9, h.cz + 0.4 - y0, 0.9);
     m.color(post).box(h.cx, h.cz - 0.25, -h.cy, h.L * 2 + 4, 0.5, 0.4);
   } else if (h.type === HZ.HAMMER) {
     const reach = h.L * 1.05 + 2;
-    m.color(post).box(h.cx - reach, -8, -h.cy, 0.9, h.cz + 8.6, 0.9).box(h.cx + reach, -8, -h.cy, 0.9, h.cz + 8.6, 0.9);
+    m.color(post).box(h.cx - reach, y0, -h.cy, 0.9, h.cz + 0.6 - y0, 0.9).box(h.cx + reach, y0, -h.cy, 0.9, h.cz + 0.6 - y0, 0.9);
     m.color(post).box(h.cx, h.cz, -h.cy, reach * 2 + 0.9, 0.7, 0.9);
   }
 }
@@ -235,11 +250,12 @@ function addHazardFrame(m, h, theme) {
 // Everything that never moves: static floors, supports, the pit and scenery.
 export function buildWorld(C, theme) {
   const m = new MeshBuilder();
+  const y0 = Math.min(-10, theme.pitZ - 1);
   for (const b of C.boxes) {
     if (b.P || b.look === 'belt' || b.look === 'hidden') continue;
     addBox(m, b, theme, b.cx, b.z, -b.cy);
     // Pillars under raised floors.
-    if (b.z > 0.5 && b.look !== 'cloud') m.color(theme.looks[b.look]?.[1] ?? '#888888').box(b.cx, -10, -b.cy, Math.min(2, b.hx), 10 + b.z - b.th, Math.min(2, b.hy));
+    if (b.z > 0.5 && b.look !== 'cloud' && !theme.noPillar?.includes(b.look)) m.color(theme.looks[b.look]?.[1] ?? '#888888').box(b.cx, y0, -b.cy, Math.min(2, b.hx), b.z - b.th - y0, Math.min(2, b.hy));
   }
   for (const b of C.boxes) if (b.look === 'belt') addBox(m, { ...b, look: 'belt' }, theme, b.cx, b.z, -b.cy);
   for (const h of C.hazards) addHazardFrame(m, h, theme);

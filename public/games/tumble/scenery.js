@@ -2,6 +2,7 @@
 // Game (x, y, z) → 3D (x, z, -y).
 import { createRng } from '../../../shared/rng.js';
 import { RAINBOW } from './themes.js';
+import { LOOKS } from './looks/index.js';
 
 export function scenery(m, C, theme) {
   const rnd = createRng(C.seed * 7 + C.id.length);
@@ -83,6 +84,7 @@ export function scenery(m, C, theme) {
   } else if (C.id === 'ijs') glacier(m, C, theme, rnd);
   else if (C.id === 'jungle') jungle(m, C, theme, rnd);
   else if (C.id === 'ruimte') station(m, C, theme, rnd);
+  else LOOKS[C.id]?.scenery(m, C, theme, rnd);
 }
 
 // Snow banks along the icy water, snow-capped peaks, pines, an igloo and drifting floes.

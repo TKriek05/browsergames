@@ -66,8 +66,8 @@ export function createTumbleScene(canvas, { reducedMotion }) {
       world = r.mesh(buildWorld(C, theme));
       for (const b of C.boxes) {
         if (b.P) moving.push({ b, mesh: r.mesh(boxMesh(b, theme)) });
-        if (b.look === 'belt') belts.push({ b, mesh: r.mesh(beltStripes(b)) });
-        else if (b.cvx) belts.push({ b, mesh: r.mesh(riverRipples(b)) });
+        if (b.cvy) belts.push({ b, mesh: r.mesh(beltStripes(b, theme.stripe)) });
+        else if (b.cvx) belts.push({ b, mesh: r.mesh(riverRipples(b, theme.ripple)) });
       }
       for (const h of C.hazards) hazards.push({ h, mesh: r.mesh(hazardMesh(h, theme)) });
       cam.ready = false;
