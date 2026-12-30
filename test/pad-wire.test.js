@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ByteWriter, ByteReader, encodePad, decodePad, PAD_BYTES, PAD_MODE } from '../shared/binary.js';
-import { BIN } from '../shared/messages.js';
+import { BIN, BTN } from '../shared/messages.js';
 import { PROTOCOL_VERSION } from '../shared/constants.js';
 
 const w = new ByteWriter(16);
@@ -57,4 +57,17 @@ test('every value is clamped: axes, deltas, unknown bits and modes, NaN', () => 
 
 test('a packet of the wrong size is malformed', () => {
   for (const n of [5, 7, 9]) assert.equal(decodePad(new ByteReader(new Uint8Array(n)), {}), false, `${n} bytes`);
+});
+
+test('a laptop that lags behind misses nothing: movement adds up, taps and a cancel stay', async () => {
+  const { mergePad } = await import('../server/room-pad.js');
+  const held = { seq: 1, buttons: BTN.A, ax: 0, ay: 0, mode: PAD_MODE.DELTA, rx: 100, ry: -5 };
+  mergePad(held, { seq: 2, buttons: 0, ax: 0.5, ay: 0, mode: PAD_MODE.DELTA, rx: 50, ry: -5 });
+  assert.deepEqual([held.buttons, held.ax, held.rx, held.ry, held.mode], [BTN.A, 0.5, 127, -10, PAD_MODE.DELTA]);
+  mergePad(held, { seq: 3, buttons: 0, ax: 0, ay: 0, mode: PAD_MODE.CANCEL, rx: 0, ry: 0 });
+  mergePad(held, { seq: 4, buttons: 0, ax: 0, ay: 0, mode: PAD_MODE.DELTA, rx: 3, ry: 0 });
+  assert.equal(held.mode, PAD_MODE.CANCEL, 'a cancel is never lost');
+  const stick = { seq: 1, buttons: 0, ax: 0, ay: 0, mode: PAD_MODE.STICK, rx: 1, ry: 0 };
+  mergePad(stick, { seq: 2, buttons: 2, ax: 0, ay: 0, mode: PAD_MODE.STICK, rx: -0.5, ry: 0.5 });
+  assert.deepEqual([stick.buttons, stick.rx, stick.ry], [2, -0.5, 0.5], 'a stick takes the newest');
 });
