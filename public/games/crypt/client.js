@@ -565,7 +565,7 @@ export function createGame() {
       o.dash = (mine ? predictor.state.dash : e.dash) > 0;
       o.down = (e.flags & F.DOWN) !== 0;
       o.revive = e.revive;
-      drawHero(ctx, d.x, d.y, o, t);
+      drawHero(ctx, d.x, d.y, o, reduced ? 0 : t); // reduced motion: no shaking, spinning or pulsing
     },
 
     foe(d, t) {
@@ -586,7 +586,7 @@ export function createGame() {
       foeRec.walk = o.walk;
       foeRec.rot = (f.flags & FOE_FLAG.ROT) !== 0;
       foeRec.angry = (f.flags & FOE_FLAG.ANGRY) !== 0;
-      drawFoe(ctx, d.x, d.y, foeRec, t);
+      drawFoe(ctx, d.x, d.y, foeRec, reduced ? 0 : t);
       if (f.hp < 0.99 && f.type !== FOE.BAAS && f.state !== FOE_STATE.SPAWN) {
         const w = f.type === FOE.STEENLOMP ? 22 : 13;
         const y = d.y - (f.type === FOE.STEENLOMP ? 31 : 25);
