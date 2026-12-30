@@ -639,6 +639,24 @@ const entries = [
       },
     ],
   },
+  {
+    id: 'crypt', title: 'Krochtkruipers',
+    tagline: 'Samen een donkere krocht in. Zes klassen, golven monsters, na elke kamer een verbetering, en een baas aan het eind. Elke tocht is anders.',
+    kind: 'realtime', phase: 9, available: true, bots: true,
+    controls: 'WASD of pijltjes lopen, muis mikken, klik of J aanvallen. Q en E zijn je twee vaardigheden, spatie ontwijken. H = lijst met alles',
+    settings: [
+      {
+        key: 'length', label: 'Tocht', type: 'select',
+        options: [{ value: 'kort', label: 'Kort (5 kamers)' }, { value: 'normaal', label: 'Normaal (7 kamers)' }, { value: 'lang', label: 'Lang (10 kamers)' }],
+        default: 'normaal',
+      },
+      {
+        key: 'level', label: 'Moeilijkheid', type: 'select',
+        options: [{ value: 'makkelijk', label: 'Makkelijk' }, { value: 'normaal', label: 'Normaal' }, { value: 'zwaar', label: 'Zwaar' }],
+        default: 'normaal',
+      },
+    ],
+  },
 ];
 
 // Fill in limits + defaults so consumers can rely on every field existing.

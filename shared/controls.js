@@ -635,6 +635,47 @@ export const CONTROLS = {
       'Liggen en opstaan: dan raakt niemand je. Een greep pakt je niet als je net geraakt wordt of een klap blokt.',
     ],
   },
+  crypt: {
+    groups: [
+      {
+        title: 'Lopen', rows: [
+          { keys: MOVE, text: 'Lopen' },
+          { keys: ['Spatie', 'Shift'], text: 'Ontwijken: een korte duik, even raakt niets je' },
+        ],
+      },
+      {
+        title: 'Vechten', rows: [
+          { keys: ['J', 'Enter'], text: 'Aanvallen (vasthouden mag)' },
+          { keys: ['Q', 'K'], text: 'Eerste vaardigheid van je klasse' },
+          { keys: ['E', 'L'], text: 'Tweede vaardigheid van je klasse' },
+        ],
+      },
+      {
+        title: 'Muis', device: 'mouse', rows: [
+          { keys: ['Muis'], text: 'Mikken' },
+          { keys: ['Klik'], text: 'Aanvallen' },
+          { keys: ['Rechterklik'], text: 'Eerste vaardigheid' },
+        ],
+      },
+      { title: 'Gamepad', device: 'pad', rows: [{ keys: ['Rechter stick'], text: 'Mikken' }] },
+      {
+        title: 'Touch', device: 'touch', rows: [
+          { keys: ['Joystick'], text: 'Lopen; mikken gaat vanzelf' },
+          { keys: ['AANVAL'], text: 'Aanvallen (vasthouden mag)' },
+          { keys: ['KUNST 1'], text: 'Eerste vaardigheid' },
+          { keys: ['KUNST 2'], text: 'Tweede vaardigheid' },
+          { keys: ['ONTWIJK'], text: 'Ontwijken' },
+          { keys: ['Tik'], text: 'Klasse of verbetering kiezen' },
+        ],
+      },
+    ],
+    tips: [
+      'Zonder muis of rechter stick mik je vanzelf op het dichtstbijzijnde monster.',
+      'Ligt je maat neer? Ga er tweeënhalve seconde naast staan. Liggen jullie allebei, dan is de tocht voorbij.',
+      'Een rode kring op de grond betekent: wegwezen. Hoe voller de kring, hoe sneller de klap komt.',
+    ],
+  },
+
 };
 
 // The controls of one game, or null when it has none (simple controls).

@@ -189,6 +189,8 @@ export const GAME_MUSIC = {
     style: 'carnival', root: 43, scale: 'harmonic', bpm: 148, chords: [0, 0, 5, 4, 0, 3, 4, 4],
     drums: { kick: 'x...x...x...x.x.', snare: '....x.......x..o', hat: '..x...x...x...x.' }, vol: 0.9,
   },
+  // Deep underground: a slow phrygian march with an organ on top.
+  crypt: { style: 'spooky', root: 38, scale: 'phrygian', bpm: 112, chords: [0, 0, 1, 0, 5, 6, 1, 0], vol: 0.8 },
 };
 
 // Stable 32-bit seed from a game id (FNV-1a).
