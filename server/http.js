@@ -1,7 +1,7 @@
 // HTTP handler: static files from public/ (and shared/ under /shared/),
 // /healthz, correct MIME types, ETags, cache headers and gzip. No framework.
 import { stat, readFile } from 'node:fs/promises';
-import { join, normalize, sep, extname } from 'node:path';
+import { join, normalize, sep, extname, basename } from 'node:path';
 import { gzip } from 'node:zlib';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -89,13 +89,14 @@ export function umamiTag(config) {
   return `<script defer ${Object.entries(attrs).map(([k, v]) => `${k}="${escapeAttr(v)}"`).join(' ')}></script>`;
 }
 
-export function securityHeaders(req, config) {
+// stats: false for pages without the Umami script (the phone controller page).
+export function securityHeaders(req, config, { stats: withStats = true } = {}) {
   const host = req.headers.host ?? '';
   const wsSources = config.allowedOrigins.length
     ? config.allowedOrigins.map((o) => o.replace(/^http/, 'ws')).join(' ')
     : `ws://${host} wss://${host}`;
   // Only the one Umami host, and only when statistics are configured.
-  const stats = config.umami ? ` ${config.umami.origin}` : '';
+  const stats = config.umami && withStats ? ` ${config.umami.origin}` : '';
   return {
     'Content-Security-Policy': [
       "default-src 'self'",
@@ -162,7 +163,7 @@ export function createHttpHandler({ config, log, getStats }) {
     res.setHeader('Content-Type', MIME[ext]);
     res.setHeader('Cache-Control', !isHtml && current ? 'public, max-age=31536000, immutable' : 'no-cache');
     res.setHeader('ETag', entry.etag);
-    if (isHtml) for (const [k, v] of Object.entries(securityHeaders(req, config))) res.setHeader(k, v);
+    if (isHtml) for (const [k, v] of Object.entries(securityHeaders(req, config, { stats: basename(full) === 'index.html' }))) res.setHeader(k, v);
 
     const compressible = COMPRESSIBLE.has(ext) && entry.body.length >= GZIP_MIN;
     if (compressible) res.setHeader('Vary', 'Accept-Encoding');
@@ -224,6 +225,9 @@ export function createHttpHandler({ config, log, getStats }) {
         res.statusCode = 426;
         return res.end('Upgrade Required');
       }
+      // Phone controller page. The pairing token is in the fragment (#…):
+      // the browser never sends it, so it is in no access log.
+      if (url.pathname === '/pad') url.pathname = '/pad.html';
       await serveFile(req, res, url);
     } catch (err) {
       log.error('http error', { url: clip(req.url), err: clip(err.message, 300) });

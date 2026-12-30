@@ -10,13 +10,14 @@ import { createFx } from '../../js/core/fx.js';
 import { createSharpLayer } from '../../js/core/canvas.js';
 import { drawText, roundRect } from '../../js/core/hudtext.js';
 import { T, drawStudio, drawPaint, drawBlocks, drawPainter, drawPower, drawPowerHud } from './draw.js';
+import { PADS } from '../../../shared/pads.js';
 
 export const meta = {
   width: 480,
   height: 270,
   pixelated: false,
   step: KL.DT,
-  touchButtons: [{ label: 'DUW', bit: BTN.A }],
+  touchButtons: PADS.kladder.buttons,
 };
 
 const SHADOW = '#3a2410';

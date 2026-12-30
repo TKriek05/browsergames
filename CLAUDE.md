@@ -8,6 +8,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `npm run dev` – server met auto-restart (poort 3000)
 - `npm test` – alle tests (`node --test "test/**/*.test.js"`)
 - `node tools/botclients.js [--chaos] [--rooms N] [--duration S]` – stresstest tegen een draaiende server
+- `node tools/botclients.js --pad --chaos` – elke nep-speler koppelt ook een nep-telefoon als controller
+- `node tools/pad-browsercheck.js [--shots docs/img]` – Playwright: laptop + telefoon, speler beweegt met de telefoon
 - `node tools/brawl-balance.js [--games N] [--jobs 0] [--json f]` – Rammelrand-balans: bots headless tegen elkaar (zie `docs/brawl-balans.md`; alleen `tools/brawl/adapter.js` kent het roster)
 - Browsercheck: Playwright staat globaal; start de server en open twee pages (zie README "Testen").
 
@@ -87,6 +89,33 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   Doet niets zonder `window.umami` en gooit nooit.
 - **Nooit** namen, kamercodes, sessietokens, chat, instellingen of spelinhoud meesturen. Nieuw event of veld = eerst in
   `EVENTS` in `stats.js` en in `test/stats.test.js`.
+
+## Telefoon als controller
+
+- **Kernbesluit:** de telefoon is een extra invoerbron van de laptop, geen tweede speler. Telefoon →
+  `BIN.PAD_IN` (7 B: seq u8, knoppen u16, ax/ay i8) → server stuurt het meteen (in de message-handler, niet in de tick)
+  als `BIN.PAD_OUT` door naar `player.conn` van dezelfde speler → `Input.setRemote` voegt het samen met
+  toetsenbord/gamepad/touch (knoppen OR, stick van de telefoon wint buiten het midden, korte tik telt, na
+  `PAD_STALE_MS` zonder bericht alles los). Daarna gewoon één `INPUT` per tick: voorspelling en `InputQueue` blijven gelijk.
+- Koppelen: laptop `C2S.PAD_TOKEN` → eenmalig token (128 bit, 120 s; na verversen blijft het vorige nog `PAD_TOKEN_OVERLAP_MS` geldig, max. 2 open per speler, een geslaagde koppeling sluit het andere) in `PadRegistry`
+  (`server/pads.js`, sleutel = sha256). QR = `https://<host>/pad#<token>`: het token staat in het fragment, nooit
+  een kamercode. Telefoon `C2S.PAD_PAIR { token | resume }`; elke mislukking geeft `ERR.PAD_EXPIRED` en telt als verkeerde
+  kamercode (`joinMissed`), tijdens een wachttijd ook voor een goed token `JOIN_LIMITED` (eerst die controle, dan pas het
+  token gebruiken). Een geldige `resume` werkt altijd, ook tijdens een wachttijd. Bekend: ook een legitieme mislukking
+  (resume na de grace periode, race koppelen/vertrekken) telt als verkeerde code; bewust, zie het plan.
+- Kamerkant in `server/room-pad.js` (mixin): `conn.pad = { room, player }` (nooit `conn.room/player`), `player.pad`.
+  Een telefoonverbinding mag alleen `PAD_PAIR`, `PAD_LEAVE`, `PING` en `PAD_IN`; al het andere is een strike. Een tweede
+  telefoon vervangt de eerste (`PAD_STATE { replaced }`). Wegvallen = nulstaat naar de laptop en `resume` binnen
+  `RECONNECT_GRACE_MS`; opruimen bij verlaten, kick, bot-overname, ontkoppelen en kamer dicht.
+- **Nooit spelinhoud naar de telefoon:** alleen `PAD_OK`/`PAD_INFO { game, phase, name, color }` (via `padInfo`, niet
+  `publicState`). Geen snapshots, events, room-state of kamercode. **Token en resume nooit loggen** (test in `test/pad.test.js`).
+- Telefoonpagina `/pad` (`public/pad.html`, `js/pad.js`, `js/pad-sender.js`, `css/pad.css`): eigen lichte pagina, geen
+  Umami (ook niet in de CSP), hergebruikt `core/net.js` en `core/touch.js`. Knoppen per game uit `shared/pads.js`: de
+  enige bron, ook voor `touchButtons` van de games (`phone: false` = fase 2, de telefoon zegt "speel op het scherm").
+  Nieuwe realtime game met touchknoppen = entry in `PADS` (test `test/pads-layout.test.js`).
+- Laptop: koppelblok in `public/js/pad-link.js` (geel, "niet doorsturen", anders dan de uitnodigings-QR), HUD-knop
+  📱 in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
+- Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js`.
 
 ## Party-lobby
 
@@ -363,3 +392,5 @@ clientmodule, tests. Ingewikkelder besturing: een entry in `shared/controls.js`.
    Spetterveld, Kladderkoning (verfbattle), Raak de Roos (3D-boogschieten), Dammen voor 4 ✅
 8. Grote update: kart-botsingen, banen v2 met schansen/bruggen/afgronden en 4 grote banen, Spetterveld in echt 3D
    (springen, trappen, gebouwen, 3 grote velden, pitch), reviewronde langs alle games ✅
+9. Telefoon als controller (MVP): QR koppelen, `/pad`, realtime games met stick + knoppen ✅. Fase 2: Quizkoorts,
+   tweede stick (Spetterveld, Tank Tumult, Verstoppertje), Klaar in de lobby, trillen bij een treffer

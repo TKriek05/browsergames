@@ -4,11 +4,12 @@ import {
   ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, RECONNECT_GRACE_MS, HOST_MIGRATE_DELAY_MS,
   EMPTY_ROOM_TTL_MS, IDLE_ROOM_TTL_MS, ROOM_SWEEP_INTERVAL_MS, MAX_PEOPLE_PER_ROOM,
 } from '../shared/constants.js';
-import { C2S, S2C, ERR } from '../shared/messages.js';
+import { C2S, S2C, ERR, BIN } from '../shared/messages.js';
 import { getGame } from '../shared/catalog.js';
 import { availableGameIds, drawGame } from '../shared/party.js';
 import { Room } from './room.js';
 import { logIp } from './ip.js';
+import { PadRegistry } from './pads.js';
 
 // Codes we never hand out (the alphabet has no I/L/O, so the list stays short).
 const BLOCKED_CODES = new Set(['FUCK', 'SHIT', 'CUNT', 'DICK', 'KUTT', 'HOER', 'PENS', 'NAZI', 'SEKS', 'ANUS', 'TYFS', 'TERG']);
@@ -21,6 +22,7 @@ export class RoomManager {
     this.registry = registry;
     this.refusals = refusals;
     this.rooms = new Map();
+    this.pads = new PadRegistry({ maxTokens: config.maxRooms * MAX_PEOPLE_PER_ROOM * 2 });
     this.timing = {
       reconnectGraceMs: RECONNECT_GRACE_MS,
       hostMigrateDelayMs: HOST_MIGRATE_DELAY_MS,
@@ -47,7 +49,24 @@ export class RoomManager {
 
   // Entry point for every validated JSON message except hello/ping.
   handle(conn, msg) {
+    // A phone controller may only pair again or stop; never a lobby action.
+    if (conn.pad) {
+      if (msg.t === C2S.PAD_PAIR) return this.padPair(conn, msg);
+      if (msg.t === C2S.PAD_LEAVE) return conn.pad.room.padRelease(conn.pad.player, 'stopped');
+      return conn.strike('pad');
+    }
     switch (msg.t) {
+      case C2S.PAD_PAIR:
+        if (conn.room) return conn.strike('pad pair from a player');
+        return this.padPair(conn, msg);
+      case C2S.PAD_LEAVE:
+        return; // already unpaired
+      case C2S.PAD_TOKEN:
+        if (!conn.room || !conn.player) return conn.error(ERR.NOT_IN_ROOM);
+        return conn.room.padToken(conn.player);
+      case C2S.PAD_UNPAIR:
+        if (!conn.room || !conn.player) return conn.error(ERR.NOT_IN_ROOM);
+        return conn.room.padRelease(conn.player, 'unpaired');
       case C2S.CREATE:
         return this.create(conn, msg);
       case C2S.JOIN:
@@ -62,9 +81,46 @@ export class RoomManager {
 
   // Returns false only for malformed packets. Inputs that arrive just after
   // leaving or after a game ended are normal and silently ignored.
-  handleBinary(conn, reader) {
+  // A phone may only send PAD_IN, a player only INPUT.
+  handleBinary(conn, type, reader) {
+    if (conn.pad) return type === BIN.PAD_IN && conn.pad.room.padInput(conn, reader);
+    if (type !== BIN.INPUT) return false;
     if (!conn.room || !conn.player) return true;
     return conn.room.handleBinaryInput(conn.player, reader);
+  }
+
+  // Phone pairing with a one-time token (QR) or the resume token of an
+  // existing pairing. A valid resume always works, like a seat token on JOIN
+  // (144 bit, nothing to guess). Everything else goes through the wait of the
+  // address first, and every failure gets the same answer and counts as a
+  // wrong room code, so this is no second way to guess.
+  padPair(conn, { token, resume }) {
+    if (resume) {
+      const target = this._padTarget(this.pads.findResume(resume));
+      if (target && target.player.pad && this.pads.isResume(resume, target.player.pad.resumeHash)) {
+        return this._attachPad(conn, target, true);
+      }
+    }
+    // Check the wait first: a good token is not burnt during a wait.
+    if (this.ipLimiter.joinBlocked(conn.ip)) return conn.error(ERR.JOIN_LIMITED);
+    const target = token ? this._padTarget(this.pads.take(token)) : null;
+    if (!target) {
+      this.ipLimiter.joinMissed(conn.ip);
+      return conn.error(ERR.PAD_EXPIRED);
+    }
+    this._attachPad(conn, target, false);
+  }
+
+  _padTarget(entry) {
+    const room = entry ? this.rooms.get(entry.code) : null;
+    const player = room && room.state !== 'closed' ? room.findById(entry.playerId) : null;
+    return player && !player.isBot ? { room, player } : null;
+  }
+
+  _attachPad(conn, { room, player }, viaResume) {
+    this.pads.revokePlayer(room.code, player.id); // the other open token (overlap) stops too
+    if (conn.pad && conn.pad.player !== player) conn.pad.room.padLost(conn);
+    room.attachPad(player, conn, viaResume);
   }
 
   // Without a game this is a party lobby: the server draws the first game
@@ -87,6 +143,7 @@ export class RoomManager {
       code,
       gameId,
       registry: this.registry,
+      pads: this.pads,
       creatorIp: conn.ip,
       timing: this.timing,
       log: this.log,
@@ -120,7 +177,8 @@ export class RoomManager {
       if (conn.room && conn.room !== room) this.leave(conn, true);
       room.reattach(existing, conn);
       conn.send(S2C.JOINED, { room: room.publicState(), you: { id: existing.id, token: existing.token } });
-      return room.resync(existing);
+      room.resync(existing);
+      return room.padResync(existing);
     }
     if (inside) {
       return conn.send(S2C.JOINED, { room: room.publicState(), you: { id: conn.player.id, token: conn.player.token } });
@@ -147,6 +205,7 @@ export class RoomManager {
   }
 
   onDisconnect(conn) {
+    if (conn.pad) conn.pad.room.padLost(conn);
     if (conn.room && conn.player) conn.room.detach(conn.player);
   }
 
@@ -165,6 +224,7 @@ export class RoomManager {
       }
     }
     this.ipLimiter.sweep(now);
+    this.pads.sweep(now);
   }
 
   closeRoom(room, reason) {

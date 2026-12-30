@@ -4,10 +4,10 @@ import {
   PROTOCOL_VERSION, WS_PATH, CLIENT_PING_INTERVAL_MS, RECONNECT_BACKOFF_MS, RECONNECT_GIVE_UP_MS,
 } from '../../../shared/constants.js';
 import { C2S, S2C, BIN, CLOSE } from '../../../shared/messages.js';
-import { ByteReader } from '../../../shared/binary.js';
+import { ByteReader, PAD_BYTES } from '../../../shared/binary.js';
 
 // Close codes after which reconnecting makes no sense.
-const FATAL_CLOSES = new Set([CLOSE.VERSION, CLOSE.KICKED, CLOSE.REPLACED]);
+const FATAL_CLOSES = new Set([CLOSE.VERSION, CLOSE.KICKED, CLOSE.REPLACED, CLOSE.PAD_ENDED]);
 
 export class Net {
   constructor(url = defaultUrl()) {
@@ -110,6 +110,14 @@ export class Net {
       const tick = reader.u32();
       const time = reader.f64();
       this.emit('binary', { type, tick, time, reader });
+    } else if (type === BIN.PAD_OUT && buf.byteLength === PAD_BYTES) {
+      // State of the phone paired to this player (passed on by the server).
+      reader.u8(); // seq: the server already dropped old ones
+      const pad = (this._pad ??= { buttons: 0, ax: 0, ay: 0 }); // reused: up to 40 per second
+      pad.buttons = reader.u16();
+      pad.ax = Math.max(-127, reader.i8()) / 127;
+      pad.ay = Math.max(-127, reader.i8()) / 127;
+      this.emit('pad', pad);
     }
   }
 
