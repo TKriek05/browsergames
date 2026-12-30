@@ -100,7 +100,9 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - Koppelen: laptop `C2S.PAD_TOKEN` → eenmalig token (128 bit, 120 s; na verversen blijft het vorige nog `PAD_TOKEN_OVERLAP_MS` geldig, max. 2 open per speler, een geslaagde koppeling sluit het andere) in `PadRegistry`
   (`server/pads.js`, sleutel = sha256). QR = `https://<host>/pad#<token>`: het token staat in het fragment, nooit
   een kamercode. Telefoon `C2S.PAD_PAIR { token | resume }`; elke mislukking geeft `ERR.PAD_EXPIRED` en telt als verkeerde
-  kamercode (`joinMissed`), tijdens een wachttijd ook voor een goed token `JOIN_LIMITED`.
+  kamercode (`joinMissed`), tijdens een wachttijd ook voor een goed token `JOIN_LIMITED` (eerst die controle, dan pas het
+  token gebruiken). Een geldige `resume` werkt altijd, ook tijdens een wachttijd. Bekend: ook een legitieme mislukking
+  (resume na de grace periode, race koppelen/vertrekken) telt als verkeerde code; bewust, zie het plan.
 - Kamerkant in `server/room-pad.js` (mixin): `conn.pad = { room, player }` (nooit `conn.room/player`), `player.pad`.
   Een telefoonverbinding mag alleen `PAD_PAIR`, `PAD_LEAVE`, `PING` en `PAD_IN`; al het andere is een strike. Een tweede
   telefoon vervangt de eerste (`PAD_STATE { replaced }`). Wegvallen = nulstaat naar de laptop en `resume` binnen

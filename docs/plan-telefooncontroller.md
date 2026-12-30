@@ -23,6 +23,14 @@ officieel alleen via https, lokaal werkt het zonder wake lock en met een melding
 - `/pad` krijgt een CSP zonder de Umami-host, ook als Umami aan staat.
 - Controle: `test/pad.test.js`, `test/pads-layout.test.js`, `test/input-remote.test.js`, `node tools/botclients.js --pad --chaos`,
   `node tools/pad-browsercheck.js` (laptop- en telefoon-page, Turbo Kart GP en Tuimelrace). Screenshots in `docs/img/pad-*.png`.
+- **Na de review** (2026-12-30): een geldige `resume` werkt ook tijdens een wachttijd van het adres (zoals een sessietoken
+  bij `JOIN`) en de telefoon bewaart hem bij `JOIN_LIMITED`; eerst `joinBlocked`, dan pas het token gebruiken; na verversen
+  blijft het vorige token nog 15 s geldig (max. 2 open per speler); het koppelblok sluit bij verlaten en bij spelstart;
+  geen `PAD_OUT` naar een laptop die achterloopt (`backlogged`); een toeschouwer krijgt fase `watching`.
+- **Bewuste keuze (L4):** ook legitieme mislukkingen tellen als verkeerde kamercode: een `resume` na de grace periode, of
+  een token van een speler die net vertrok (koppelen en vertrekken tegelijk). Dat is het ontwerp ("elke mislukking"): de
+  server kan die niet van raden onderscheiden zonder iets te verklappen. Het gaat om enkele pogingen tegen een ruime
+  `missBurst`, en een geldige `resume` gaat sinds de review altijd voor.
 - **Nog te doen op een echte telefoon** (kan niet headless): iPhone Safari en Android Chrome via https: koppelen met de
   camera, wake lock, trillen (alleen Android), liggend/staand, volledig scherm + liggend vastzetten (alleen Android),
   scherm uit en weer aan (resume), latency in Rammelrand en Turbo Kart GP op wifi.
@@ -65,7 +73,7 @@ Waarom zo, en niet de server de telefoon-input in de `InputQueue` laten zetten:
    `sha256(token) → { code, playerId, expiresAt: now + 120 s }`. De map is gesleuteld op de **hash**: opzoeken lekt
    via timing niets, en een heapdump bevat geen bruikbare tokens.
    - Per speler maximaal **twee openstaande tokens**: na een nieuw verzoek blijft het vorige nog 15 s geldig (wie net voor het verversen scande), oudere vervallen. Een geslaagde koppeling sluit het andere open token. *(Gebouwd na review; eerst was het één token zonder overlap.)*
-   - Totaal maximaal `MAX_ROOMS × 6` openstaande tokens; verlopen tokens ruimt `RoomManager.sweep()` op (elke seconde).
+   - Totaal maximaal `MAX_ROOMS × 6 × 2` openstaande tokens; verlopen tokens ruimt `RoomManager.sweep()` op (elke seconde).
    - Alleen voor mensen (`!player.isBot`) met een geldige zitplek. Toeschouwers mogen ook (kan na een rolwissel nut hebben).
 3. Antwoord: `S2C.PAD_TOKEN { token, ttl: 120 }`. De laptop zet in de QR:
    `https://<host>/pad#<token>`. **Geen kamercode in de link**, het token zit in het **fragment** (`#`): dat gaat nooit
@@ -141,7 +149,7 @@ Alleen wat de knoppenpagina nodig heeft, nooit spelinhoud:
 | Token stelen (meekijken, foto van het scherm) | QR alleen na een klik, verdwijnt zodra er gekoppeld is, 120 s geldig, eenmalig. De laptop ziet altijd "📱 gekoppeld" met een ontkoppelknop. Schade is begrensd: een dief stuurt alleen die ene speler aan, ziet niets geheims en kan geen lobby-acties doen. |
 | Replay | Token wordt bij de eerste poging verbruikt. `resume` werkt alleen voor een bestaande koppeling en vervalt bij ontkoppelen, vervanging of na 60 s zonder verbinding. `seq` in `PAD_IN` maakt oude berichten op dezelfde verbinding waardeloos. |
 | Te veel controllers | Eén per speler (nieuwe vervangt oude), max. 6 per kamer, max. twee openstaande tokens per speler (korte overlap na verversen), globaal plafond op tokens. |
-| Flooding | Eigen per-verbinding-bucket (60/s), strikes bij onbekende of verboden berichten, `PAD_TOKEN` in de lobby-bucket. Doorsturen is O(1) en zonder allocatie (vaste buffer per speler). |
+| Flooding | Eigen per-verbinding-bucket (60/s), strikes bij onbekende of verboden berichten, `PAD_TOKEN` in de lobby-bucket. Doorsturen is O(1) (een kopie van 7 bytes per bericht, zie boven) en wordt overgeslagen als de laptop achterloopt. |
 | Origin | De telefoonpagina is dezelfde origin; de bestaande `originAllowed`-check in `ws.js` blijft gelden, niets erbij. |
 | Token in logs | Nooit loggen (ook niet in debug). Alleen `pad paired/ended { room, player, ip: logIp() }`. Fragment komt niet in http-logs; `Referrer-Policy: same-origin` staat al. Test die de logregels opvangt en controleert dat het token er niet in staat. |
 | Verborgen info | De telefoon krijgt alleen game-id, fase, eigen naam en kleur (§1.3). |
