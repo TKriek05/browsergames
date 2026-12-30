@@ -30,8 +30,10 @@ export function gameFits(game, humans, bots) {
 // A random game from the pool: preferably one that fits and is not in
 // `exclude` (the current game, games already played in the tournament).
 // Falls back step by step so there is always an answer when the pool has one.
-export function drawGame(pool, { humans = 1, bots = 0, exclude = [], rng = Math.random } = {}) {
-  const ids = (pool ?? []).filter((id) => getGame(id)?.available);
+// `shared` = several people play on one screen: games with secret
+// information (catalog `split: false`) are skipped then.
+export function drawGame(pool, { humans = 1, bots = 0, exclude = [], shared = false, rng = Math.random } = {}) {
+  const ids = (pool ?? []).filter((id) => getGame(id)?.available && !(shared && getGame(id).split === false));
   const tiers = [
     (g) => gameFits(g, humans, bots),
     (g) => g.max >= humans,

@@ -669,12 +669,35 @@ const entries = [
   },
 ];
 
+// Splitscreen (docs/plan-splitscreen.md): what a game needs when several
+// players share one screen. Every game must have an entry (test).
+//   'grid'   own camera or own field per player: one pane per local player
+//   'shared' one shared field (MVP: also a grid; later one big view)
+//   'turn'   turn-based without secret information (MVP: grid)
+//   false    secret information per player: cannot start with 2+ players of
+//            one screen in a seat (they may watch)
+export const SPLIT = Object.freeze({
+  tag: 'shared', tictactoe: 'turn', connect4: 'turn', checkers: 'turn', checkers4: 'turn', reversi: 'turn',
+  chess: 'turn', ludo: 'turn', goose: 'turn', battleship: false, duckshoot: 'shared', tanks: 'grid',
+  kartrace: 'grid', snake: 'shared', paddle: 'shared', breakout: 'shared', bomber: 'shared', ghosts: 'shared',
+  blocks: 'grid', minigolf: 'grid', memory: 'turn', mines: 'grid', invaders: 'shared', rocks: 'shared',
+  paintball: 'grid', pesten: false, quiz: false, penguins: 'shared', artillery: 'turn', fish: 'grid',
+  kladder: 'shared', archery: 'grid', tumble: 'grid', hide: false, dogfight: 'grid', brawl: 'shared',
+  duel: 'shared', crypt: 'shared',
+});
+
+// Games tested in splitscreen for the MVP; the others start with a small note.
+export const SPLIT_TESTED = Object.freeze([
+  'kartrace', 'tumble', 'brawl', 'duel', 'crypt', 'bomber', 'snake', 'paddle', 'tag', 'penguins', 'fish', 'blocks',
+]);
+
 // Fill in limits + defaults so consumers can rely on every field existing.
 export const CATALOG = Object.freeze(
   Object.fromEntries(
     entries.map((e) => {
       const limits = GAME_LIMITS[e.id];
       if (!limits) throw new Error(`Missing GAME_LIMITS entry for ${e.id}`);
+      if (!Object.hasOwn(SPLIT, e.id)) throw new Error(`Missing SPLIT entry for ${e.id}`);
       return [
         e.id,
         Object.freeze({
@@ -686,6 +709,7 @@ export const CATALOG = Object.freeze(
           ...e,
           min: limits.min,
           max: limits.max,
+          split: SPLIT[e.id],
         }),
       ];
     }),

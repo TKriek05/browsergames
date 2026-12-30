@@ -347,7 +347,8 @@ test('the motor on a course: shots, mines, a peg and burning do not come along t
 
 test('PROTOCOL_VERSION: motor and Parcours share one wire format', () => {
   // 15 = Parcours; 16 = the bigger phone packet (PAD_IN); 17 = Tuimelrace course index in the phase byte
-  // (6 courses); 18 = `phones` (a number) in the room state; 19 = Tuimelrace counts up to 16 courses.
+  // (6 courses); 18 = `phones` (a number) in the room state; 19 = Tuimelrace counts up to 16 courses;
+  // 20 = splitscreen (JOIN { local }, LOCAL_TOKEN/LOCAL_REMOVE, `group` in the room state).
   // The brawl format is unchanged since 15.
-  assert.equal(PROTOCOL_VERSION, 19);
+  assert.equal(PROTOCOL_VERSION, 20);
 });
