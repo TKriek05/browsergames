@@ -1,0 +1,95 @@
+// Splitscreen on the client: the players of one screen (public/js/local-party.js),
+// with stand-ins for their Sessions.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installFakeDom } from './fake-dom.js';
+import { LocalParty } from '../public/js/local-party.js';
+
+class FakeSession {
+  constructor(me) {
+    this.me = me;
+    this.room = null;
+    this.seat = { code: 'ABCD', token: `token-${me}` };
+    this.fixedName = me;
+    this.pad = { paired: false, connected: false };
+    this.sent = [];
+    this.handlers = new Map();
+  }
+  on(type, fn) {
+    if (!this.handlers.has(type)) this.handlers.set(type, new Set());
+    this.handlers.get(type).add(fn);
+    return () => this.handlers.get(type).delete(fn);
+  }
+  emit(type, data) {
+    for (const fn of [...(this.handlers.get(type) ?? [])]) fn(data);
+  }
+  get myPlayer() {
+    return this.room?.players.find((p) => p.id === this.me) ?? null;
+  }
+  send(type, payload) {
+    this.sent.push([type, payload]);
+    return true;
+  }
+  leave() {
+    this.room = null;
+  }
+  setRoom(room) {
+    this.room = room;
+    this.emit('room', { room });
+  }
+}
+
+const roomOf = (ready, extra = {}) => ({
+  code: 'ABCD', state: 'lobby', hostId: 'p1',
+  players: Object.entries(ready).map(([id, r]) => ({ id, name: id, role: 'player', ready: r, ...(id === 'p1' ? {} : { group: 'p1' }) })),
+  ...extra,
+});
+
+function setup(guests = ['p2']) {
+  const dom = installFakeDom();
+  dom.win.sessionStorage = dom.win.localStorage;
+  const main = new FakeSession('p1');
+  const party = new LocalParty(main);
+  const all = guests.map((id) => new FakeSession(id));
+  const room = roomOf(Object.fromEntries(['p1', ...guests].map((id) => [id, false])));
+  main.room = room;
+  for (const g of all) {
+    g.room = room;
+    party._adopt(g);
+  }
+  const saved = () => JSON.parse(dom.store.get('arcade:localSeats') ?? '[]');
+  return { dom, main, party, guests: all, saved, done: () => dom.restore() };
+}
+
+test('guests of the host are ready again after every game, whichever socket is first', () => {
+  const t = setup();
+  const [guest] = t.guests;
+  t.main.setRoom(roomOf({ p1: false, p2: true }));
+  guest.setRoom(t.main.room);
+  for (let round = 1; round <= 2; round++) {
+    guest.sent.length = 0;
+    // The game ended: nobody is ready. The main player hears it first, the
+    // guest still has the old room state (ready: true).
+    t.main.setRoom(roomOf({ p1: false, p2: false }));
+    assert.deepEqual(guest.sent, [['ready', { ready: true }]], `after game ${round}`);
+    guest.setRoom(t.main.room);
+    t.main.setRoom(roomOf({ p1: false, p2: true }));
+    guest.setRoom(t.main.room);
+    assert.equal(guest.sent.length, 1, 'once is enough');
+  }
+  t.done();
+});
+
+test('guests of someone who is not the host follow the ready button', () => {
+  const t = setup();
+  const [guest] = t.guests;
+  const room = (ready) => roomOf(ready, { hostId: 'p9' });
+  guest.sent.length = 0;
+  t.main.setRoom(room({ p1: true, p2: false }));
+  assert.deepEqual(guest.sent.pop(), ['ready', { ready: true }]);
+  t.main.setRoom(room({ p1: false, p2: true }));
+  assert.deepEqual(guest.sent.pop(), ['ready', { ready: false }]);
+  t.main.setRoom(room({ p1: false, p2: false }));
+  assert.equal(guest.sent.length, 0);
+  t.done();
+});

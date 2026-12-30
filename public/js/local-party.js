@@ -191,14 +191,16 @@ export class LocalParty {
     }
   }
 
-  // Guests are as ready as the main player (a host is always ready).
+  // Guests are as ready as the main player (a host is always ready). Both come
+  // from the main player's room state: a guest's own copy arrives on another
+  // socket and may still be the old one (after a game: ready again too late).
   _followReady() {
     const room = this.main.room;
     const me = this.main.myPlayer;
     if (!room || !me || room.state !== 'lobby') return;
     const want = room.hostId === me.id || me.ready;
     for (const g of this.guests) {
-      const p = g.myPlayer;
+      const p = room.players.find((x) => x.id === g.me);
       if (p && p.role === 'player' && p.ready !== want) g.send(C2S.READY, { ready: want });
     }
   }
