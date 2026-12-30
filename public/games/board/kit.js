@@ -384,7 +384,7 @@ class BoardClient {
         }, voted ? `Wachten op de rest (${s.rematch.length}/${s.seats.length})` : 'Nog een potje'));
       }
       if (isHost) {
-        a.append(h('button', { class: 'btn', type: 'button', 'data-key': 'lobby', onclick: () => this.session.send(C2S.TO_LOBBY) }, 'Terug naar lobby'));
+        a.append(h('button', { class: 'btn', type: 'button', 'data-key': 'lobby', 'data-pad': 'no', onclick: () => this.session.send(C2S.TO_LOBBY) }, 'Terug naar lobby'));
       }
       return;
     }

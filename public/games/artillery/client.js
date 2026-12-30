@@ -170,7 +170,7 @@ export function createGame() {
     const down = (e) => {
       if (!myTurn()) return;
       dragging = true;
-      canvas.setPointerCapture?.(e.pointerId);
+      if (e.isTrusted) canvas.setPointerCapture?.(e.pointerId); // not for the phone's virtual pointer
       aimAt(e);
     };
     const moveP = (e) => { if (dragging) aimAt(e); };
@@ -198,12 +198,14 @@ export function createGame() {
     canvas.addEventListener('pointerdown', down);
     canvas.addEventListener('pointermove', moveP);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up); // also the phone pointer going quiet
     window.addEventListener('keydown', keydown);
     window.addEventListener('keyup', keyup);
     cleanups.push(() => {
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointermove', moveP);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
     });

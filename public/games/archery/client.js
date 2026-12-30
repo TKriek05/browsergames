@@ -154,9 +154,15 @@ export function createGame() {
     const down = (e) => {
       move(e);
       if (e.button === 0 || e.pointerType === 'touch') startDraw();
-      canvas.setPointerCapture?.(e.pointerId);
+      if (e.isTrusted) canvas.setPointerCapture?.(e.pointerId); // not for the phone's virtual pointer
     };
     const up = () => release();
+    // A cancelled touch (or the phone pointer going quiet) lowers the bow: no arrow.
+    const cancel = () => {
+      drawing = false;
+      drawT = 0;
+      fullT = 0;
+    };
     const keyDown = (e) => {
       // Like core/input.js: Space/Enter on a focused button (HUD, dialogs) belongs to that button.
       if ((e.code === 'Space' || e.code === 'Enter') && e.target?.closest?.('button, a, dialog')) return;
@@ -176,7 +182,7 @@ export function createGame() {
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerdown', down);
     canvas.addEventListener('pointerup', up);
-    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('pointercancel', cancel);
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', keyDown);
     window.addEventListener('keyup', keyUp);
@@ -185,7 +191,7 @@ export function createGame() {
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointerup', up);
-      canvas.removeEventListener('pointercancel', up);
+      canvas.removeEventListener('pointercancel', cancel);
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
       window.removeEventListener('blur', blur);

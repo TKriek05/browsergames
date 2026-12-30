@@ -96,7 +96,7 @@ export function createGame() {
     aim.start = p;
     aim.pointer = e.pointerId;
     aim.power = 0;
-    view.canvas.setPointerCapture?.(e.pointerId);
+    if (e.isTrusted) view.canvas.setPointerCapture?.(e.pointerId); // not for the phone's virtual pointer
     e.preventDefault();
   }
 

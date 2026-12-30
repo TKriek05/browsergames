@@ -204,7 +204,11 @@ class BotClient {
       this.input.buttons = Math.random() < 0.5 ? 1 + Math.floor(Math.random() * 3) : 0;
     }
     this.seq = (this.seq + 1) & 0xff;
-    this.ws.send(encodePad(this.writer, BIN.PAD_IN, this.seq, this.input.buttons, this.input.ax, this.input.ay));
+    // Modes in turn: none, right stick, look/trackpad delta (also past the
+    // limit, clamped by the server) and a cancel; any game may get any mode.
+    const mode = this.seq % 4;
+    const rx = mode === 2 ? Math.round((Math.random() - 0.5) * 300) : Math.random() * 2 - 1;
+    this.ws.send(encodePad(this.writer, BIN.PAD_IN, this.seq, { ...this.input, mode, rx, ry: -rx }));
   }
 
   close() {
