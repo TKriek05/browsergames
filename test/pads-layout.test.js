@@ -59,6 +59,17 @@ test('pad entries are valid: known bits, short unique labels, one main action', 
   }
 });
 
+// On the touch screen up to three buttons are a plain row, aligned right (game.css):
+// the last one sits in the thumb corner, the first one nearest the joystick.
+test('Tuimelrace and Verstoppertje: the main action in the thumb corner, OOG away from it', () => {
+  for (const id of ['tumble', 'hide']) {
+    const bs = PADS[id].buttons;
+    assert.ok(bs.length <= 3 || bs.length === 4, id);
+    assert.ok(bs.at(-1).main, `${id}: main action last (thumb corner)`);
+  }
+  assert.equal(PADS.tumble.buttons[0].label, 'OOG', 'OOG furthest from the thumb');
+});
+
 test('Quizkoorts: four answer buttons in the order A, B, C, D', () => {
   assert.equal(PADS.quiz.mode, 'buttons');
   assert.deepEqual(PADS.quiz.buttons.map((b) => b.bit), ANSWER_BITS);
