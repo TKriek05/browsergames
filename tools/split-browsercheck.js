@@ -12,6 +12,7 @@
 //                another arena: Start comes on by itself, every pane draws the right game
 //   controllers  two fake controllers and the keyboard: everyone drives only their own pane
 //   wegval       (one player per page) connection lost while the game ends and the next one starts
+//   terrein      Knalkanon still has its terrain after a reload
 // Headless Chromium draws 3D in software: this checks that it works, not how fast.
 //
 //   node tools/split-browsercheck.js                     # everything (about 2 minutes)
@@ -27,7 +28,7 @@ import { startServer } from '../server/app.js';
 import { loadConfig } from '../server/config.js';
 import { createLogger } from '../server/log.js';
 import { rounds, controllers } from './split/scenarios.js';
-import { missed } from './split/comeback.js';
+import { missed, terrain } from './split/comeback.js';
 
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
@@ -283,6 +284,7 @@ const todo = [
   { id: 'reeks', run: rounds },
   { id: 'controllers', run: controllers },
   { id: 'wegval', run: missed },
+  { id: 'terrein', run: terrain },
 ].filter((t) => !ONLY || ONLY.includes(t.id));
 // One at a time: three 3D panes in software WebGL need the whole machine, next
 // to another page the players hardly move and the check fails for nothing.

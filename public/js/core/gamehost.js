@@ -99,7 +99,7 @@ export class GameHost {
     };
     this.cleanups.push(
       net.on('binary', (m) => m.type === BIN.SNAPSHOT && deliver(m)),
-      net.on(S2C.SNAP, (m) => deliver(m)),
+      net.on(S2C.SNAP, () => deliver(this.session.lastSnap)), // the session heard it first and made it complete
       net.on(S2C.EVENT, (m) => this.mounted && this.session.inGame(start) && this.game?.onEvent?.(m)),
       net.on('status', ({ status, reconnected }) => {
         if (status === 'open' && reconnected) this.game?.onReconnect?.();

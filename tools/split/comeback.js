@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { open, pick } from './scenarios.js';
+import { open, pick, addGuest, start } from './scenarios.js';
 
 const run = promisify(execFile);
 const SAME = 0.06; // two pictures of one field: at most this far apart (0–1)
@@ -87,5 +87,28 @@ export async function missed(kit) {
     kit.log(`  ${what}: einde en nieuwe start gemist, na terugkomen het nieuwe spel`);
   }
   await ctx2.close();
+  await ctx.close();
+}
+
+// Knalkanon sends its terrain once: it is there in every pane after a reload.
+export async function terrain(kit) {
+  const { page, room, ctx } = await open(kit, 'Knalkanon', 'Terrein');
+  await addGuest(kit, page, room);
+  await start(kit, page, room, 2, 'Knalkanon');
+  const game = room.game;
+  game.wind = 0; // no drifting clouds or a turn that ends between two pictures
+  game.tick = () => {};
+  const near = async (url, n) => {
+    const now = await picture(page, n);
+    return now && (await difference(url, now)) < SAME;
+  };
+  await kit.sleep(1000);
+  const before = [await picture(page, 0), await picture(page, 1)];
+  for (let round = 1; round <= 3; round++) {
+    await page.reload();
+    await kit.until(async () => (await page.locator('.split__pane canvas').count()) >= 2, 'both panes after a reload');
+    for (const n of [0, 1]) await kit.until(() => near(before[n], n), `Knalkanon after reload ${round}: pane ${n + 1} looks different (no terrain?)`, 6000);
+  }
+  kit.log('  Knalkanon: na drie keer herladen staat het terrein er in beide vakken');
   await ctx.close();
 }

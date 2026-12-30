@@ -8,12 +8,21 @@ import { C2S, S2C, ERR, CLOSE } from '../../../shared/messages.js';
 import { session as sessionStore, local } from './storage.js';
 import { Net } from './net.js';
 
+// A state with a revision number (`rev`, Knalkanon) leaves out what did not
+// change since the previous snapshot: the terrain comes once. Fill it in, so
+// the last snapshot alone is enough for a game that is mounted later.
+export function fullSnap(prev, msg) {
+  const rev = msg.state?.rev;
+  if (rev === undefined || prev?.state?.rev !== rev) return msg;
+  return { ...msg, state: { ...prev.state, ...msg.state } };
+}
+
 export class Session {
   constructor({ seatKey = 'seat', name = null } = {}) {
     this.seatKey = seatKey;
     this.fixedName = name; // a local guest: its own name, not the saved nickname
     this.seat = null; // { code, token } of the seat we hold
-    this.lastSnap = null; // latest JSON snapshot since START (a pane mounted a moment later still gets it)
+    this.lastSnap = null; // latest JSON snapshot since START, complete (a pane mounted a moment later still gets it)
     this.net = null;
     this.room = null; // public room state from the server
     this.me = null; // my player id
@@ -109,7 +118,7 @@ export class Session {
       this.emit('error', msg);
     });
     net.on(S2C.SNAP, (msg) => {
-      this.lastSnap = msg;
+      this.lastSnap = fullSnap(this.lastSnap, msg);
     });
     net.on(S2C.START, (msg) => {
       this.lastStart = msg;
