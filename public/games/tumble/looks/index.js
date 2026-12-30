@@ -17,6 +17,7 @@ import * as woestijn from './woestijn.js';
 import * as koraal from './koraal.js';
 import * as klok from './klok.js';
 import * as boeken from './boeken.js';
+import * as polder from './polder.js';
 
 export const LOOKS = {
   snoep,
@@ -28,4 +29,5 @@ export const LOOKS = {
   koraal,
   klok,
   boeken,
+  polder,
 };

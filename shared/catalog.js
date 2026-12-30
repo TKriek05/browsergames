@@ -512,6 +512,7 @@ const entries = [
           { value: 'koraal', label: 'Koraalkloof' },
           { value: 'klok', label: 'De Grote Klok' },
           { value: 'boeken', label: 'Boekenberg' },
+          { value: 'polder', label: 'Poldermarathon' },
         ],
         default: 'tour',
       },
