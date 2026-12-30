@@ -13,6 +13,7 @@ import { BRAWL, ITEM, readSnapshot, viewToAim } from '../../../shared/games/braw
 import { createArcadeCore, ARCADE_PHASE } from '../common/arcade.js';
 import { Predictor } from '../../js/core/predict.js';
 import { isTouchDevice } from '../../js/core/input.js';
+import { touchArea, isGameTap } from '../../js/core/touch-area.js';
 import { local } from '../../js/core/storage.js';
 import { rgb } from '../../js/gl/mesh.js';
 import { drawText } from '../../js/core/hudtext.js';
@@ -372,7 +373,7 @@ export function createGame() {
         mouse.y = p.y;
       };
       const down = (e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || !isGameTap(e.target, canvas)) return;
         move(e);
         const L = core.latest;
         if (L?.phase === ARCADE_PHASE.COUNTDOWN) clickPick(mouse.x, mouse.y);
@@ -380,7 +381,7 @@ export function createGame() {
       };
       const up = () => steerer.release();
       // On touch screens the joystick lies over the canvas: listen one level up.
-      const area = touch ? view.canvas.closest('.view--game') ?? canvas : canvas;
+      const area = touch ? touchArea(canvas) : canvas;
       canvas.addEventListener('pointermove', move);
       area.addEventListener('pointerdown', down);
       window.addEventListener('pointerup', up);

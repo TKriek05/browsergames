@@ -204,7 +204,10 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   nav van de pagina doet alleen menu, dialogen en lobby. Tijdens "druk op een knop" (`waitingPad`) negeert hij die druk.
 - **Game-clients blijven per instantie:** geen module-brede staat die per frame of tussen frames per speler verschilt
   (layout, klikvlakken, camera) en geen vaste DOM-id's; caches en scratch binnen één aanroep mogen. Twee instanties staan
-  naast elkaar op één pagina.
+  naast elkaar op één pagina. Luisteren naast het canvas (touchlaag) gaat via `touchArea`/`isGameTap` (`core/touch-area.js`),
+  nooit op `.view--game`; `cursor.cols`/`rows` van een bordspel zijn een getal of een functie van `f`
+  (`test/split-boards.test.js`).
+- Geen touchknoppen per vak: op een tablet meldt de lobby dat speler 1 ook een telefoon of controller nodig heeft (`needsPad`).
 - Alleen de `Session` van de pagina zelf meldt statistieken (`lokaal` bij `game_start`); gasten melden niets.
 
 ## Party-lobby

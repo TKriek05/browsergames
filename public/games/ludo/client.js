@@ -76,8 +76,6 @@ function route(quad, from, to, pawn) {
 
 const seatOfQuad = (view, quad) => view.quad.indexOf(quad);
 
-let choices = 0; // pawns that may move in the current frame (the cursor steps through them)
-
 export const { meta, createGame } = createBoardModule({
   id: 'ludo',
   width: W,
@@ -102,8 +100,9 @@ export const { meta, createGame } = createBoardModule({
 
   // Arrows or a controller: only the pawns that may move.
   cursor: {
-    get cols() { return Math.max(1, choices); },
+    cols: (f) => (f.myTurn && f.view.phase === 'move' ? Math.max(1, f.legal.length) : 1),
     rows: 1,
+    first: true,
     target: (col, row, f) => (f.myTurn && f.view.phase === 'move' ? f.legal[col]?.pawn ?? null : null),
   },
 
@@ -255,7 +254,6 @@ export const { meta, createGame } = createBoardModule({
       drawPawn(ctx, lerp(pts[i].x, pts[i + 1].x, k), lerp(pts[i].y, pts[i + 1].y, k) - hop, f.colorOf(seat));
     }
     // Hover, or the cursor of keys and controller
-    choices = movable.size;
     const over = f.cursor ? f.legal[f.cursor.col]?.pawn : f.hover;
     if (over !== null && over !== undefined && movable.has(over)) {
       const p = pawnXY(v.quad[f.you], v.pawns[f.you][over], over);

@@ -17,7 +17,7 @@ import { ARCADE_PHASE } from '../shared/games/arcade.js';
 import { createRng } from '../shared/rng.js';
 import { Predictor } from '../public/js/core/predict.js';
 import { decode } from '../public/games/crypt/client.js';
-import { cardHit, cardRects, readyHit, tapIsForCards } from '../public/games/crypt/hud.js';
+import { cardHit, cardRects, readyHit } from '../public/games/crypt/hud.js';
 import { playRun } from '../tools/crypt/sim.js';
 
 const DT = 1 / 30;
@@ -527,7 +527,7 @@ test('upgrades do what the card says and stop at their maximum', () => {
   assert.ok(e.s.spd < 256 && e.max < 65536);
 });
 
-test('the cards: every card can be tapped, taps on panels do not count', () => {
+test('the cards: every card can be tapped', () => {
   for (const [mode, n] of [['class', 6], ['loot', 3], ['loot', 1]]) {
     cardRects(mode, n, 480).slice().forEach((r, i) => {
       assert.ok(r.x >= 0 && r.x + r.w <= 480 && r.y >= 0 && r.y + r.h <= 240, `${mode} ${i}`);
@@ -536,9 +536,6 @@ test('the cards: every card can be tapped, taps on panels do not count', () => {
     assert.equal(cardHit(mode, n, 480, 2, 2), -1);
   }
   assert.ok(readyHit(480, 240, 250) && !readyHit(480, 240, 200));
-  const canvas = {};
-  assert.ok(tapIsForCards(canvas, canvas));
-  assert.ok(!tapIsForCards({ closest: () => null }, canvas));
 });
 
 // --- Whole runs -------------------------------------------------------------------------------------------------

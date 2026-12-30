@@ -12,12 +12,13 @@ import { Predictor } from '../../js/core/predict.js';
 import { createFx } from '../../js/core/fx.js';
 import { local } from '../../js/core/storage.js';
 import { isTouchDevice } from '../../js/core/input.js';
+import { touchArea, isGameTap } from '../../js/core/touch-area.js';
 import { createStage, cameraTarget, FLOOR_Y } from './stage.js';
 import { drawPuppet } from './rig.js';
 import { LOOKS } from './looks.js';
 import { createPose, poseFor } from './poses.js';
 import { drawShot, shotTrail } from './shots.js';
-import { drawPicker, pickHit, readyHit, tapIsForPicker, drawBars, drawBanner, middleText, drawHint } from './hud.js';
+import { drawPicker, pickHit, readyHit, drawBars, drawBanner, middleText, drawHint } from './hud.js';
 
 export const meta = {
   width: 480,
@@ -232,12 +233,12 @@ export function createGame() {
       stage = createStage(view);
       core.mount(net, c);
       const down = (e) => {
-        if (e.button !== 0 || !picking() || !tapIsForPicker(e.target, view.canvas)) return;
+        if (e.button !== 0 || !picking() || !isGameTap(e.target, view.canvas)) return;
         const p = view.toLogical(e.clientX, e.clientY);
         clickPick(p.x, p.y);
       };
       // On touch screens the joystick lies over the canvas: listen one level up.
-      const area = touch ? view.canvas.closest('.view--game') ?? view.canvas : view.canvas;
+      const area = touch ? touchArea(view.canvas) : view.canvas;
       area.addEventListener('pointerdown', down);
       cleanups.push(() => area.removeEventListener('pointerdown', down));
       // The touch buttons lie over the cards: hide them while picking (a tap is then only a card).

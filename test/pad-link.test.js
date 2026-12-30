@@ -62,3 +62,29 @@ test('the pairing QR can be opened again in the game after a start', (t) => {
   assert.equal(link.isOpen, true);
   link.close();
 });
+
+test('several players on one screen: every pairing block has its own focus keys and title id', (t) => {
+  setup(t);
+  const seen = new Set();
+  const collect = (link) => {
+    const el = link.element();
+    const keys = [el.getAttribute('aria-labelledby'), ...el.findAll('button').map((b) => b.getAttribute('data-key') ?? b.dataset.key)];
+    assert.ok(keys.length > 1 && keys.every(Boolean));
+    for (const k of keys.slice(1)) assert.ok(!seen.has(k), k);
+    for (const k of keys.slice(1)) seen.add(k);
+    return keys[0];
+  };
+  const titles = [1, 2].map(() => {
+    const session = new FakeSession();
+    const link = padLinkFor(session);
+    const title = collect(link); // open
+    link.open();
+    collect(link); // hide
+    link.close();
+    session.pad = { paired: true, connected: false };
+    collect(link); // unpair
+    return title;
+  });
+  assert.equal(seen.size, 6);
+  assert.notEqual(titles[0], titles[1]);
+});

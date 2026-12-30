@@ -207,6 +207,12 @@ function isTyping(el) {
   return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 }
 
+// A finger is the main pointer (tablet, phone): probably no keyboard. A laptop
+// with a touch screen is a touch device too, but not this.
+export function isTouchFirst() {
+  return !!window.matchMedia?.('(pointer: coarse)').matches;
+}
+
 export function isTouchDevice() {
   return window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
 }

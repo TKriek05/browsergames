@@ -7,7 +7,7 @@
 //   - start: one pane per player, each phone moves only its own player
 //     (checked on the server), the pane of a guest can be closed (a bot takes over)
 //   - no console errors or warnings, no token in an address
-// And longer ones (tools/split/scenarios.js and comeback.js):
+// And longer ones (tools/split/scenarios.js, comeback.js and touch.js):
 //   reeks        Blokval, Kart (with a reload during the game), Rammelrand and twice Tikkertje with
 //                another arena: Start comes on by itself, every pane draws the right game
 //   controllers  two fake controllers and the keyboard: everyone drives only their own pane
@@ -15,6 +15,8 @@
 //   terrein      Knalkanon still has its terrain after a reload
 //   kijker       the main player watches, the last guest stops: the game stays on the screen
 //   opnieuw      every connection gave up, "Opnieuw proberen": the guest is back or gone from the list
+//   touch        laptop with a touch screen: a mouse click is of one pane only
+//   tablet       player 1 hears that they need a phone too; focus with two pairing blocks
 // Headless Chromium draws 3D in software: this checks that it works, not how fast.
 //
 //   node tools/split-browsercheck.js                     # everything (about 2 minutes)
@@ -31,6 +33,7 @@ import { loadConfig } from '../server/config.js';
 import { createLogger } from '../server/log.js';
 import { rounds, controllers } from './split/scenarios.js';
 import { missed, terrain, watching, again } from './split/comeback.js';
+import { touchLaptop, tablet } from './split/touch.js';
 
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
@@ -290,6 +293,8 @@ const todo = [
   { id: 'terrein', run: terrain },
   { id: 'kijker', run: watching },
   { id: 'opnieuw', run: again },
+  { id: 'touch', run: touchLaptop },
+  { id: 'tablet', run: tablet },
 ].filter((t) => !ONLY || ONLY.includes(t.id));
 // One at a time: three 3D panes in software WebGL need the whole machine, next
 // to another page the players hardly move and the check fails for nothing.

@@ -13,11 +13,12 @@ const run = promisify(execFile); // the game server runs in this process: never 
 const BLANK = 0.012; // standard deviation (0–1) of a pane where nothing was drawn
 const SAME = 0.06; // 2D canvases of one shared field: at most this far apart (0–1; names and marks differ)
 
-export async function open(kit, title, name, { init, url = kit.base } = {}) {
-  const ctx = await kit.browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+export async function open(kit, title, name, { init, url = kit.base, context = {}, onPage } = {}) {
+  const ctx = await kit.browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce', ...context });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   kit.watchConsole(page, name, kit.problems);
+  onPage?.(page);
   await page.goto(`${url}/`);
   await page.fill('#nickname', name);
   await page.locator('.card', { has: page.locator('.card__title', { hasText: title }) }).locator('text=Maak kamer').click();

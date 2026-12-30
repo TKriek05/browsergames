@@ -264,6 +264,12 @@ export class LocalParty {
     return reader;
   }
 
+  // Player 1 has something to play with besides the keyboard: a phone, or a
+  // controller that no guest has.
+  mainHasPad() {
+    return this.main.pad.paired || gamepads.list().some((p) => !this._taken(p.index));
+  }
+
   // Does a guest (other than `except`) have this controller?
   _taken(index, except = null) {
     for (const [id, i] of this.pads) if (i === index && id !== except) return true;

@@ -4,8 +4,10 @@
 import { C2S, ERROR_TEXT } from '../../shared/messages.js';
 import { NAME_MAX_LENGTH, PLAYER_COLORS } from '../../shared/constants.js';
 import { getGame } from '../../shared/catalog.js';
+import { phonePad } from '../../shared/pads.js';
 import { h, toast, dialog } from './core/ui.js';
 import { gamepads } from './core/gamepad.js';
+import { isTouchFirst } from './core/input.js';
 import { padLinkFor } from './pad-link.js';
 import * as sfx from './core/audio.js';
 
@@ -32,9 +34,27 @@ export function localBlock(party) {
       : 'Met meer mensen voor dit scherm? Voeg ze toe: iedereen krijgt een eigen vak en speelt met een eigen telefoon of controller.'),
     list.children.length ? list : null,
     secret,
+    needsPad(party) ? mainPadNotice(party) : null,
     h('div', { class: 'local__actions' }, add),
     reason && party.guests.length ? h('p', { id: 'local-reason', class: 'muted small' }, reason) : null,
   );
+}
+
+// A tablet has no keyboard, and a pane has no touch buttons: player 1 cannot
+// steer a game with a stick without a phone or controller either. Games with a
+// pointer (board games …) work by tapping in the pane. With random games or
+// votes the next one is not known yet.
+export function needsPad(party) {
+  const { room, myPlayer } = party.main;
+  if (!party.guests.length || myPlayer?.role !== 'player' || !isTouchFirst() || party.mainHasPad()) return false;
+  return (room.party?.mode ?? 'free') !== 'free' || ['stick', 'twin'].includes(phonePad(room.game)?.mode);
+}
+
+function mainPadNotice(party) {
+  const link = padLinkFor(party.main);
+  return h('div', { class: 'local__notice' },
+    h('p', { class: 'padlink__warn' }, `${party.main.myPlayer.name}, jij hebt ook een telefoon of controller nodig. Met meer spelers op één scherm zijn er geen knoppen op het scherm zelf. Alleen met een toetsenbord kan het zonder.`),
+    link.isOpen ? null : h('button', { class: 'btn btn--small btn--pad', type: 'button', 'data-key': 'local-main-pad', onclick: () => link.open() }, '📱 Koppel jouw telefoon'));
 }
 
 async function addGuest(party) {

@@ -81,6 +81,9 @@ class FakeElement extends FakeNode {
     if (i >= 0) list.splice(i, 1);
     this.parentNode = null;
   }
+  get children() {
+    return this.childNodes.filter((c) => c instanceof FakeElement);
+  }
   // Only plain tag names and .class selectors, comma separated.
   matches(selector) {
     return selector.split(',').map((s) => s.trim()).some((s) => (s.startsWith('.') ? this.classList.contains(s.slice(1)) : this.tagName === s.toUpperCase()));

@@ -443,9 +443,8 @@ ook voor de games met één gedeeld veld; gasten mogen een gamepad gebruiken; ga
 - Een gekickte gast wordt geweerd als niemand van zijn adres meer meespeelt (een doorgegeven token van elders), een gast op
   hetzelfde apparaat dus niet. Local-tokens van een gesloten kamer worden ingetrokken (`revokeCode`).
 - Audit module-brede staat in de 12 MVP-games: niets gevonden dat twee instanties mengt (caches en scratch binnen één
-  aanroep). Bekende kleine punten: Kermisknokkers, Rammelrand en Krochtkruipers zoeken hun touchlaag via
-  `closest('.view--game')` (in splitscreen zijn er geen touchknoppen per vak, dus geen probleem) en een paar games laten op
-  `window`-`pointerup` hun muisknop los (alleen merkbaar bij muis + touch tegelijk).
+  aanroep). Kermisknokkers, Rammelrand en Krochtkruipers luisteren via `touchArea()` alleen binnen hun eigen
+  vak (zie de derde review). Bekend klein punt: een paar games laten op `window`-`pointerup` hun muisknop los (alleen merkbaar bij muis + touch tegelijk).
 - Budget per vak (§5.4): schaduwkaart 1024² en 3D-resolutie max. 1,5 × devicePixelRatio. Deeltjes ×0,5 en dynamische
   resolutie zijn **niet** gebouwd: eerst meten op een echte laptop.
 - Bij 3 spelers blijft het vierde vak leeg (geen overzichtsvak).
@@ -471,6 +470,16 @@ ook voor de games met één gedeeld veld; gasten mogen een gamepad gebruiken; ga
 - Toevoegen stopt met een melding als de verbinding wegvalt of er 10 s geen antwoord komt. Was JOIN al verwerkt, dan houdt de
   server die plek nog tot het einde van de grace periode (60 s) bezet.
 - De muziek hoort bij het scherm, en elk bordvak heeft een eigen status-id.
+
+**Na de derde risico-review (PR #16)**
+
+- Laptop met touchscreen: een muisklik geldt alleen voor het eigen vak, en niet als hij op een balk of paneel valt
+  (`touchArea` en `isGameTap` in `public/js/core/touch-area.js`; Rammelrand, Kermisknokkers en Krochtkruipers).
+- Bordspellen: het raster van de cursor komt uit het eigen frame (`cursor.cols`/`rows` = getal of functie van `f`). Erger je
+  niet!, Onthoud 'm, Mijnenveger en Pesten hadden module-brede staat. `test/split-boards.test.js` bewaakt dit.
+- Tablet: zolang speler 1 geen telefoon of vrije controller heeft, staat er een melding met koppelknop in de lobby, bij
+  spellen met een stick en als de volgende game nog niet vaststaat. Het blokkeert Start niet: er kan een toetsenbord aan zitten.
+- Koppelblokken hebben eigen focussleutels (`pad-open-<n>`, `pad-hide-<n>`, `pad-unpair-<n>`).
 
 **Gemeten (headless Chromium met software-3D, dus alleen werking)**
 

@@ -28,6 +28,7 @@
 .local__item .player__tools { flex-wrap: wrap; max-width: 100%; }
 .local__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .local .padlink { margin-top: 8px; }
+.local__notice { display: grid; justify-items: start; gap: 8px; margin-bottom: 8px; padding: 8px 12px; border: 2px solid var(--yellow); border-radius: 8px; }
 
 @media (prefers-reduced-motion: reduce) {
   .split, .split__pane { transition: none; }
