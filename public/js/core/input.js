@@ -33,7 +33,7 @@ export class Input {
     this.keys = keys;
     this.down = new Set();
     this.tapped = new Set(); // keys pressed since the last sample (a quick tap between two ticks still counts)
-    this.touch = { ax: 0, ay: 0, buttons: 0 };
+    this.touch = { ax: 0, ay: 0, buttons: 0, tapped: 0 }; // tapped: also taps shorter than a tick
     // Phone controller: latest state, buttons that were on since the last
     // sample (a quick tap between two ticks still counts) and when it came.
     this.remote = { ax: 0, ay: 0, buttons: 0, tapped: 0, at: 0, rx: 0, ry: 0 };
@@ -85,6 +85,7 @@ export class Input {
     this.touch.ax = ax;
     this.touch.ay = ay;
     this.touch.buttons = buttons;
+    this.touch.tapped |= buttons;
     this.lastSource = 'touch';
   }
 
@@ -167,7 +168,8 @@ export class Input {
       ax = this.touch.ax;
       ay = this.touch.ay;
     }
-    buttons |= this.touch.buttons;
+    buttons |= this.touch.buttons | this.touch.tapped;
+    this.touch.tapped = 0;
 
     // Phone: buttons OR'd in, its stick wins when it is off centre. No news
     // for a while (phone gone without a goodbye): treat it as released.

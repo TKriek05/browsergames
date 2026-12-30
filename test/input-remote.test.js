@@ -90,3 +90,16 @@ test('look movement is bounded and dropped when the phone goes quiet', () => {
   assert.equal(input.takeLook().x, 0);
   input.destroy();
 });
+
+test('a tap on an on-screen button shorter than a tick still counts, once', () => {
+  const input = new Input();
+  input.setTouch(0, 0, BTN.X);
+  input.setTouch(0, 0, 0);
+  assert.equal(input.sample().buttons, BTN.X);
+  assert.equal(input.sample().buttons, 0);
+  input.setTouch(0, 0, BTN.A); // held: on in every sample
+  input.sample();
+  assert.equal(input.sample().buttons, BTN.A);
+  input.setTouch(0, 0, 0);
+  input.destroy();
+});
