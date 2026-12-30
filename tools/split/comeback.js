@@ -112,3 +112,25 @@ export async function terrain(kit) {
   kit.log('  Knalkanon: na drie keer herladen staat het terrein er in beide vakken');
   await ctx.close();
 }
+
+// The main player only watches; its guest stops with ✕: the main player goes on watching.
+export async function watching(kit) {
+  const { page, room, main, ctx } = await open(kit, 'Knalkanon', 'Kijker');
+  const guest = await addGuest(kit, page, room);
+  room.handle(main, { t: 'role', role: 'spectator' });
+  room.handle(main, { t: 'addBot' });
+  room.handle(main, { t: 'addBot' });
+  await start(kit, page, room, 1, 'Knalkanon');
+  await kit.sleep(800);
+  const before = await picture(page);
+  await page.locator('.split__leave').click();
+  await page.locator('dialog button', { hasText: 'Stop' }).click();
+  await kit.until(() => guest.isBot, 'a bot took over the guest');
+  await page.waitForSelector('#view-game .game__stage canvas');
+  if (await page.locator('.split').count()) kit.fail('an empty split screen');
+  if ((await page.locator('#view-game .hud').count()) !== 1) kit.fail('not one HUD bar');
+  await kit.until(async () => (await difference(before, await picture(page))) < 0.15, 'the watcher sees the same landscape');
+  if (!room.game) kit.fail('the game stopped');
+  kit.log('  meekijkende hoofdspeler: laatste gast stopt, het spel blijft in beeld');
+  await ctx.close();
+}

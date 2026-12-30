@@ -34,6 +34,7 @@ export class SplitHost {
     this.panes = []; // { session, host, el, head, timing }
     this.cleanups = [];
     this.start = null;
+    this.onEmpty = null; // the last pane went, the game goes on (game-stage.js)
   }
 
   get active() {
@@ -158,6 +159,7 @@ export class SplitHost {
       this._addPane(s, this.panes.length, this.start);
       changed = true;
     }
+    if (changed && !this.panes.length) return this.onEmpty?.();
     if (changed) this._layout();
     this._labels();
   }

@@ -9,6 +9,7 @@ export class GameStage {
     Object.assign(this, { session, party, gameHost, splitHost, view });
     this.n = 0; // number of the game that is mounted (START.n)
     party.onChange(() => this._split());
+    splitHost.onEmpty = () => this._watch();
   }
 
   get active() {
@@ -55,5 +56,12 @@ export class GameStage {
     if (party.seatedSessions().some((s) => s.room.state !== 'playing')) return; // the game is just ending
     gameHost.unmount();
     this._mount(session.lastStart);
+  }
+
+  // The main player only watches and the last guest stopped: no panes left, so
+  // it watches the rest of the game on the whole screen.
+  _watch() {
+    this.splitHost.unmount();
+    if (this.view.isOpen() && this.session.lastStart) this._mount(this.session.lastStart); // no START: we left the room
   }
 }
