@@ -34,7 +34,7 @@ test('Raak de Roos: drawing the bow and a cancel shoots no arrow (pointerup does
     const sent = [];
     const v = view(480, 270);
     const game = createGame();
-    game.mount(v, { send: (t, m) => sent.push(m.data) }, { session, sfx, reducedMotion: true });
+    game.mount(v, { send: (t, m) => sent.push(m.data) }, { session, sfx, keyboard: true, reducedMotion: true });
     game.onSnapshot({ state: { phase: 'shoot', end: 1, ends: 3, distance: 30, t: 0, left: 30, wind: 0, archers: [{ id: 'p1', lane: 0, left: 3, score: 0 }] } });
     for (let i = 0; i < 60; i++) game.update(1 / 60); // past the gap between arrows
     pointer(v.canvas, 'pointerdown');
@@ -53,7 +53,7 @@ test('Knalkanon: after a cancel, moving the pointer no longer aims', async () =>
     const sent = [];
     const v = view(960, 540);
     const game = createGame();
-    game.mount(v, { send: (t, m) => sent.push(m.data) }, { session, sfx, side: document.createElement('aside'), reducedMotion: true });
+    game.mount(v, { send: (t, m) => sent.push(m.data) }, { session, sfx, keyboard: true, side: document.createElement('aside'), reducedMotion: true });
     game.onSnapshot({ state: {
       phase: 'aim', turn: 'p1', theme: 'gras', wind: 0, round: 1, rounds: 3, left: 30, terrain: new Array(720).fill(100),
       cannons: [{ id: 'p1', x: 100, y: 100, angle: 45, power: 50, hp: 100, weapon: 0, ammo: [-1, 2, 1], alive: true }],

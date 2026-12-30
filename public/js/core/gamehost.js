@@ -8,8 +8,9 @@
 //            gl?: true (3D: view.glCanvas for WebGL + view.canvas/ctx as a 2D HUD on top) }
 //   createGame() → {
 //     mount(view, net, ctx)   view = { canvas, ctx, width, height, toLogical }
-//                             ctx  = { session, input, gamepad, rumble, sfx, start, side, reducedMotion }
+//                             ctx  = { session, input, gamepad, keyboard, rumble, sfx, start, side, reducedMotion }
 //                             gamepad: PadReader for games with input: false (shared/gamepads.js)
+//                             keyboard: false = no key handlers of your own (splitscreen: the keys are player 1's)
 //                             rumble('bump' | 'hit' | 'boom'): only when you are hit or bump
 //     onSnapshot(snap)        binary: { tick, time, reader }  JSON: { tick, time, state }
 //     onEvent?(msg)           { e: 'name', ...data }
@@ -58,8 +59,9 @@ export function loadGameModule(id) {
 }
 
 export class GameHost {
-  // pane (splitscreen, split-host.js): { keyboard, pads, music, ticker, header }
+  // pane (splitscreen, split-host.js): { keyboard, focusGame, pads, music, ticker, header }
   // keyboard: this player gets the keyboard (only the first on a screen);
+  // focusGame: gives the focus back to that player (for the panes of the others);
   // pads: the controllers it may read (Gamepads); music: start the track;
   // ticker: shared animation frame; header: element for the 📱 button.
   // Without pane the host builds its own HUD bar (one player on the screen).
@@ -156,6 +158,7 @@ export class GameHost {
       session: this.session,
       input: this.input,
       gamepad: this.gamepad,
+      keyboard,
       rumble: (kind) => this.pads.rumble(kind),
       sfx,
       start,
@@ -282,6 +285,7 @@ export class GameHost {
   // Keyboard back to the game after the controls overlay closes: the canvas
   // when it takes focus (board games), otherwise away from the HUD button.
   _focusGame() {
+    if (this.pane?.focusGame) return this.pane.focusGame();
     const canvas = this.view?.canvas;
     if (canvas && canvas.tabIndex >= 0) canvas.focus({ preventScroll: true });
     else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();

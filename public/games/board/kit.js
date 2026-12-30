@@ -72,6 +72,7 @@ class BoardClient {
     this.session = ctx.session;
     this.sfx = ctx.sfx;
     this.side = ctx.side;
+    this.keys = ctx.keyboard; // splitscreen: only player 1 has the keyboard
     this.reduced = ctx.reducedMotion;
     this.game = getGame(this.spec.id);
     if (this.spec.cursor) {
@@ -252,9 +253,9 @@ class BoardClient {
   // --- Canvas input: mouse, touch, keyboard ----------------------------------------------------
   _bindCanvas() {
     const c = this.view.canvas;
-    c.tabIndex = 0;
+    c.tabIndex = this.keys ? 0 : -1;
     c.setAttribute('role', 'application');
-    c.setAttribute('aria-label', `${this.game?.title ?? 'Spel'}: speelbord. Pijltjestoetsen om te kiezen, Enter om te zetten.`);
+    c.setAttribute('aria-label', `${this.game?.title ?? 'Spel'}: speelbord.${this.keys ? ' Pijltjestoetsen om te kiezen, Enter om te zetten.' : ''}`);
     c.setAttribute('aria-describedby', 'board-status');
     const on = (type, fn, opts) => {
       c.addEventListener(type, fn, opts);
@@ -306,9 +307,11 @@ class BoardClient {
       }
       this.cleanups.push(() => clearTimeout(timer));
     }
-    on('keydown', (e) => {
-      if (this.snap && this._key(e.key)) e.preventDefault();
-    });
+    if (this.keys) {
+      on('keydown', (e) => {
+        if (this.snap && this._key(e.key)) e.preventDefault();
+      });
+    }
   }
 
   // A key on the board (or the same thing from a controller). True when used.
