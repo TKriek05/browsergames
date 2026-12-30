@@ -51,7 +51,10 @@ function setup() {
   return { vp, canvas, button, field, hud };
 }
 
-const types = (target) => target.events.map((e) => e.type);
+const HOVER = new Set(['pointerover', 'pointerenter', 'pointerout', 'pointerleave']);
+const types = (target) => target.events.map((e) => e.type).filter((t) => !HOVER.has(t));
+const plain = (target) => target.events.filter((e) => !HOVER.has(e.type));
+const hovers = (target) => target.events.map((e) => e.type).filter((t) => HOVER.has(t));
 const state = (buttons, rx = 0, ry = 0) => ({ buttons, ax: 0, ay: 0, mode: rx || ry ? DELTA : 0, rx, ry });
 
 test('starts in the middle, moves with the trackpad and stays inside the game area', () => {
@@ -59,7 +62,7 @@ test('starts in the middle, moves with the trackpad and stays inside the game ar
   vp.feed(state(0, 10, 0));
   assert.deepEqual([vp.x, vp.y], [200 + 16, 150]);
   assert.deepEqual(types(canvas), ['pointermove']);
-  const e = canvas.events[0];
+  const e = plain(canvas)[0];
   assert.equal(e.pointerId, VPOINTER_ID);
   assert.equal(e.pointerType, 'mouse');
   assert.equal(e.movementX, 16);
@@ -75,9 +78,9 @@ test('a tap is down, up and click where the arrow is', () => {
   vp.feed(state(BTN.A));
   vp.feed(state(0));
   assert.deepEqual(types(canvas), ['pointerdown', 'pointerup', 'click']);
-  assert.equal(canvas.events[0].button, 0);
-  assert.equal(canvas.events[0].buttons, 1);
-  assert.equal(canvas.events[0].clientX, 200);
+  assert.equal(plain(canvas)[0].button, 0);
+  assert.equal(plain(canvas)[0].buttons, 1);
+  assert.equal(plain(canvas)[0].clientX, 200);
   vp.destroy();
 });
 
@@ -87,7 +90,7 @@ test('holding the button and moving is a drag: every event to where it went down
   vp.feed(state(BTN.A, 80, 0)); // now over the side panel button
   vp.feed(state(0));
   assert.deepEqual(types(canvas), ['pointerdown', 'pointermove', 'pointerup']);
-  assert.equal(canvas.events[1].buttons, 1);
+  assert.equal(plain(canvas)[1].buttons, 1);
   assert.deepEqual(types(button), [], 'no click on another element after a drag');
   vp.destroy();
 });
@@ -97,7 +100,7 @@ test('a long press is a right click (contextmenu)', () => {
   vp.feed(state(BTN.B));
   vp.feed(state(0));
   assert.deepEqual(types(canvas), ['pointerdown', 'contextmenu', 'pointerup']);
-  assert.equal(canvas.events[0].button, 2);
+  assert.equal(plain(canvas)[0].button, 2);
   vp.destroy();
 });
 
@@ -163,5 +166,20 @@ test('after a reset a button still held counts again only after it was let go', 
   vp.feed(state(BTN.A));
   vp.feed(state(0));
   assert.deepEqual(types(canvas).slice(2), ['pointerdown', 'pointerup', 'click'], 'a new press works');
+  vp.destroy();
+});
+
+test('hover moves like a mouse: leave the old element, enter the new one, and leave on reset', () => {
+  const { vp, canvas, button } = setup();
+  vp.feed(state(0, 5, 0));
+  assert.deepEqual(hovers(canvas), ['pointerover', 'pointerenter']);
+  vp.feed(state(0, 70, -40)); // to the side panel button
+  assert.deepEqual(hovers(canvas), ['pointerover', 'pointerenter', 'pointerout', 'pointerleave']);
+  assert.deepEqual(hovers(button), ['pointerover', 'pointerenter']);
+  assert.equal(button.events.find((e) => e.type === 'pointerleave'), undefined);
+  vp.reset();
+  assert.deepEqual(hovers(button), ['pointerover', 'pointerenter', 'pointerout', 'pointerleave'], 'the floating disc goes away');
+  const leave = button.events.find((e) => e.type === 'pointerleave');
+  assert.equal(leave.bubbles, false);
   vp.destroy();
 });

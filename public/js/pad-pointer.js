@@ -18,6 +18,7 @@ import { PAD_MODE } from '../../shared/binary.js';
 import { PAD_STALE_MS } from '../../shared/constants.js';
 
 export const VPOINTER_ID = 4242;
+const NO_BUBBLE = new Set(['pointerenter', 'pointerleave']);
 const GAIN = 1.6; // laptop CSS px per phone px (the phone already accelerates)
 const IDLE_MS = 6000; // the arrow fades after this long without movement
 // Never: form fields (and labels that click them), links, disabled controls,
@@ -43,6 +44,7 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
   let movedAt = 0;
   let idleTimer = 0;
   let staleTimer = 0; // no state from the phone for a while: let go (like Input)
+  let hover = null; // element the arrow is over (for pointerover/leave)
   let blocked = 0; // after a reset: buttons that count again only once seen released
 
   const PE = win.PointerEvent ?? win.MouseEvent;
@@ -77,10 +79,25 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
     return el;
   }
 
+  // The element under the arrow changed: out/leave the old one, over/enter the new one.
+  function hoverTo(el) {
+    if (el === hover) return;
+    const old = hover;
+    hover = el;
+    if (old) {
+      fire(old, 'pointerout', -1, heldMask());
+      fire(old, 'pointerleave', -1, heldMask());
+    }
+    if (el) {
+      fire(el, 'pointerover', -1, heldMask());
+      fire(el, 'pointerenter', -1, heldMask());
+    }
+  }
+
   function fire(el, type, button, buttons, dx = 0, dy = 0) {
     if (!el) return;
     const init = {
-      bubbles: true, cancelable: true, composed: true, view: win,
+      bubbles: !NO_BUBBLE.has(type), cancelable: true, composed: true, view: win,
       clientX: x, clientY: y, screenX: x, screenY: y, movementX: dx, movementY: dy,
       button, buttons, pointerId: VPOINTER_ID, pointerType: 'mouse', isPrimary: true, width: 1, height: 1,
     };
@@ -102,13 +119,17 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
     x = nx;
     y = ny;
     draw();
-    fire(down ?? targetAt(), 'pointermove', -1, heldMask(), mx, my);
+    // While a button is down the element it went down on keeps everything
+    // (capture); otherwise enter/leave like a mouse, so hover effects end.
+    if (!down) hoverTo(targetAt());
+    fire(down ?? hover, 'pointermove', -1, heldMask(), mx, my);
   }
 
   function pressLeft() {
     place();
     draw();
     down = targetAt();
+    hoverTo(down);
     fire(down, 'pointerdown', 0, 1 | (prev & BTN.B ? 2 : 0));
   }
 
@@ -122,6 +143,7 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
     // A click only where it went down (like a real mouse), and only if it is still there.
     const over = targetAt();
     if (click && over && (over === el || el.contains?.(over))) fire(el, 'click', 0, 0);
+    if (click) hoverTo(over);
   }
 
   function pressRight() {
@@ -166,6 +188,7 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
       }
       blocked = BTN.A | BTN.B;
       prev = 0;
+      hoverTo(null); // hover effects (the floating disc) end
       arrow.hidden = true;
     },
 
