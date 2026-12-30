@@ -503,6 +503,7 @@ const entries = [
           { value: 'jungle', label: 'Junglerunie' },
           { value: 'ruimte', label: 'Sterrenstation' },
           { value: 'snoep', label: 'Snoepsprint' },
+          { value: 'piraten', label: 'Piratenbaai' },
         ],
         default: 'tour',
       },

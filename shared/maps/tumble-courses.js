@@ -10,6 +10,7 @@ import { createRng } from '../rng.js';
 import { HZ, TB } from '../physics/tumble.js';
 import { ijs, jungle, ruimte } from './tumble-courses-extra.js';
 import { snoep } from './tumble/snoep.js';
+import { piraten } from './tumble/piraten.js';
 
 export const TUMBLE_COURSES = [
   { id: 'fabriek', name: 'Speelgoedfabriek' },
@@ -19,6 +20,7 @@ export const TUMBLE_COURSES = [
   { id: 'jungle', name: 'Junglerunie' },
   { id: 'ruimte', name: 'Sterrenstation' },
   { id: 'snoep', name: 'Snoepsprint' },
+  { id: 'piraten', name: 'Piratenbaai' },
 ];
 export const courseIndex = (id) => Math.max(0, TUMBLE_COURSES.findIndex((c) => c.id === id));
 
@@ -246,6 +248,7 @@ function wolken(B) {
 const BUILD = {
   fabriek, kasteel, wolken, ijs, jungle, ruimte,
   snoep,
+  piraten,
 };
 
 // Index boxes and hazards per stretch of BUCKET units along y, so a query

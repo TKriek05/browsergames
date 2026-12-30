@@ -9,7 +9,9 @@
 //             space with the pivot at the origin
 //   scenery   (m, C, theme, rnd) => … everything around the course
 import * as snoep from './snoep.js';
+import * as piraten from './piraten.js';
 
 export const LOOKS = {
   snoep,
+  piraten,
 };
