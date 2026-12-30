@@ -154,7 +154,7 @@ export function createGame() {
     const down = (e) => {
       move(e);
       if (e.button === 0 || e.pointerType === 'touch') startDraw();
-      canvas.setPointerCapture?.(e.pointerId);
+      if (e.isTrusted) canvas.setPointerCapture?.(e.pointerId); // not for the phone's virtual pointer
     };
     const up = () => release();
     const keyDown = (e) => {

@@ -51,3 +51,31 @@ test('no news from the phone for a while: everything released', () => {
   assert.deepEqual([s.buttons, s.ax], [0, 0]);
   input.destroy();
 });
+
+test('the phone right stick feeds rx/ry like a gamepad, and is released when stale', () => {
+  const input = new Input();
+  input.setRemote(0, 0, 0, 1, 0.8, -0.6); // PAD_MODE.STICK
+  let s = input.sample();
+  assert.deepEqual([s.rx, s.ry], [0.8, -0.6]);
+  input.setRemote(0, 0, 0, 0, 0.5, 0.5); // no second stick: rx/ry ignored
+  s = input.sample();
+  assert.deepEqual([s.rx, s.ry], [0, 0]);
+  input.setRemote(0, 0, 0, 1, 1, 0);
+  now += PAD_STALE_MS + 1;
+  s = input.sample();
+  assert.deepEqual([s.rx, s.ry], [0, 0]);
+  input.destroy();
+});
+
+test('look movement of the phone adds up until takeLook, and never counts twice', () => {
+  const input = new Input();
+  input.setRemote(0, 0, 0, 2, 10, -4); // PAD_MODE.DELTA
+  input.setRemote(0, 0, 0, 2, 5, 1);
+  const s = input.sample();
+  assert.deepEqual([s.rx, s.ry], [0, 0], 'a delta is no stick');
+  const l = input.takeLook();
+  assert.deepEqual([l.x, l.y], [15, -3]);
+  const again = input.takeLook();
+  assert.deepEqual([again.x, again.y], [0, 0]);
+  input.destroy();
+});

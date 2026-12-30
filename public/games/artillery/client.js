@@ -170,7 +170,7 @@ export function createGame() {
     const down = (e) => {
       if (!myTurn()) return;
       dragging = true;
-      canvas.setPointerCapture?.(e.pointerId);
+      if (e.isTrusted) canvas.setPointerCapture?.(e.pointerId); // not for the phone's virtual pointer
       aimAt(e);
     };
     const moveP = (e) => { if (dragging) aimAt(e); };

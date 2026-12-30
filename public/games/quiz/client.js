@@ -3,6 +3,7 @@
 // the players with their scores at the bottom and a podium at the end.
 // Screen readers get the question and the outcome through a live region.
 import { PLAYER_COLORS } from '../../../shared/constants.js';
+import { ANSWER_BITS } from '../../../shared/pads.js';
 import { h } from '../../js/core/ui.js';
 import { createSharpLayer } from '../../js/core/canvas.js';
 import { drawText, roundRect } from '../../js/core/hudtext.js';
@@ -80,6 +81,8 @@ export function createGame() {
   const nameOf = (id) => player(id)?.name ?? '?';
   const left = () => (snap ? Math.max(0, snap.left - (performance.now() - recvAt) / 1000) : 0);
   const canAnswer = () => snap?.phase === 'ask' && snap.mine < 0 && snap.players.some((p) => p.id === me());
+
+  let padPrev = 0;
 
   function answer(a) {
     if (!canAnswer()) return;
@@ -326,6 +329,13 @@ export function createGame() {
         window.removeEventListener('keydown', key);
         live?.remove();
       });
+    },
+
+    // Phone controller: four big buttons A–D (PADS.quiz), a new press answers.
+    onPad(p) {
+      const went = p.buttons & ~padPrev;
+      padPrev = p.buttons;
+      for (let i = 0; i < 4; i++) if (went & ANSWER_BITS[i]) return answer(i);
     },
 
     onSnapshot(msg) {

@@ -1,9 +1,17 @@
 // Unified input: keyboard, gamepad, on-screen touch controls and a paired
 // phone (setRemote, see docs/plan-telefooncontroller.md) produce one
 // state object { ax, ay, buttons, aim, rx, ry } that games sample every fixed
-// tick. rx/ry is the gamepad's right stick (aiming); it is not sent as is.
+// tick. rx/ry is the right stick (gamepad or phone, aiming); it is not sent as
+// is. A phone that drags to look around (PAD_MODE.DELTA) adds up its movement
+// for takeLook(), like mouse movement under pointer lock.
 import { BTN } from '../../../shared/messages.js';
 import { PAD_STALE_MS } from '../../../shared/constants.js';
+import { PAD_MODE } from '../../../shared/binary.js';
+
+// Radians per phone pixel when the phone drags to look around (Spetterveld,
+// Verstoppertje). A bit more than a finger on the laptop's own screen: the
+// phone's look pad is small.
+export const PAD_LOOK_SENS = 0.0065;
 
 // Default mapping (event.code = physical key, so it works on AZERTY too).
 export const DEFAULT_KEYS = {
@@ -27,7 +35,9 @@ export class Input {
     this.touch = { ax: 0, ay: 0, buttons: 0 };
     // Phone controller: latest state, buttons that were on since the last
     // sample (a quick tap between two ticks still counts) and when it came.
-    this.remote = { ax: 0, ay: 0, buttons: 0, tapped: 0, at: 0 };
+    this.remote = { ax: 0, ay: 0, buttons: 0, tapped: 0, at: 0, rx: 0, ry: 0 };
+    this.look = { x: 0, y: 0 }; // phone look movement (px) since the last takeLook()
+    this._look = { x: 0, y: 0 };
     this.state = { ax: 0, ay: 0, buttons: 0, aim: 0, rx: 0, ry: 0 };
     this.lastSource = 'keyboard';
 
@@ -74,15 +84,32 @@ export class Input {
     this.lastSource = 'touch';
   }
 
-  // Called with every state the paired phone sends (via the server).
-  setRemote(ax, ay, buttons) {
+  // Called with every state the paired phone sends (via the server). mode:
+  // PAD_MODE.STICK = rx/ry is a right stick, DELTA = look movement in px.
+  setRemote(ax, ay, buttons, mode = PAD_MODE.NONE, rx = 0, ry = 0) {
     const r = this.remote;
     r.ax = ax;
     r.ay = ay;
     r.buttons = buttons;
     r.tapped |= buttons;
     r.at = performance.now();
-    if (buttons || ax || ay) this.lastSource = 'phone';
+    r.rx = mode === PAD_MODE.STICK ? rx : 0;
+    r.ry = mode === PAD_MODE.STICK ? ry : 0;
+    if (mode === PAD_MODE.DELTA) {
+      this.look.x += rx;
+      this.look.y += ry;
+    }
+    if (buttons || ax || ay || rx || ry) this.lastSource = 'phone';
+  }
+
+  // Look movement of the phone (px; x right, y down) since the last call.
+  // Returns the same (reused) object every call.
+  takeLook() {
+    const out = this._look;
+    out.x = this.look.x;
+    out.y = this.look.y;
+    this.look.x = this.look.y = 0;
+    return out;
   }
 
   // Sample all sources. Returns the same (reused) object every call.
@@ -141,12 +168,16 @@ export class Input {
     // for a while (phone gone without a goodbye): treat it as released.
     const r = this.remote;
     if (r.at && performance.now() - r.at > PAD_STALE_MS) {
-      r.ax = r.ay = r.buttons = r.tapped = 0;
+      r.ax = r.ay = r.buttons = r.tapped = r.rx = r.ry = 0;
       r.at = 0;
     }
     if (r.ax || r.ay) {
       ax = r.ax;
       ay = r.ay;
+    }
+    if (r.rx || r.ry) {
+      rx = r.rx;
+      ry = r.ry;
     }
     buttons |= r.buttons | r.tapped;
     r.tapped = 0;

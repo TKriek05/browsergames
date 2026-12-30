@@ -15,7 +15,7 @@ import { HD, HIDE_PHASE as PH, HIDER_MODE as MODE, NO_SPOT, PROP_TYPES, stepMove
 import { HIDE_MAPS } from '../../../shared/maps/hide-maps.js';
 import { Predictor } from '../../js/core/predict.js';
 import { SnapshotBuffer, lerp } from '../../js/core/interp.js';
-import { isTouchDevice } from '../../js/core/input.js';
+import { isTouchDevice, PAD_LOOK_SENS } from '../../js/core/input.js';
 import { createControls } from '../paintball/controls.js';
 import { createHideScene } from './scene.js';
 import { createHideHud, createFallback2D } from './hud.js';
@@ -308,8 +308,9 @@ export function createGame() {
       for (let i = 0; i < 9; i++) if (edge(`type${i}`)) setType(i);
       // Looking around: mouse / touch (controls), arrows, R/F, right stick.
       const s = input.sample();
-      yaw = wrapAngle(yaw + controls.take());
-      pitch = Math.max(-HD.MAX_PITCH, Math.min(HD.MAX_PITCH, pitch + controls.takePitch()));
+      const look = input.takeLook(); // phone look pad
+      yaw = wrapAngle(yaw + controls.take() + look.x * PAD_LOOK_SENS);
+      pitch = Math.max(-HD.MAX_PITCH, Math.min(HD.MAX_PITCH, pitch + controls.takePitch() - look.y * PAD_LOOK_SENS));
       yaw = wrapAngle(yaw + turn * KEY_TURN * dt + s.rx * PAD_TURN * dt);
       pitch = Math.max(-HD.MAX_PITCH, Math.min(HD.MAX_PITCH, pitch + tilt * KEY_TILT * dt - s.ry * KEY_TILT * dt));
 
@@ -355,8 +356,9 @@ export function createGame() {
       const frameNow = performance.now();
       const dt = lastFrame ? Math.min(0.1, (frameNow - lastFrame) / 1000) : 0;
       lastFrame = frameNow;
-      yaw = wrapAngle(yaw + controls.take());
-      pitch = Math.max(-HD.MAX_PITCH, Math.min(HD.MAX_PITCH, pitch + controls.takePitch()));
+      const look = input.takeLook(); // phone look pad
+      yaw = wrapAngle(yaw + controls.take() + look.x * PAD_LOOK_SENS);
+      pitch = Math.max(-HD.MAX_PITCH, Math.min(HD.MAX_PITCH, pitch + controls.takePitch() - look.y * PAD_LOOK_SENS));
       const L = latest;
       const t = table?.t;
       if (!L || !t) {
