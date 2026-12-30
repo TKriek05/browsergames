@@ -16,6 +16,7 @@
 //
 //   main: the main action, biggest and closest to the thumb (one per game).
 //   shoulder: a button at the top edge, for the index finger.
+//   label: at most 6 letters, so it fits in a small round button (tested).
 // The phone never shows game content: only these labels.
 import { BTN } from './messages.js';
 
@@ -45,11 +46,11 @@ export const PADS = Object.freeze({
   kladder: stick([main('DUW', BTN.A)]),
   tumble: stick([main('SPRING', BTN.A), b('DUW', BTN.B)]),
   brawl: stick([
-    main('SLA', BTN.A), b('SPRING', BTN.X), b('SPECIAAL', BTN.B),
+    main('SLA', BTN.A), b('SPRING', BTN.X), b('TRUC', BTN.B),
     shoulder('SMASH', BTN.R), b('SCHILD', BTN.Y), shoulder('GRIJP', BTN.L),
   ]),
   duel: stick([
-    main('LICHT', BTN.A), b('ZWAAR', BTN.B), b('SPECIAAL', BTN.L),
+    main('LICHT', BTN.A), b('ZWAAR', BTN.B), b('STREEK', BTN.L),
     b('SPRING', BTN.X), b('BLOK', BTN.Y),
   ]),
   dogfight: stick([main('VUUR', BTN.A), b('ROL', BTN.B), b('RAKET', BTN.X)]),
@@ -75,7 +76,7 @@ export const PADS = Object.freeze({
   artillery: pointer([main('RICHT', BTN.A)]),
   minigolf: pointer([main('SLAAN', BTN.A)]),
   archery: pointer([main('SPAN', BTN.A)]),
-  duckshoot: pointer([main('SCHIET', BTN.A), b('HERLAAD', BTN.B)]),
+  duckshoot: pointer([main('SCHIET', BTN.A), b('LAAD', BTN.B)]),
 
   // Big answer buttons.
   quiz: pad('buttons', [b('A', BTN.A), b('B', BTN.B), b('C', BTN.X), b('D', BTN.Y)]),

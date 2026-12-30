@@ -30,6 +30,19 @@ const BASE = Object.freeze({
 const ARC_FROM = 182; // degrees, screen coordinates (180 = left, 270 = up)
 const ARC_TO = 272;
 
+// Font size (px) at which a label stays inside its button; r is a button from
+// padLayout. Widths of bold capitals in em, on the wide side (system fonts differ).
+const WIDE = Object.freeze({ W: 1.12, M: 1.02, I: 0.4 });
+const LETTER = 0.75;
+const FONT_MAX = Object.freeze({ main: 16, btn: 13, shoulder: 13 });
+export function labelSize(label, r) {
+  const max = FONT_MAX[r.kind] ?? 13;
+  if (!label) return max;
+  // Inside the border, and in a circle a line is a little shorter than the diameter.
+  const room = r.round ? (r.w - 8) * 0.96 - 4 : r.w - 16;
+  return Math.min(max, Math.floor((room / [...label].reduce((n, c) => n + (WIDE[c] ?? LETTER), 0)) * 10) / 10);
+}
+
 const rect = (x, y, w, h) => ({ x, y, w, h });
 
 export function overlaps(a, b, gap = 0) {
@@ -170,9 +183,16 @@ export function padLayout(spec, { w, h, hand = 'right', size = 'M' } = {}) {
   const zoneW = landscape ? w * 0.46 : w * 0.5;
   const zoneY = landscape ? 0 : h * 0.35;
   if (mode === 'stick' || mode === 'twin') {
+    const home = { x: m + sr + 10, y: h - m - sr - 10 };
+    if (!landscape) {
+      // A narrow screen: the arc reaches over the corner. Rest above it.
+      const base = () => rect(home.x - sr, home.y - sr, sr * 2, sr * 2);
+      const hit = () => buttons.some((b) => (b.round ? circleGap(b, base()) < 4 : overlaps(b, base(), 4)));
+      while (home.y - sr > zoneY + 4 && hit()) home.y -= 4;
+    }
     out.stick = {
       zone: rect(0, zoneY, zoneW, h - zoneY),
-      home: { x: m + sr + 10, y: h - m - sr - 10 },
+      home,
       radius: sr,
       knob: BASE.knob * Math.min(s, 1.1),
     };

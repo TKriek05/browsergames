@@ -332,7 +332,7 @@ async function leftHanded(phone) {
   await phone.click('.pad__settings >> text=Linkshandig');
   await phone.click('.pad__settings >> text=Groot');
   const pressed = await phone.locator('.pad__settings [aria-pressed="true"]').allTextContents();
-  if (pressed.join() !== 'Linkshandig,Groot') fail(`settings: ${pressed.join()}`);
+  if (pressed.join() !== 'Linkshandig,Groot,Normaal') fail(`settings: ${pressed.join()}`);
   await shot(phone, 'pad-telefoon-instellingen.png', 422);
   await phone.click('.pad__settings >> text=Klaar');
   await phone.waitForSelector('.pc[data-hand="left"]');
