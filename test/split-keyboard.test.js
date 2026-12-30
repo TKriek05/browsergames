@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { PADS } from '../shared/pads.js';
 
 test('every key handler in a game is behind ctx.keyboard', () => {
   let found = 0;
@@ -27,5 +28,21 @@ test('no game gives an element a fixed id', () => {
     const src = readFileSync(join('public/games', e), 'utf8');
     assert.doesNotMatch(src, /\bh\('[^']+',\s*\{[^{}]*\bid: '/, e);
     assert.doesNotMatch(src, /(\.id = |setAttribute\('id', )'/, e);
+  }
+});
+
+// The phone's virtual pointer (pad-pointer.js) sends bubbling events: one on window
+// would also hear the pointer of another pane (Knalkanon lost its aim that way).
+test('games played with the phone pointer do not listen for pointerup/pointercancel on window', () => {
+  for (const [id, pad] of Object.entries(PADS)) {
+    if (pad.mode !== 'pointer') continue;
+    const dir = join('public/games', id);
+    let files;
+    try { files = readdirSync(dir, { recursive: true }); } catch { continue; }
+    for (const e of files) {
+      if (!e.endsWith('.js')) continue;
+      const src = readFileSync(join(dir, e), 'utf8');
+      assert.doesNotMatch(src, /(window|document)\.addEventListener\('pointer(up|cancel)'/, `${id}/${e}`);
+    }
   }
 });

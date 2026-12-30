@@ -203,10 +203,14 @@ export function createGame() {
       else if (k >= '1' && k <= '3') pickWeapon(Number(k) - 1);
     };
     const keyup = (e) => keys.delete(e.key);
+    // Up/cancel on the canvas, not on window: in splitscreen another pane's phone pointer
+    // bubbles up to window too. The mouse has pointer capture and the phone pointer
+    // sends everything to the element it pressed on, so the canvas still hears its own.
     canvas.addEventListener('pointerdown', down);
     canvas.addEventListener('pointermove', moveP);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up); // also the phone pointer going quiet
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up); // also the phone pointer going quiet
+    canvas.addEventListener('lostpointercapture', up);
     if (keyboard) {
       window.addEventListener('keydown', keydown);
       window.addEventListener('keyup', keyup);
@@ -214,8 +218,9 @@ export function createGame() {
     cleanups.push(() => {
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointermove', moveP);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
+      canvas.removeEventListener('pointerup', up);
+      canvas.removeEventListener('pointercancel', up);
+      canvas.removeEventListener('lostpointercapture', up);
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
     });
