@@ -117,4 +117,5 @@ export const GAME_LIMITS = {
   dogfight: { min: 2, max: 6 },
   brawl: { min: 2, max: 6 },
   duel: { min: 2, max: 2 }, // 1-on-1; everybody else watches
+  crypt: { min: 2, max: 2 }, // co-op for two; everybody else watches
 };
