@@ -252,6 +252,7 @@ class DuelGame extends ArcadeGame {
     }
     this.round++;
     this._placeAll();
+    this.roundLeft = this.roundS; // the clock shows the new round already during its countdown
     this.startCountdown(DUEL.READY_S);
     this.room.emit('round', { r: this.round });
   }

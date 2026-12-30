@@ -562,3 +562,12 @@ test('bots: they act on what they saw a reaction time ago, and forget it at a re
   me.bot.reset();
   assert.equal(stepDuelBot(me, game, zero).buttons & BTN.Y, BTN.Y, 'after a reset it sees what is there');
 });
+
+test('round clock: the countdown of round 2 already shows the full round time', () => {
+  const g = makeGame('ringo', 'ringo');
+  g.game.roundLeft = 0;
+  g.game.nextRound();
+  assert.equal(g.game.round, 2);
+  assert.equal(g.game.phase, ARCADE_PHASE.COUNTDOWN);
+  assert.equal(g.game.roundLeft, g.game.roundS);
+});
