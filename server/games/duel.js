@@ -38,7 +38,7 @@ class DuelGame extends ArcadeGame {
   createEntity(player) {
     const fighter = player.isBot ? Math.floor(this.rng() * FIGHTERS.length) : player.slot % FIGHTERS.length;
     return {
-      s: createFighter(), fighter, picked: player.isBot, hp: FIGHTERS[fighter].hp, wins: 0, combo: 0, dealt: 0, lag: 0, n: 0, view: 0, stepped: false,
+      s: createFighter(), fighter, picked: player.isBot, hp: FIGHTERS[fighter].hp, wins: 0, combo: 0, dealt: 0, lag: 0, n: 0, view: 0, stepped: false, hurtThisRound: false,
       bot: createDuelBot(player.botLevel),
     };
   }
@@ -103,6 +103,7 @@ class DuelGame extends ArcadeGame {
       e.hp = FIGHTERS[e.fighter].hp;
       e.combo = 0;
       e.lag = 0;
+      e.hurtThisRound = false;
     });
     this.shots = [];
     this.history.clear();
@@ -230,7 +231,8 @@ class DuelGame extends ArcadeGame {
       cheer(winner.s);
     }
     this.shots = [];
-    const perfect = winner && winner.hp >= FIGHTERS[winner.fighter].hp;
+    // Healing back to full does not make it perfect: any damage this round counts.
+    const perfect = winner && !winner.hurtThisRound;
     this.endRound(DUEL.ROUND_END_S, { s: winner ? winner.player.slot : -1, ko: ko ? 1 : 0, p: perfect ? 1 : 0 });
   }
 

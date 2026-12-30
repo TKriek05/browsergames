@@ -589,3 +589,22 @@ test('Henk: a gap in his inputs does not let go of a charge that is still held',
   assert.equal(g.A.s.t, 0, 'still loading, the blow has not started');
   assert.ok(g.A.s.ch > ch && g.A.s.ch <= max);
 });
+
+test('Oma: winning after healing back to full is not "without a hit"', () => {
+  const g = makeGame('oma', 'ringo', { gap: 1.2 });
+  const full = FIGHTERS[idx('oma')].hp;
+  g.run(12, (i) => [[0, 0, 0], [0, 0, i === 0 ? BTN.A : 0]]);
+  assert.ok(g.A.hp < full, 'Oma got hit');
+  g.A.hp = full; // as if the oliebol filled her up again
+  g.B.hp = 0;
+  g.tick();
+  const end = g.events.find((e) => e.e === 'roundEnd');
+  assert.ok(end, 'round ended');
+  assert.equal(end.s, g.A.player.slot);
+  assert.equal(end.p, 0);
+  // A clean round still counts as perfect.
+  const h = makeGame('oma', 'ringo', { gap: 5 });
+  h.B.hp = 0;
+  h.tick();
+  assert.equal(h.events.find((e) => e.e === 'roundEnd').p, 1);
+});
