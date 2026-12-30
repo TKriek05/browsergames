@@ -158,7 +158,7 @@ test('a mouse press on the buttons does not take the focus', (t) => {
 
 test('lobby block and list: lists, groups, touch only on touch screens', (t) => {
   const s = setup(t);
-  assert.equal(controlsBlock('tictactoe'), null);
+  assert.equal(controlsBlock('nope'), null);
   const block = controlsBlock('brawl');
   assert.equal(block.getAttribute('data-game'), 'brawl');
   assert.ok(block.findAll('ul').length > 0, 'rows are a list');

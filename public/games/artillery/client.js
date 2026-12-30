@@ -13,10 +13,14 @@ export const meta = { width: W, height: H, pixelated: false, step: 1 / 60, layou
 
 const PATH_STEP_S = ART.DT * 3; // one path point per 3 simulation steps
 const AIM_SEND_MS = 120;
+const PAD_ANGLE = 45; // degrees per second with the stick fully out
+const PAD_POWER = 40; // power per second
+const DRIVE_MS = 140; // holding a bumper: one step per this long
 const PREVIEW_S = 0.32; // how much of the flight the aiming line shows
 const SHADOW = '#1a1a24';
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let view, ctx, net, session, sfx, side, reduced;
   let snap = null;
   let terrain = null;
@@ -26,6 +30,9 @@ export function createGame() {
   let shake = 0;
   let banner = null;
   let lastSent = 0;
+  let gamepad = null;
+  let driveAt = 0; // next step while a drive button is held
+  const padWas = { fire: false, weapon: false };
   let aimDirty = false;
   const aim = { angle: 60, power: 60, weapon: 0, editing: false };
   const keys = new Set();
@@ -211,6 +218,41 @@ export function createGame() {
     });
   }
 
+  // Controller: stick = angle and power (half out = slower), bumpers drive.
+  function readPad(dt) {
+    if (!gamepad) return;
+    gamepad.poll();
+    const fired = gamepad.pressed('fire');
+    const weapon = gamepad.pressed('weapon');
+    const drive = (gamepad.pressed('driveRight') ? 1 : 0) - (gamepad.pressed('driveLeft') ? 1 : 0);
+    const s = gamepad.sample();
+    if (myTurn()) {
+      if (s.ax || s.ay) {
+        // One at a time: straight sideways must not change the power.
+        if (Math.abs(s.ax) > Math.abs(s.ay)) setAim(aim.angle - s.ax * Math.abs(s.ax) * PAD_ANGLE * dt, aim.power);
+        else setAim(aim.angle, aim.power - s.ay * Math.abs(s.ay) * PAD_POWER * dt);
+      }
+      if (!drive) driveAt = 0;
+      else if (performance.now() >= driveAt) {
+        move(drive);
+        driveAt = performance.now() + DRIVE_MS;
+      }
+      if (weapon && !padWas.weapon) {
+        const c = myCannon();
+        for (let i = 1; i < WEAPONS.length; i++) {
+          const next = (aim.weapon + i) % WEAPONS.length;
+          if (c.ammo[next] !== 0) {
+            pickWeapon(next);
+            break;
+          }
+        }
+      }
+      if (fired && !padWas.fire) fire();
+    }
+    padWas.fire = fired;
+    padWas.weapon = weapon;
+  }
+
   return {
     mount(v, netRef, c) {
       view = v;
@@ -218,7 +260,9 @@ export function createGame() {
       net = netRef;
       session = c.session;
       sfx = c.sfx;
+      rumble = c.rumble;
       side = c.side;
+      gamepad = c.gamepad;
       reduced = c.reducedMotion;
       view.canvas.tabIndex = 0;
       view.canvas.style.touchAction = 'none';
@@ -269,7 +313,10 @@ export function createGame() {
             const c = snap?.cannons.find((x) => x.id === hit.id);
             if (c) floats.push({ x: c.x, y: c.y + 30, text: `-${hit.dmg}`, color: hit.id === me() ? '#ff6b5a' : '#ffffff', t0: performance.now() });
           }
-          if (msg.hits.some((hit) => hit.id === me())) sfx.play('hit');
+          if (msg.hits.some((hit) => hit.id === me())) {
+            sfx.play('hit');
+            rumble?.('boom');
+          }
           break;
         }
         case 'destroyed':
@@ -300,6 +347,7 @@ export function createGame() {
       shake = Math.max(0, shake - dt * 14);
       for (const [id, v] of recoil) recoil.set(id, Math.max(0, v - dt * 4));
       stepParts(dt);
+      readPad(dt);
       if (myTurn() && keys.size) {
         const fast = 1;
         let a = aim.angle;

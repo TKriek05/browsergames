@@ -64,6 +64,7 @@ export function createTouchControls(container, input, { buttons = [{ label: 'A',
 
   for (const b of buttons) {
     const btn = h('div', { class: b.main ? 'touch__btn touch__btn--main' : 'touch__btn' }, b.label);
+    if (b.label.length > 4) btn.dataset.long = ''; // smaller letters: stay inside the circle
     const on = (e) => { pressed |= b.bit; btn.classList.add('is-down'); push(); onPress?.(b.bit); e.preventDefault(); };
     const off = () => { pressed &= ~b.bit; btn.classList.remove('is-down'); push(); };
     btn.addEventListener('pointerdown', on);

@@ -56,6 +56,7 @@ const findSlot = (ents, slot) => {
 };
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let net, session, input, sfx, renderer;
   let walls = [];
   let latest = null;
@@ -85,6 +86,7 @@ export function createGame() {
       session = ctx.session;
       input = ctx.input;
       sfx = ctx.sfx;
+      rumble = ctx.rumble;
       walls = (TAG_ARENAS[ctx.start.settings.arena] ?? TAG_ARENAS.pillars).walls;
       renderer = createRenderer(view, { walls, reducedMotion: ctx.reducedMotion });
     },
@@ -137,6 +139,7 @@ export function createGame() {
         const involvesMe = msg.to === session.me || msg.from === session.me;
         sfx.play(involvesMe ? 'tag' : 'hit');
         renderer.shake(involvesMe ? 5 : 2);
+        if (involvesMe) rumble?.('hit');
       }
     },
 

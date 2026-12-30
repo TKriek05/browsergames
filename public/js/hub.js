@@ -14,6 +14,8 @@ import { drawThumb } from './thumbs.js';
 import { Lobby } from './lobby.js';
 import { isTouchDevice } from './core/input.js';
 import * as stats from './core/stats.js';
+import { gamepads } from './core/gamepad.js';
+import { createGamepadNav } from './gamepad-nav.js';
 
 const session = new Session();
 const views = {
@@ -60,7 +62,7 @@ function showMessage({ title, text, actions = [] }) {
       h('h2', { class: 'message__title' }, title),
       text ? h('p', { class: 'message__text' }, text) : null,
       h('div', { class: 'message__actions' },
-        ...actions.map((a) => h('button', { class: `btn ${a.primary ? 'btn--primary' : ''}`, type: 'button', onclick: a.run }, a.label)),
+        ...actions.map((a) => h('button', { class: `btn ${a.primary ? 'btn--primary' : ''}`, type: 'button', 'data-back': a.primary ? null : 'focus', onclick: a.run }, a.label)),
       ),
     ),
   );
@@ -99,9 +101,14 @@ function savedName() {
   return sanitizeName(local.get('name', '') ?? '');
 }
 
+// With a controller you cannot type: suggest a name to accept.
+function suggestedName() {
+  return savedName() || (gamepads.usedWithin(15000) ? `Speler ${10 + Math.floor(Math.random() * 90)}` : '');
+}
+
 async function askName(title = 'Hoe heet je?') {
   const input = h('input', {
-    class: 'input', value: savedName(), maxlength: String(NAME_MAX_LENGTH), autocomplete: 'nickname',
+    class: 'input', value: suggestedName(), maxlength: String(NAME_MAX_LENGTH), autocomplete: 'nickname',
     'aria-label': 'Bijnaam', placeholder: 'Bijvoorbeeld Timon',
   });
   const ok = await dialog({
@@ -380,7 +387,7 @@ function gameCard(game) {
 function showInvite(code) {
   const input = h('input', {
     id: 'invite-name', class: 'input input--big', maxlength: String(NAME_MAX_LENGTH), autocomplete: 'nickname',
-    placeholder: 'Jouw bijnaam', required: true, 'data-autofocus': true,
+    placeholder: 'Jouw bijnaam', required: true, 'data-autofocus': true, value: suggestedName(),
   });
   const form = h('form', {
     class: 'invite',
@@ -412,6 +419,7 @@ function showInvite(code) {
 drawLogo();
 renderHub();
 stats.pageLoaded();
+createGamepadNav({ host: gameHost, overlay, sfx });
 
 const params = new URLSearchParams(location.search);
 const roomParam = params.get('room');

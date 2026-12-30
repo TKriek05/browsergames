@@ -42,6 +42,7 @@ function paddleRect(side, p) {
 }
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let side = -1;
   const predictor = new Predictor({
     create: () => ({ p: S / 2 }),
@@ -58,6 +59,7 @@ export function createGame() {
       ctx = view.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       core.mount(net, c);
       fx = createFx({ reducedMotion: c.reducedMotion, smooth: true });
       bg = createSharpLayer(view, drawField);
@@ -79,6 +81,7 @@ export function createGame() {
           sfx.play(msg.s === slot ? 'lose' : 'hit');
           fx.burst(OX + msg.x, OY + msg.y, core.hex(msg.s), 24, { speed: 70, life: 0.6 });
           fx.shake(msg.s === slot ? 5 : 2);
+          if (msg.s === slot) rumble?.('hit');
           break;
         case 'out': fx.text(`${core.name(msg.s).toUpperCase()} IS AF`, 160, 90, core.hex(msg.s), 2, 1.6); break;
         case 'extraBall': fx.text('EXTRA BAL!', 160, 70, '#ffe14d', 2, 1.2); sfx.play('coin'); break;

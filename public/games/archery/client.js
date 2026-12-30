@@ -2,7 +2,7 @@
 // the sight pin where you want the arrow to go (the sight already allows for
 // the drop at full draw, not for the wind), hold to draw the bow and let go
 // to shoot. The longer you hold at full draw, the more the pin wobbles.
-// Mouse, keys (arrows + space) and touch (hold, drag, let go).
+// Mouse, keys (arrows + space), touch (hold, drag, let go) and a controller.
 import { PLAYER_COLORS } from '../../../shared/constants.js';
 import { ARC, flyArrow, solveAim, targetOffset } from '../../../shared/games/archery.js';
 import { drawText, roundRect } from '../../js/core/hudtext.js';
@@ -13,6 +13,7 @@ export const meta = { width: 480, height: 270, pixelated: false, gl: true, step:
 
 const DRAW_S = 0.75; // to full draw
 const TIRED_AFTER_S = 2.2;
+const FINE = 0.3; // the right stick aims this much slower
 const KEY_RATE = 0.05; // rad per second with the arrow keys
 const AIM_FOV = (dist) => 2 * Math.atan((ARC.FACE_R * 3.4) / dist);
 const WIDE_FOV = 0.95;
@@ -24,6 +25,8 @@ export function createGame() {
   let recvAt = 0;
   let time = 0;
   let endShown = 0;
+  let gamepad = null;
+  let padDraw = false; // the draw button of the controller is held
   let drawing = false;
   let drawT = 0; // seconds held
   let fullT = 0; // seconds at full draw
@@ -96,6 +99,13 @@ export function createGame() {
     sfx.play('scrape');
   }
 
+  // A cancelled touch, the phone pointer going quiet, B on a controller: no arrow.
+  function lower() {
+    drawing = false;
+    drawT = 0;
+    fullT = 0;
+  }
+
   function release() {
     if (!drawing) return;
     drawing = false;
@@ -157,12 +167,7 @@ export function createGame() {
       if (e.isTrusted) canvas.setPointerCapture?.(e.pointerId); // not for the phone's virtual pointer
     };
     const up = () => release();
-    // A cancelled touch (or the phone pointer going quiet) lowers the bow: no arrow.
-    const cancel = () => {
-      drawing = false;
-      drawT = 0;
-      fullT = 0;
-    };
+    const cancel = lower;
     const keyDown = (e) => {
       // Like core/input.js: Space/Enter on a focused button (HUD, dialogs) belongs to that button.
       if ((e.code === 'Space' || e.code === 'Enter') && e.target?.closest?.('button, a, dialog')) return;
@@ -198,6 +203,21 @@ export function createGame() {
     });
   }
 
+  // Controller: hold to draw, let go to shoot, B lowers the bow. A controller
+  // that goes away, or a menu that opens, also lowers it.
+  function readPad() {
+    if (!gamepad) return null;
+    gamepad.poll();
+    const held = gamepad.pressed('draw');
+    const cancel = gamepad.pressed('lower');
+    const s = gamepad.sample();
+    if (padDraw && (cancel || !gamepad.pads.connected || gamepad.pads.captured)) lower();
+    else if (held && !padDraw) startDraw();
+    else if (!held && padDraw) release();
+    padDraw = held;
+    return s;
+  }
+
   // Position of an arrow in flight at `t` seconds (lane metres) + direction.
   function along(anim, t, out) {
     const { path, times } = anim;
@@ -224,6 +244,7 @@ export function createGame() {
       net = netRef;
       session = c.session;
       sfx = c.sfx;
+      gamepad = c.gamepad;
       reduced = c.reducedMotion;
       scene = view.glCanvas ? createArcheryScene(view.glCanvas, { reducedMotion: reduced }) : null;
       if (!scene) view.glCanvas?.remove();
@@ -261,12 +282,15 @@ export function createGame() {
       scene?.update(dt);
       if (!snap) return;
       // Keys move the pin.
+      const pad = readPad();
       const kx = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
       const ky = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0);
-      if (kx || ky) {
+      const mx = kx + (pad ? pad.ax + pad.rx * FINE : 0);
+      const my = ky - (pad ? pad.ay + pad.ry * FINE : 0);
+      if (mx || my) {
         pointer.has = false;
-        aim.x = Math.max(-2, Math.min(2, aim.x + kx * KEY_RATE * snap.distance * dt));
-        aim.y = Math.max(0, Math.min(3.5, aim.y + ky * KEY_RATE * snap.distance * dt));
+        aim.x = Math.max(-2, Math.min(2, aim.x + mx * KEY_RATE * snap.distance * dt));
+        aim.y = Math.max(0, Math.min(3.5, aim.y + my * KEY_RATE * snap.distance * dt));
       }
       if (drawing) {
         drawT += dt;

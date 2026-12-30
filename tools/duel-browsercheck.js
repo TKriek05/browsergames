@@ -181,7 +181,7 @@ try {
     await sleep(700);
     phoneWalk = b.s.x - before;
     await phone.mouse.up();
-    for (const label of ['LICHT', 'ZWAAR', 'SPECIAAL', 'LICHT', 'BLOK', 'SPRING']) {
+    for (const label of ['LICHT', 'ZWAAR', 'STREEK', 'LICHT', 'BLOK', 'SPRING']) {
       await tap(phone, label);
       await sleep(250);
     }

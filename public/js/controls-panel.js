@@ -8,6 +8,9 @@ import { h } from './core/ui.js';
 import { local } from './core/storage.js';
 import { isTouchDevice } from './core/input.js';
 import { getControls, keycaps } from '../../shared/controls.js';
+import { padLabel } from '../../shared/gamepads.js';
+import { gamepads } from './core/gamepad.js';
+import { gamepadBlock, INSECURE_TEXT } from './gamepad-nav.js';
 
 const SEEN_KEY = 'controlsSeen'; // { [gameId]: 1 }
 const FLASH_MS = 6000; // first time: how long the overlay stays open by itself
@@ -17,28 +20,33 @@ const UNLOCK_GRACE_MS = 250; // an Esc this soon after the mouse lock ended was 
 // Spoken names for keycaps that are only a symbol.
 const SPOKEN = { '←': 'pijl links', '→': 'pijl rechts', '↑': 'pijl omhoog', '↓': 'pijl omlaag' };
 
-function keycap(label) {
-  const spoken = SPOKEN[label];
+// kind: for a button of a controller, which make it is ('A' → '✕').
+function keycap(label, kind = null) {
+  const name = kind ? padLabel(label, kind) : null;
+  const spoken = name ? (name.spoken !== name.text ? name.spoken : null) : SPOKEN[label];
+  if (name) label = name.text;
   if (!spoken) return h('kbd', { class: 'ctl__key' }, label);
   return h('kbd', { class: 'ctl__key' }, h('span', { 'aria-hidden': 'true' }, label), h('span', { class: 'visually-hidden' }, spoken));
 }
 
-function keysOf(row) {
+function keysOf(row, kind) {
   const out = h('span', { class: 'ctl__keys' });
   row.keys.forEach((alt, i) => {
     if (i > 0) out.append(h('span', { class: 'ctl__or' }, 'of'));
     const caps = keycaps(alt);
-    out.append(caps.length === 1 ? keycap(caps[0]) : h('span', { class: 'ctl__combo' }, ...caps.map(keycap)));
+    out.append(caps.length === 1 ? keycap(caps[0], kind) : h('span', { class: 'ctl__combo' }, ...caps.map((c) => keycap(c, kind))));
   });
   return out;
 }
 
 // On a touch screen the touch group comes first; without one it is left out
-// (it only names on-screen buttons that are not there).
+// (it only names on-screen buttons that are not there). With a controller
+// connected its group comes first; a touch screen without one leaves it out.
 function ordered(groups, touch) {
-  const shown = touch ? groups : groups.filter((g) => g.device !== 'touch');
-  if (!touch) return shown;
-  return [...shown.filter((g) => g.device === 'touch'), ...shown.filter((g) => g.device !== 'touch')];
+  const pad = gamepads.connected;
+  const shown = groups.filter((g) => (g.device === 'touch' ? touch : g.device === 'pad' ? pad || !touch : true));
+  const first = pad ? 'pad' : touch ? 'touch' : null;
+  return first ? [...shown.filter((g) => g.device === first), ...shown.filter((g) => g.device !== first)] : shown;
 }
 
 // The list itself (groups + tips), or null for a game without controls.
@@ -54,20 +62,22 @@ export function controlsList(gameId, { level = 4, idPrefix = 'ctl', touch = isTo
     const id = `${idPrefix}-${gameId}-${i}`;
     groups.append(h('section', { class: 'ctl__group', 'aria-labelledby': id, dataset: { device: g.device ?? 'keys' } },
       h(tag, { id, class: 'ctl__title' }, g.title),
-      h('ul', { class: 'ctl__rows' }, ...g.rows.map((r) => h('li', { class: 'ctl__row' }, keysOf(r), h('span', { class: 'ctl__text' }, r.text))))));
+      h('ul', { class: 'ctl__rows' }, ...g.rows.map((r) => h('li', { class: 'ctl__row' }, keysOf(r, g.device === 'pad' ? gamepads.kind : null), h('span', { class: 'ctl__text' }, r.text)))),
+      g.device === 'pad' && !gamepads.supported ? h('p', { class: 'ctl__note' }, INSECURE_TEXT) : null));
   });
   root.append(groups);
   if (c.tips?.length) root.append(h('ul', { class: 'ctl__tips' }, ...c.tips.map((t) => h('li', {}, t))));
   return root;
 }
 
-// Lobby block: heading "Besturing" + the list. Null when the game has none.
+// Lobby block: heading "Besturing" + the list, and the settings of a connected controller. Null when the game has none.
 export function controlsBlock(gameId) {
   const list = controlsList(gameId, { level: 5, idPrefix: 'lobby-ctl' });
   if (!list) return null;
   return h('section', { class: 'ctl-block', 'aria-labelledby': 'lobby-ctl-title', 'data-game': gameId },
     h('h4', { id: 'lobby-ctl-title', class: 'ctl-block__title' }, 'Besturing'),
-    list);
+    list,
+    gamepadBlock());
 }
 
 function isTyping(el) {
@@ -94,7 +104,7 @@ function defaultFocusGame() {
 // focusGame: called after closing, when the focus was on the button or in the
 // overlay (gamehost passes one that focuses the game canvas).
 export function createControlsOverlay(gameId, { focusGame = defaultFocusGame } = {}) {
-  const list = controlsList(gameId, { level: 3, idPrefix: 'game-ctl' });
+  let list = controlsList(gameId, { level: 3, idPrefix: 'game-ctl' });
   if (!list) return null;
   let flashTimer = 0;
   let unlockedAt = -Infinity; // when the mouse left pointer lock
@@ -167,9 +177,16 @@ export function createControlsOverlay(gameId, { focusGame = defaultFocusGame } =
   };
   window.addEventListener('keydown', onKey);
   document.addEventListener('pointerlockchange', onLock);
+  // A controller came or went: its group first, with the names on its buttons.
+  const offPad = gamepads.onChange(() => {
+    const next = controlsList(gameId, { level: 3, idPrefix: 'game-ctl' });
+    list.remove();
+    panel.append(next);
+    list = next;
+  });
 
-  // First time this game: show it for a moment.
-  if (markSeen(gameId)) open({ flash: true });
+  // First time this game: show it for a moment (not over a board where you just click).
+  if (!getControls(gameId).simple && markSeen(gameId)) open({ flash: true });
 
   return {
     button,
@@ -179,6 +196,7 @@ export function createControlsOverlay(gameId, { focusGame = defaultFocusGame } =
     isOpen,
     destroy() {
       clearTimeout(flashTimer);
+      offPad();
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerlockchange', onLock);
     },
