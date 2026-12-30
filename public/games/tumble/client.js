@@ -50,6 +50,7 @@ function decode(r, time) {
 }
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let view, ctx, input, sfx, scene, reduced;
   let course = null;
   let courseKey = '';
@@ -194,6 +195,7 @@ export function createGame() {
       ctx = v.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       reduced = c.reducedMotion;
       core.mount(net, c);
       scene = view.glCanvas ? createTumbleScene(view.glCanvas, { reducedMotion: reduced }) : null;
@@ -265,6 +267,7 @@ export function createGame() {
         case 'push':
           if (msg.to === me) {
             sfx.play('hit');
+            rumble?.('hit');
             say('GEDUWD!', `door ${core.name(msg.s)}`, core.hex(msg.s), 1.2);
           } else if (msg.s === me) sfx.play('thud');
           else note(`${core.name(msg.s)} duwt ${core.name(msg.to)}`, core.hex(msg.s));

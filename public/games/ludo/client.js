@@ -76,6 +76,8 @@ function route(quad, from, to, pawn) {
 
 const seatOfQuad = (view, quad) => view.quad.indexOf(quad);
 
+let choices = 0; // pawns that may move in the current frame (the cursor steps through them)
+
 export const { meta, createGame } = createBoardModule({
   id: 'ludo',
   width: W,
@@ -96,6 +98,13 @@ export const { meta, createGame } = createBoardModule({
 
   onPick(pawn, api, f) {
     if (f.legal.some((m) => m.pawn === pawn)) api.move({ type: 'move', pawn });
+  },
+
+  // Arrows or a controller: only the pawns that may move.
+  cursor: {
+    get cols() { return Math.max(1, choices); },
+    rows: 1,
+    target: (col, row, f) => (f.myTurn && f.view.phase === 'move' ? f.legal[col]?.pawn ?? null : null),
   },
 
   onKey(key, api, f) {
@@ -245,9 +254,11 @@ export const { meta, createGame } = createBoardModule({
       const hop = Math.sin(k * Math.PI) * 14;
       drawPawn(ctx, lerp(pts[i].x, pts[i + 1].x, k), lerp(pts[i].y, pts[i + 1].y, k) - hop, f.colorOf(seat));
     }
-    // Hover
-    if (f.hover !== null && f.hover !== undefined && movable.has(f.hover)) {
-      const p = pawnXY(v.quad[f.you], v.pawns[f.you][f.hover], f.hover);
+    // Hover, or the cursor of keys and controller
+    choices = movable.size;
+    const over = f.cursor ? f.legal[f.cursor.col]?.pawn : f.hover;
+    if (over !== null && over !== undefined && movable.has(over)) {
+      const p = pawnXY(v.quad[f.you], v.pawns[f.you][over], over);
       circle(ctx, p.x, p.y, R + 10);
       ctx.strokeStyle = '#3a2a1c';
       ctx.lineWidth = 3;

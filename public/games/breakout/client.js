@@ -33,6 +33,7 @@ function decode(r, time) {
 }
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   const predictor = new Predictor({
     create: () => ({ p: BF.width / 2, wide: 0 }),
     copy: (d, s) => { d.p = s.p; d.wide = s.wide; },
@@ -48,6 +49,7 @@ export function createGame() {
       ctx = view.ctx;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       core.mount(net, c);
       fx = createFx({ reducedMotion: c.reducedMotion, smooth: true });
       bg = createSharpLayer(view, drawBackground);
@@ -85,7 +87,7 @@ export function createGame() {
           sfx.play('coin');
           fx.text(`${CAPS[msg.type].key === 'wide' ? 'BREED' : CAPS[msg.type].key === 'multi' ? 'MULTIBAL' : CAPS[msg.type].key === 'slow' ? 'TRAAG' : '+1 LEVEN'}`, 160, 120, CAPS[msg.type].color, 1, 1.2);
           break;
-        case 'lost': if (msg.s === slot) { sfx.play('lose'); fx.shake(4); } break;
+        case 'lost': if (msg.s === slot) { sfx.play('lose'); fx.shake(4); rumble?.('hit'); } break;
         case 'roundEnd': banner = { text: 'MUUR KAPOT!', sub: `OP NAAR LEVEL ${msg.level + 1}` }; sfx.play('win'); break;
         case 'end': banner = msg.win ? { text: 'GEWONNEN!', sub: 'ALLE MUREN ZIJN KAPOT' } : { text: 'GAME OVER', sub: '' }; sfx.play(msg.win ? 'win' : 'lose'); break;
         default: break;

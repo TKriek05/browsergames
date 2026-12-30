@@ -48,6 +48,7 @@ const angleOf = (h) => (h / HEADINGS) * TAU;
 const clamp1 = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let net, session, input, sfx, view, scene, hud, flat, reducedMotion;
   let latest = null;
   let islands = null;
@@ -165,6 +166,7 @@ export function createGame() {
       session = ctx.session;
       input = ctx.input;
       sfx = ctx.sfx;
+      rumble = ctx.rumble;
       reducedMotion = ctx.reducedMotion;
       hud = createDogHud(view);
       scene = view.glCanvas ? createDogScene(view.glCanvas, { reducedMotion }) : null;
@@ -193,6 +195,7 @@ export function createGame() {
           if (p.slot === me) {
             hurt = 1;
             scene?.shake(3);
+            rumble?.('hit');
             sfx.play('hit');
           } else {
             scene?.sparks(p.x, p.y, p.z);
@@ -231,6 +234,7 @@ export function createGame() {
             const sub = msg.by >= 0 ? `door ${nameOf(msg.by)}` : msg.how === 'c' ? 'tegen de berg' : '';
             banner = { text: msg.how === 'c' ? 'NEERGESTORT!' : 'NEERGESCHOTEN!', sub, color: '#ff5a4d', until: performance.now() + 2200, by: msg.by };
             scene?.shake(8);
+            rumble?.('boom');
           } else if (msg.by === me) {
             banner = { text: 'NEERGEHAALD!', sub: nameOf(msg.s), color: '#7be08a', until: performance.now() + 1400, by: -1 };
           }

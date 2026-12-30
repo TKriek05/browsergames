@@ -51,6 +51,7 @@ const FEED_S = 5;
 const TICK_MS = DT * 1000;
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let view, ctx, input, sfx, scene, net, reduced;
   let S = BRAWL_STAGES[0];
   let mode = BRAWL.MODE.LIVES; // the rules of this round (a course plays on lives or on time)
@@ -219,7 +220,10 @@ export function createGame() {
           scene?.hit(e.slot, x, y, power, rgb(core.hex(e.slot)), attackerOf(L, e));
           sfx.play(power > 11 ? 'pop' : 'bump');
           f.jolt = 0.5;
-          if (e.slot === me) scene?.shake(0.25 + power * 0.03);
+          if (e.slot === me) {
+            scene?.shake(0.25 + power * 0.03);
+            rumble?.(power > 11 ? 'hit' : 'bump');
+          }
         }
         if (e.act === ACT.BLOCK && (f.act !== ACT.BLOCK || e.t < f.t)) {
           scene?.blocked(e.slot, x, y);
@@ -355,6 +359,7 @@ export function createGame() {
       net = netRef;
       input = c.input;
       sfx = c.sfx;
+      rumble = c.rumble;
       reduced = c.reducedMotion;
       core.mount(net, c);
       scene = view.glCanvas ? createBrawlScene(view.glCanvas, { reducedMotion: reduced }) : null;
@@ -428,6 +433,7 @@ export function createGame() {
           }
           sfx.play('explode');
           note(msg.by >= 0 ? `${core.name(msg.by)} slaat ${core.name(msg.s)} eraf` : `${core.name(msg.s)} valt eraf`, core.hex(msg.by >= 0 ? msg.by : msg.s));
+          if (msg.s === me) rumble?.('boom');
           if (msg.s === me) say(msg.out ? 'Je ligt eruit' : 'Eraf!', msg.by >= 0 ? `door ${core.name(msg.by)}` : 'zelf gevallen', hex);
           else if (msg.by === me) say('Eraf geslagen!', core.name(msg.s), '#ffe3a1', 1.3);
           break;

@@ -80,6 +80,8 @@ export const { meta, createGame } = createBoardModule({
     }
   },
 
+  padPanel: (f) => (f.local.promo ? 'promotie' : ''),
+
   describe: (last, f) => `${f.nameOf(last.seat)} speelde ${last.info.san}.${last.info.check && !f.snap.result ? ' Schaak!' : ''}`,
   animMs: () => 260,
   sound: (last) => (last.info.check ? 'countdown' : last.info.capture ? 'hit' : 'click'),

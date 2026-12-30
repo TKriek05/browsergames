@@ -66,6 +66,7 @@ const lerpAngle = (a, b, t) => {
 };
 
 export function createGame() {
+  let rumble; // vibration of a controller, for your own hits
   let net, session, input, sfx, view, scene, hud, flat;
   let arena;
   let tiles;
@@ -138,6 +139,7 @@ export function createGame() {
       session = ctx.session;
       input = ctx.input;
       sfx = ctx.sfx;
+      rumble = ctx.rumble;
       arena = TANK_ARENAS[ctx.start.settings.arena] ?? TANK_ARENAS.kruispunt;
       tiles = arena.tiles.slice();
       hud = createTankHud(view);
@@ -208,12 +210,16 @@ export function createGame() {
         case 'hit':
           scene?.sparks(msg.x, msg.y, '#ff9a3e', 14);
           sfx.play('hit');
-          if (msg.s === slot) scene?.shake(5);
+          if (msg.s === slot) {
+            scene?.shake(5);
+            rumble?.('hit');
+          }
           break;
         case 'shieldHit': scene?.sparks(msg.x, msg.y, '#c77dff', 12); sfx.play('react'); break;
         case 'boom':
           scene?.explosion(msg.x, msg.y, rgb(color));
           sfx.play('explode');
+          if (msg.s === slot) rumble?.('boom');
           if (msg.s === slot) banner = { text: 'KAPOT!', sub: msg.by >= 0 && msg.by !== slot ? `door ${playerBySlot(msg.by)?.name ?? '?'}` : '', color: '#ff4d6d', until: performance.now() + 1500 };
           else if (msg.by === slot) banner = { text: 'RAAK!', sub: `${playerBySlot(msg.s)?.name ?? '?'} is uitgeschakeld`, color: '#5dff8a', until: performance.now() + 1200 };
           break;

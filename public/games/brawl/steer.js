@@ -13,6 +13,7 @@ import { ACT, isAttack } from '../../../shared/games/brawl-fighters.js';
 
 export const HOLD_TICKS = 6; // mouse button held longer than this: smash
 export const JUMP_GRACE = 3; // ticks W/↑ waits for an attack key
+const SMASH_STICK = 0.6;
 const NEAR = 18; // px: a click this close to your fighter is a neutral attack
 const ATTACKS = BTN.A | BTN.B | BTN.L | BTN.R;
 
@@ -45,6 +46,15 @@ export function createSteer() {
     steer(inp, upKey, keyboard, s) {
       let { ax, ay } = inp;
       let b = inp.buttons & (BTN.A | BTN.B | BTN.X | BTN.Y | BTN.L | BTN.R);
+      // Right stick of a controller: a smash that way (held = charging).
+      const rx = inp.rx ?? 0;
+      const ry = inp.ry ?? 0;
+      if (!keyboard && Math.hypot(rx, ry) > SMASH_STICK) {
+        const up = Math.abs(ry) > Math.abs(rx);
+        ax = up ? 0 : Math.sign(rx);
+        ay = up ? Math.sign(ry) : 0;
+        b |= BTN.R;
+      }
       if (keyboard) {
         // Diagonals at full speed; W/↑ jumps unless an attack key comes with it.
         ax = Math.abs(ax) > 0.5 ? Math.sign(ax) : 0;
