@@ -504,6 +504,7 @@ const entries = [
           { value: 'ruimte', label: 'Sterrenstation' },
           { value: 'snoep', label: 'Snoepsprint' },
           { value: 'piraten', label: 'Piratenbaai' },
+          { value: 'vulkaan', label: 'Lavakloof' },
         ],
         default: 'tour',
       },

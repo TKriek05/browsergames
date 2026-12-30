@@ -10,8 +10,10 @@
 //   scenery   (m, C, theme, rnd) => … everything around the course
 import * as snoep from './snoep.js';
 import * as piraten from './piraten.js';
+import * as vulkaan from './vulkaan.js';
 
 export const LOOKS = {
   snoep,
   piraten,
+  vulkaan,
 };
