@@ -176,6 +176,17 @@ test('dodging: a hero whose inputs stop mid-dodge does not stay untouchable', ()
   assert.equal(g.A.hp, g.A.max - 50);
 });
 
+test('a new room: no distance field of the old floor plan is left, also not the bot\'s', () => {
+  const g = makeGame();
+  for (const e of g.game.ents) e.bot.field.from = 123;
+  g.game.depth++;
+  g.game.enterRoom();
+  for (const e of g.game.ents) {
+    assert.equal(e.field.from, -1);
+    assert.equal(e.bot.field.from, -1);
+  }
+});
+
 test('prediction: your own hero is exactly where the server puts it, also with a delay', () => {
   const g = makeGame().fight();
   const pred = new Predictor({ create: createRunner, copy: copyRunner, step: (s, inp) => stepRunner(s, inp.ax, inp.ay, inp.buttons, g.game.map.tiles) });

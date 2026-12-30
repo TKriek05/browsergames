@@ -155,6 +155,7 @@ class CryptGame extends ArcadeGame {
     for (const f of this.foes) this.dropFoe(f);
     this.ents.forEach((e, i) => {
       e.field.from = -1;
+      e.bot.field.from = -1; // the bot's own field belongs to the old floor plan too
       this.place(e, i);
     });
   }
