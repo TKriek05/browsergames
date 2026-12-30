@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#173a2f">
+  <title>Party-lobby: stemmen – ontwerp Timon's Arcade</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="schermen.css">
+</head>
+<body class="scherm-party">
+<a class="skip-link" href="#main">Naar de inhoud</a>
+<header class="kraam">
+  <div class="kraam__in">
+    <a class="kraam__merk" href="hub.html" aria-label="Timon's Arcade, naar het begin"><svg class="dots dots--vet" viewBox="0 0 83 7" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path d="M0.5 0.5h0M1.5 0.5h0M2.5 0.5h0M3.5 0.5h0M4.5 0.5h0M2.5 1.5h0M2.5 2.5h0M2.5 3.5h0M2.5 4.5h0M2.5 5.5h0M2.5 6.5h0M7.5 0.5h0M8.5 0.5h0M9.5 0.5h0M8.5 1.5h0M8.5 2.5h0M8.5 3.5h0M8.5 4.5h0M8.5 5.5h0M7.5 6.5h0M8.5 6.5h0M9.5 6.5h0M12.5 0.5h0M16.5 0.5h0M12.5 1.5h0M13.5 1.5h0M15.5 1.5h0M16.5 1.5h0M12.5 2.5h0M14.5 2.5h0M16.5 2.5h0M12.5 3.5h0M14.5 3.5h0M16.5 3.5h0M12.5 4.5h0M16.5 4.5h0M12.5 5.5h0M16.5 5.5h0M12.5 6.5h0M16.5 6.5h0M19.5 0.5h0M20.5 0.5h0M21.5 0.5h0M18.5 1.5h0M22.5 1.5h0M18.5 2.5h0M22.5 2.5h0M18.5 3.5h0M22.5 3.5h0M18.5 4.5h0M22.5 4.5h0M18.5 5.5h0M22.5 5.5h0M19.5 6.5h0M20.5 6.5h0M21.5 6.5h0M24.5 0.5h0M28.5 0.5h0M24.5 1.5h0M28.5 1.5h0M24.5 2.5h0M25.5 2.5h0M28.5 2.5h0M24.5 3.5h0M26.5 3.5h0M28.5 3.5h0M24.5 4.5h0M27.5 4.5h0M28.5 4.5h0M24.5 5.5h0M28.5 5.5h0M24.5 6.5h0M28.5 6.5h0M31.5 0.5h0M32.5 0.5h0M32.5 1.5h0M31.5 2.5h0M37.5 0.5h0M38.5 0.5h0M39.5 0.5h0M40.5 0.5h0M36.5 1.5h0M36.5 2.5h0M37.5 3.5h0M38.5 3.5h0M39.5 3.5h0M40.5 4.5h0M40.5 5.5h0M36.5 6.5h0M37.5 6.5h0M38.5 6.5h0M39.5 6.5h0M49.5 0.5h0M50.5 0.5h0M51.5 0.5h0M48.5 1.5h0M52.5 1.5h0M48.5 2.5h0M52.5 2.5h0M48.5 3.5h0M49.5 3.5h0M50.5 3.5h0M51.5 3.5h0M52.5 3.5h0M48.5 4.5h0M52.5 4.5h0M48.5 5.5h0M52.5 5.5h0M48.5 6.5h0M52.5 6.5h0M54.5 0.5h0M55.5 0.5h0M56.5 0.5h0M57.5 0.5h0M54.5 1.5h0M58.5 1.5h0M54.5 2.5h0M58.5 2.5h0M54.5 3.5h0M55.5 3.5h0M56.5 3.5h0M57.5 3.5h0M54.5 4.5h0M56.5 4.5h0M54.5 5.5h0M57.5 5.5h0M54.5 6.5h0M58.5 6.5h0M61.5 0.5h0M62.5 0.5h0M63.5 0.5h0M60.5 1.5h0M64.5 1.5h0M60.5 2.5h0M60.5 3.5h0M60.5 4.5h0M60.5 5.5h0M64.5 5.5h0M61.5 6.5h0M62.5 6.5h0M63.5 6.5h0M67.5 0.5h0M68.5 0.5h0M69.5 0.5h0M66.5 1.5h0M70.5 1.5h0M66.5 2.5h0M70.5 2.5h0M66.5 3.5h0M67.5 3.5h0M68.5 3.5h0M69.5 3.5h0M70.5 3.5h0M66.5 4.5h0M70.5 4.5h0M66.5 5.5h0M70.5 5.5h0M66.5 6.5h0M70.5 6.5h0M72.5 0.5h0M73.5 0.5h0M74.5 0.5h0M75.5 0.5h0M72.5 1.5h0M76.5 1.5h0M72.5 2.5h0M76.5 2.5h0M72.5 3.5h0M76.5 3.5h0M72.5 4.5h0M76.5 4.5h0M72.5 5.5h0M76.5 5.5h0M72.5 6.5h0M73.5 6.5h0M74.5 6.5h0M75.5 6.5h0M78.5 0.5h0M79.5 0.5h0M80.5 0.5h0M81.5 0.5h0M82.5 0.5h0M78.5 1.5h0M78.5 2.5h0M78.5 3.5h0M79.5 3.5h0M80.5 3.5h0M81.5 3.5h0M78.5 4.5h0M78.5 5.5h0M78.5 6.5h0M79.5 6.5h0M80.5 6.5h0M81.5 6.5h0M82.5 6.5h0"/></svg></a>
+    
+    <div class="kraam__plek">
+      <a class="btn btn--kaal btn--klein kraam__verlaat" href="hub.html"><svg class="icon icon--16" aria-hidden="true"><use href="icons.svg#terug"/></svg><span class="kraam__verlaat-tekst">Verlaat kamer</span></a>
+      <button class="icon-btn" type="button" aria-label="Muziek" aria-pressed="true"><svg class="icon " aria-hidden="true"><use href="icons.svg#muziek"/></svg></button>
+      <button class="icon-btn" type="button" aria-label="Geluid" aria-pressed="true"><svg class="icon " aria-hidden="true"><use href="icons.svg#geluid"/></svg></button>
+    </div>
+  </div>
+</header>
+<main id="main" class="pagina lobby lobby--party">
+  <h1 class="visually-hidden">Party-lobby van kamer KXQF</h1>
+  <div class="lobby__links">
+    <section class="kamerkaart kaartje kaartje--strook" aria-labelledby="kamer-titel">
+  <div class="kaartje__strook"><svg class="dots dots--v " viewBox="0 0 5 43" aria-hidden="true"><path d="M0.5 0.5h0M4.5 0.5h0M0.5 1.5h0M3.5 1.5h0M0.5 2.5h0M2.5 2.5h0M0.5 3.5h0M1.5 3.5h0M0.5 4.5h0M2.5 4.5h0M0.5 5.5h0M3.5 5.5h0M0.5 6.5h0M4.5 6.5h0M1.5 9.5h0M2.5 9.5h0M3.5 9.5h0M0.5 10.5h0M4.5 10.5h0M0.5 11.5h0M4.5 11.5h0M0.5 12.5h0M1.5 12.5h0M2.5 12.5h0M3.5 12.5h0M4.5 12.5h0M0.5 13.5h0M4.5 13.5h0M0.5 14.5h0M4.5 14.5h0M0.5 15.5h0M4.5 15.5h0M0.5 18.5h0M4.5 18.5h0M0.5 19.5h0M1.5 19.5h0M3.5 19.5h0M4.5 19.5h0M0.5 20.5h0M2.5 20.5h0M4.5 20.5h0M0.5 21.5h0M2.5 21.5h0M4.5 21.5h0M0.5 22.5h0M4.5 22.5h0M0.5 23.5h0M4.5 23.5h0M0.5 24.5h0M4.5 24.5h0M0.5 27.5h0M1.5 27.5h0M2.5 27.5h0M3.5 27.5h0M4.5 27.5h0M0.5 28.5h0M0.5 29.5h0M0.5 30.5h0M1.5 30.5h0M2.5 30.5h0M3.5 30.5h0M0.5 31.5h0M0.5 32.5h0M0.5 33.5h0M1.5 33.5h0M2.5 33.5h0M3.5 33.5h0M4.5 33.5h0M0.5 36.5h0M1.5 36.5h0M2.5 36.5h0M3.5 36.5h0M0.5 37.5h0M4.5 37.5h0M0.5 38.5h0M4.5 38.5h0M0.5 39.5h0M1.5 39.5h0M2.5 39.5h0M3.5 39.5h0M0.5 40.5h0M2.5 40.5h0M0.5 41.5h0M3.5 41.5h0M0.5 42.5h0M4.5 42.5h0"/></svg><span class="kamerkaart__plek">4 van 6</span></div>
+  <div class="kaartje__lijf kamerkaart__lijf">
+    <div class="kamerkaart__code">
+      <h2 id="kamer-titel" class="kamerkaart__label">Kamercode</h2>
+      <svg class="dots kamerkaart__dots" viewBox="0 0 23 7" preserveAspectRatio="xMinYMid meet" role="img" aria-label="K X Q F"><path d="M0.5 0.5h0M4.5 0.5h0M0.5 1.5h0M3.5 1.5h0M0.5 2.5h0M2.5 2.5h0M0.5 3.5h0M1.5 3.5h0M0.5 4.5h0M2.5 4.5h0M0.5 5.5h0M3.5 5.5h0M0.5 6.5h0M4.5 6.5h0M6.5 0.5h0M10.5 0.5h0M6.5 1.5h0M10.5 1.5h0M7.5 2.5h0M9.5 2.5h0M8.5 3.5h0M7.5 4.5h0M9.5 4.5h0M6.5 5.5h0M10.5 5.5h0M6.5 6.5h0M10.5 6.5h0M13.5 0.5h0M14.5 0.5h0M15.5 0.5h0M12.5 1.5h0M16.5 1.5h0M12.5 2.5h0M16.5 2.5h0M12.5 3.5h0M16.5 3.5h0M12.5 4.5h0M14.5 4.5h0M16.5 4.5h0M12.5 5.5h0M15.5 5.5h0M13.5 6.5h0M14.5 6.5h0M16.5 6.5h0M18.5 0.5h0M19.5 0.5h0M20.5 0.5h0M21.5 0.5h0M22.5 0.5h0M18.5 1.5h0M18.5 2.5h0M18.5 3.5h0M19.5 3.5h0M20.5 3.5h0M21.5 3.5h0M18.5 4.5h0M18.5 5.5h0M18.5 6.5h0"/></svg>
+      <p class="zacht klein">Of stuur de link: <span class="kamerkaart__url">games.kriekies.online/?room=KXQF</span></p>
+      <div class="kamerkaart__acties">
+        <button class="btn" type="button"><svg class="icon " aria-hidden="true"><use href="icons.svg#kopieer"/></svg>Kopieer link</button>
+        <button class="btn kamerkaart__qrknop" type="button" aria-expanded="false"><svg class="icon " aria-hidden="true"><use href="icons.svg#qr"/></svg>QR-code</button>
+      </div>
+    </div>
+    
+  </div>
+</section>
+    <section class="spelers" aria-labelledby="spelers-titel">
+  <div class="kop"><h2 id="spelers-titel">Spelers</h2><span class="kop__tal">4 van 6</span></div>
+  <ul class="spelers__lijst"><li class="speler speler--ik">
+    <span class="fiche " data-color="0" aria-hidden="true">T</span>
+    <span class="speler__naam">Timon</span>
+    <span class="speler__tags"><span class="tag"><svg class="icon icon--16" aria-hidden="true"><use href="icons.svg#host"/></svg>Host</span><span class="tag">Jij</span><span class="tag" title="Telefoon gekoppeld"><svg class="icon icon--16" aria-hidden="true"><use href="icons.svg#telefoon"/></svg><span class="visually-hidden">Telefoon gekoppeld</span></span></span>
+    <span class="speler__status">Tuimelrace</span>
+  </li><li class="speler">
+    <span class="fiche " data-color="1" aria-hidden="true">S</span>
+    <span class="speler__naam">Sanne</span>
+    <span class="speler__tags"><span class="tag" title="Controller"><svg class="icon icon--16" aria-hidden="true"><use href="icons.svg#controller"/></svg><span class="visually-hidden">Controller</span></span></span>
+    <span class="speler__status">Tuimelrace</span>
+  </li><li class="speler">
+    <span class="fiche " data-color="2" aria-hidden="true">J</span>
+    <span class="speler__naam">Joris</span>
+    <span class="speler__tags"></span>
+    <span class="speler__status">Boemstad</span>
+  </li><li class="speler">
+    <span class="fiche " data-color="3" aria-hidden="true">B</span>
+    <span class="speler__naam">Bliep</span>
+    <span class="speler__tags"><span class="tag"><svg class="icon icon--16" aria-hidden="true"><use href="icons.svg#bot"/></svg>Bot, normaal</span></span>
+    <span class="speler__status">Bots stemmen niet</span><button class="icon-btn speler__weg" type="button" aria-label="Haal Bliep weg"><svg class="icon " aria-hidden="true"><use href="icons.svg#sluit"/></svg></button>
+  </li><li class="speler speler--leeg">
+    <span class="fiche fiche--leeg" aria-hidden="true"></span>
+    <span class="speler__naam">Vrije plek</span>
+    <button class="btn btn--klein speler__bot" type="button"><svg class="icon icon--16" aria-hidden="true"><use href="icons.svg#plus"/></svg>Bot erbij</button>
+  </li><li class="speler speler--leeg">
+    <span class="fiche fiche--leeg" aria-hidden="true"></span>
+    <span class="speler__naam">Vrije plek</span>
+    <button class="btn btn--klein speler__bot" type="button"><svg class="icon icon--16" aria-hidden="true"><use href="icons.svg#plus"/></svg>Bot erbij</button>
+  </li></ul>
+  <div class="reacties">
+    <h3 class="visually-hidden">Snelle reacties</h3>
+    <div class="knoppenrij knoppenrij--klein" role="group" aria-label="Stuur een reactie">
+      <button type="button">Kom op!</button><button type="button">Haha</button><button type="button">Wacht even</button><button type="button">Nog één!</button>
+    </div>
+  </div>
+</section>
+  </div>
+  <div class="lobby__rechts">
+    <section class="modus-kies" aria-labelledby="modus-titel">
+      <h2 id="modus-titel" class="instellingen__kop">Spellen kiezen</h2>
+      <div class="knoppenrij" role="group" aria-label="Hoe kiezen jullie de spellen?">
+  <button type="button" aria-pressed="false">Vrij kiezen</button><button type="button" aria-pressed="true">Stemmen</button><button type="button" aria-pressed="false">Willekeurig</button><button type="button" aria-pressed="false">Toernooi</button>
+</div>
+      <p class="zacht">Iedereen stemt. Het spel met de meeste stemmen gaat door; bij gelijkspel kiest het lot.</p>
+    </section>
+    <section class="leider op-papier" aria-labelledby="leider-titel">
+      <img class="leider__plaatje" src="thumbs/tumble.png" width="48" height="32" alt="">
+      <div>
+        <p class="zacht klein" id="leider-titel">Nu de meeste stemmen</p>
+        <p class="leider__naam">Tuimelrace</p>
+        <p class="leider__fiches"><span class="fiche fiche--klein" data-color="0" aria-hidden="true">T</span><span class="fiche fiche--klein" data-color="1" aria-hidden="true">S</span><span>2 van 3 stemmen</span></p>
+      </div>
+    </section>
+    <section class="stemmen" aria-labelledby="stem-titel">
+      <div class="kop"><h2 id="stem-titel">Stem op een spel</h2><span class="kop__tal">30 van 38 passen bij 4 spelers</span></div>
+      <ul class="stemmen__lijst"><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/tag.png" width="48" height="32" alt="">
+      <span class="stem__naam">Neon Tikkertje</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/checkers4.png" width="48" height="32" alt="">
+      <span class="stem__naam">Dammen voor 4</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/ludo.png" width="48" height="32" alt="">
+      <span class="stem__naam">Erger je niet!</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/goose.png" width="48" height="32" alt="">
+      <span class="stem__naam">Ganzenbord</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/duckshoot.png" width="48" height="32" alt="">
+      <span class="stem__naam">Kwek Kwek Knal</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/tanks.png" width="48" height="32" alt="">
+      <span class="stem__naam">Tank Tumult</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/kartrace.png" width="48" height="32" alt="">
+      <span class="stem__naam">Turbo Kart GP</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/snake.png" width="48" height="32" alt="">
+      <span class="stem__naam">Slangenstrijd</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/paddle.png" width="48" height="32" alt="">
+      <span class="stem__naam">Paddle Party</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/breakout.png" width="48" height="32" alt="">
+      <span class="stem__naam">Stenenbreker</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/bomber.png" width="48" height="32" alt="">
+      <span class="stem__naam">Boemstad</span>
+      <span class="stem__fiches" aria-label="1 stem"><span class="fiche fiche--klein" data-color="2" aria-hidden="true">J</span></span>
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/ghosts.png" width="48" height="32" alt="">
+      <span class="stem__naam">Spookjesdoolhof</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/blocks.png" width="48" height="32" alt="">
+      <span class="stem__naam">Blokval</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/minigolf.png" width="48" height="32" alt="">
+      <span class="stem__naam">Minigolf</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/memory.png" width="48" height="32" alt="">
+      <span class="stem__naam">Onthoud ’m</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/mines.png" width="48" height="32" alt="">
+      <span class="stem__naam">Mijnenveger</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/invaders.png" width="48" height="32" alt="">
+      <span class="stem__naam">Ruimtegolf</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/rocks.png" width="48" height="32" alt="">
+      <span class="stem__naam">Rotsregen</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/paintball.png" width="48" height="32" alt="">
+      <span class="stem__naam">Spetterveld</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/pesten.png" width="48" height="32" alt="">
+      <span class="stem__naam">Pesten</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/quiz.png" width="48" height="32" alt="">
+      <span class="stem__naam">Quizkoorts</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/penguins.png" width="48" height="32" alt="">
+      <span class="stem__naam">Pinguïnbotsen</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/artillery.png" width="48" height="32" alt="">
+      <span class="stem__naam">Knalkanon</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/fish.png" width="48" height="32" alt="">
+      <span class="stem__naam">Hapvis</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/kladder.png" width="48" height="32" alt="">
+      <span class="stem__naam">Kladderkoning</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/archery.png" width="48" height="32" alt="">
+      <span class="stem__naam">Raak de Roos</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="true">
+      <img class="stem__plaatje" src="thumbs/tumble.png" width="48" height="32" alt="">
+      <span class="stem__naam">Tuimelrace</span>
+      <span class="stem__fiches" aria-label="2 stemmen"><span class="fiche fiche--klein" data-color="0" aria-hidden="true">T</span><span class="fiche fiche--klein" data-color="1" aria-hidden="true">S</span></span>
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/hide.png" width="48" height="32" alt="">
+      <span class="stem__naam">Verstoppertje</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/dogfight.png" width="48" height="32" alt="">
+      <span class="stem__naam">Luchtgevecht</span>
+      
+    </button></li><li><button class="stem" type="button" aria-pressed="false">
+      <img class="stem__plaatje" src="thumbs/brawl.png" width="48" height="32" alt="">
+      <span class="stem__naam">Rammelrand</span>
+      
+    </button></li><li><button class="stem stem--past-niet" type="button" aria-pressed="false" disabled>
+      <img class="stem__plaatje" src="thumbs/tictactoe.png" width="48" height="32" alt="">
+      <span class="stem__naam">Boter-kaas-en-eieren</span>
+      <span class="stem__info">2 spelers</span>
+    </button></li><li><button class="stem stem--past-niet" type="button" aria-pressed="false" disabled>
+      <img class="stem__plaatje" src="thumbs/connect4.png" width="48" height="32" alt="">
+      <span class="stem__naam">Vier op een rij</span>
+      <span class="stem__info">2 spelers</span>
+    </button></li><li><button class="stem stem--past-niet" type="button" aria-pressed="false" disabled>
+      <img class="stem__plaatje" src="thumbs/checkers.png" width="48" height="32" alt="">
+      <span class="stem__naam">Dammen</span>
+      <span class="stem__info">2 spelers</span>
+    </button></li><li><button class="stem stem--past-niet" type="button" aria-pressed="false" disabled>
+      <img class="stem__plaatje" src="thumbs/reversi.png" width="48" height="32" alt="">
+      <span class="stem__naam">Reversi</span>
+      <span class="stem__info">2 spelers</span>
+    </button></li><li><button class="stem stem--past-niet" type="button" aria-pressed="false" disabled>
+      <img class="stem__plaatje" src="thumbs/chess.png" width="48" height="32" alt="">
+      <span class="stem__naam">Schaken</span>
+      <span class="stem__info">2 spelers</span>
+    </button></li><li><button class="stem stem--past-niet" type="button" aria-pressed="false" disabled>
+      <img class="stem__plaatje" src="thumbs/battleship.png" width="48" height="32" alt="">
+      <span class="stem__naam">Zeeslag</span>
+      <span class="stem__info">2 spelers</span>
+    </button></li><li><button class="stem stem--past-niet" type="button" aria-pressed="false" disabled>
+      <img class="stem__plaatje" src="thumbs/duel.png" width="48" height="32" alt="">
+      <span class="stem__naam">Kermisknokkers</span>
+      <span class="stem__info">2 spelers</span>
+    </button></li><li><button class="stem stem--past-niet" type="button" aria-pressed="false" disabled>
+      <img class="stem__plaatje" src="thumbs/crypt.png" width="48" height="32" alt="">
+      <span class="stem__naam">Krochtkruipers</span>
+      <span class="stem__info">2 spelers</span>
+    </button></li></ul>
+    </section>
+    <div class="startbalk op-papier">
+  <p class="startbalk__reden" role="status">Timon en Sanne zijn klaar, Joris nog niet.</p>
+  <button class="btn btn--actie btn--groot startbalk__knop" type="button">Start Tuimelrace</button>
+</div>
+  </div>
+</main>
+</body>
+</html>
