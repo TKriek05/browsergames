@@ -10,6 +10,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `node tools/botclients.js [--chaos] [--rooms N] [--duration S]` – stresstest tegen een draaiende server
 - `node tools/botclients.js --pad --chaos` – elke nep-speler koppelt ook een nep-telefoon als controller
 - `node tools/pad-browsercheck.js [--shots docs/img]` – Playwright: laptop + telefoon, speler beweegt met de telefoon
+- `node tools/gamepad-browsercheck.js [--shots docs/img] [--all] [--only id,id]` – Playwright: lobby en spellen met een nagebootste gamepad
 - `node tools/brawl-balance.js [--games N] [--jobs 0] [--json f]` – Rammelrand-balans: bots headless tegen elkaar (zie `docs/brawl-balans.md`; alleen `tools/brawl/adapter.js` kent het roster)
 - `node tools/duel-balance.js [--games N] [--level hard] [--matrix]` – Kermisknokkers-balans: winstpercentage per knokker (bots, headless)
 - `node tools/duel-browsercheck.js [--shots docs/img]` – Playwright: Kermisknokkers met een desktop- en een telefoonpagina
@@ -140,12 +141,26 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - Ergonomie (`pad-layout.js`, puur, test `test/pad-ergonomics.test.js`): liggend zwevende stick links-onder, hoofdactie het
   grootst in de duimhoek rechtsonder, de rest kleiner in een boog erboven, schouderknoppen bovenaan, niets in het midden
   (38–62 % van de breedte), tikdoelen ≥ 56 px (hoofdactie ≥ 72), ≥ 12 px ertussen; linkshandig spiegelt, drie knopgroottes
-  (`local 'padSettings'`). Twin: slepen rechts = kijken/richten, ook vanaf de vuurknop. Trackpad: slepen (versneld) = pijltje,
+  (`local 'padSettings'`, ook de snelheid van pijltje en kijken). Labels max. 6 letters, `labelSize` maakt ze passend. Twin: slepen rechts = kijken/richten, ook vanaf de vuurknop. Trackpad: slepen (versneld) = pijltje,
   tik = klik, lang drukken = rechterknop (alleen als de game BTN.B heeft), hoofdknop vasthouden + slepen = slepen.
 - Laptop: koppelblok in `public/js/pad-link.js` (geel, "niet doorsturen", anders dan de uitnodigings-QR), HUD-knop
   📱 in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
 - Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Kermisknokkers, Spetterveld, Vier op een rij,
   Quizkoorts, Mijnenveger, linkshandig).
+
+## Echte controller (Gamepad API)
+
+- Uitleg, tabel per spel en beperkingen: `docs/gamepad.md`. `gamepad*`-bestanden = echte controller, `pad*` = telefoon.
+- **Elke game heeft een entry in `GAMEPADS` (`shared/gamepads.js`)**: `mode` `input` | `board` | `direct` | `answers` en `rows`
+  (knoppen + tekst + `bit`/`dir`/`action`). De groep 'Controller' in de besturingslijst komt uit dezelfde entry; schrijf die
+  nooit los in `controls.js`. Start (menu) en Select (besturingslijst) zijn van het systeem, geef ze geen spelactie.
+- Alleen `public/js/core/gamepad.js` leest `navigator.getGamepads` (getest). Games gebruiken `Input` (rechter stick =
+  `state.rx/ry`), of `ctx.gamepad` (`PadReader`: `pressed(actie)` en `went(knop)` vóór `sample()`).
+- `gamepad-nav.js` geeft de controller per beeld aan dialoog, menu, zijpaneel, lobby of spel (`capture`); knoppen die bij de
+  wissel nog ingedrukt zijn tellen pas na loslaten. Hij verplaatst de gewone focus en klikt gewone knoppen, dus een nieuw
+  scherm werkt vanzelf met echte `button`s; `data-back="click|focus"` zegt wat B doet, `data-key` houdt de focus na een render.
+- Trillen met `ctx.rumble?.('bump'|'hit'|'boom')`, alleen bij een treffer of botsing van de speler zelf.
+- Bordspellen: `onPadAlt(button, api, f)` (X/Y) en `padPanel(f)` (wanneer de focus naar het zijpaneel gaat) in de kit-spec.
 
 ## Party-lobby
 
@@ -400,12 +415,12 @@ en `createGame()` → `mount(view, net, ctx)`, `onSnapshot(snap)`, `onEvent?`, `
 
 Nieuwe game: limiet in `GAME_LIMITS`, catalogus-entry (`available: true`) in `shared/catalog.js`,
 thumbnail in `public/js/thumbs.js`, muziektrack in `GAME_MUSIC` (`public/js/core/music-tracks.js`), server- en
-clientmodule, tests. Ingewikkelder besturing: een entry in `shared/controls.js`.
+clientmodule, tests, en entries in `PADS`, `GAMEPADS` en `shared/controls.js`.
 
 ## Besturing (lijst per game)
 
 - `shared/controls.js`: per game-id `{ groups: [{ title, device?, rows: [{ keys, text }] }], tips? }` (formaat bovenin
-  het bestand). Alleen games met ingewikkelder besturing; zonder entry toont de lobby de korte catalogustekst `controls`.
+  het bestand). Elke game heeft een entry; `simple: true` (bord- en kaartspellen) = niet vanzelf openflitsen. De groep 'Controller' komt uit `gamepadGroup(id)`.
 - `public/js/controls-panel.js` toont dezelfde lijst als blok in de lobby (`controlsBlock`) en als overlay tijdens het
   spel (`createControlsOverlay`, gemount door `gamehost.js`): HUD-knop "Besturing", H opent/sluit, Esc sluit, het spel
   loopt door. Geen `?`: dat is Shift, en Shift is in veel games een actie. **Geef H nooit een spelactie.** Is de muis gevangen
