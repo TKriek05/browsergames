@@ -511,6 +511,7 @@ const entries = [
           { value: 'woestijn', label: 'Zandstormwoestijn' },
           { value: 'koraal', label: 'Koraalkloof' },
           { value: 'klok', label: 'De Grote Klok' },
+          { value: 'boeken', label: 'Boekenberg' },
         ],
         default: 'tour',
       },
