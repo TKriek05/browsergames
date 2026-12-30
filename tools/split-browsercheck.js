@@ -7,10 +7,14 @@
 //   - start: one pane per player, each phone moves only its own player
 //     (checked on the server), the pane of a guest can be closed (a bot takes over)
 //   - no console errors or warnings, no token in an address
+// And two longer ones (tools/split/scenarios.js):
+//   reeks        Blokval, Kart (with a reload during the game), Rammelrand and twice Tikkertje with
+//                another arena: Start comes on by itself, every pane draws the right game
+//   controllers  two fake controllers and the keyboard: everyone drives only their own pane
 // Headless Chromium draws 3D in software: this checks that it works, not how fast.
 //
-//   node tools/split-browsercheck.js                     # Kart, Rammelrand, Kermisknokkers, Tuimelrace
-//   node tools/split-browsercheck.js --only kartrace     # some of them
+//   node tools/split-browsercheck.js                     # everything, two at a time
+//   node tools/split-browsercheck.js --only kartrace,reeks # some of them
 //   node tools/split-browsercheck.js --shots docs/img    # also save small screenshots
 //
 // Needs Playwright (global install is fine). The pages open http://arcade.test:<port>
@@ -21,6 +25,7 @@ import { pathToFileURL } from 'node:url';
 import { startServer } from '../server/app.js';
 import { loadConfig } from '../server/config.js';
 import { createLogger } from '../server/log.js';
+import { rounds, controllers } from './split/scenarios.js';
 
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
@@ -62,7 +67,7 @@ function watchConsole(page, label, problems) {
   page.on('pageerror', (e) => problems.push(`${label} error: ${e.message}`));
 }
 
-async function shot(page, file, width) {
+async function shot(log, page, file, width) {
   if (!SHOTS) return;
   const path = join(SHOTS, file);
   await page.screenshot({ path });
@@ -72,7 +77,7 @@ async function shot(page, file, width) {
   } catch {
     /* keep the resized PNG */
   }
-  console.log(`  screenshot ${path}`);
+  log(`  screenshot ${path}`);
 }
 
 async function touchHelpers(phone) {
@@ -142,8 +147,8 @@ async function holdToMove(game, phone, touch, at) {
   return () => touch.up(1);
 }
 
-async function checkGame(browser, base, app, game, problems) {
-  console.log(`- ${game.title} met ${game.players} spelers op één scherm`);
+async function checkGame({ browser, base, app, problems, log }, game) {
+  log(`- ${game.title} met ${game.players} spelers op één scherm`);
   const laptopCtx = await browser.newContext({ viewport: LAPTOP });
   const laptop = await laptopCtx.newPage();
   watchConsole(laptop, 'laptop', problems);
@@ -188,14 +193,14 @@ async function checkGame(browser, base, app, game, problems) {
   const main = room.players.find((p) => !p.group && !p.isBot);
   const guests = room.players.filter((p) => p.group === main.id);
   if (guests.length !== game.players - 1) fail(`server: ${guests.length} guests`);
-  if (game.id === 'kartrace') await shot(laptop, 'split-lobby.png', 640);
+  if (game.id === 'kartrace') await shot(log, laptop, 'split-lobby.png', 640);
 
   // Reload the laptop in the lobby: the main player and the guests come back.
   await laptop.reload();
   await laptop.waitForSelector('.lobby');
   await until(async () => (await laptop.locator('.local__item').count()) === game.players - 1, 'guests back after a reload');
   if (room.players.filter((p) => p.group === main.id).map((p) => p.id).join() !== guests.map((p) => p.id).join()) fail('other guests after a reload');
-  console.log('  na herladen: alle spelers terug op hun eigen plek');
+  log('  na herladen: alle spelers terug op hun eigen plek');
 
   await until(() => room.players.filter((p) => p.group === main.id).every((p) => p.ready), 'guests follow the host: ready');
   if (game.id === 'brawl') room.settings.stage = 'zolder'; // a calm stage: no wind or train pushing fighters around
@@ -234,17 +239,17 @@ async function checkGame(browser, base, app, game, problems) {
       await sleep(100);
       moved = Math.max(moved, dist(posOf(room, ids[i]), before));
     }
-    if (i === 0) await shot(laptop, `split-${game.id}-${game.players}.png`, 640);
+    if (i === 0) await shot(log, laptop, `split-${game.id}-${game.players}.png`, 640);
     const seen = [...active];
     await release();
     if (moved < game.min) fail(`phone ${i + 1}: player did not move (${moved.toFixed(2)}; input from ${seen.join(", ") || "nobody"}, ents ${JSON.stringify(room.game?.ents?.map((e) => [e.player.id, e.alive, e.picked, e.s.x]))})`);
     if (seen.join() !== ids[i]) fail(`phone ${i + 1}: input arrived for ${seen.join(', ') || 'nobody'}, expected ${ids[i]}`);
-    console.log(`  telefoon ${i + 1}: alleen eigen speler kreeg invoer en bewoog ${moved.toFixed(1)}`);
+    log(`  telefoon ${i + 1}: alleen eigen speler kreeg invoer en bewoog ${moved.toFixed(1)}`);
     await sleep(game.settle ?? 400);
   }
   game0.onInput = onInput;
   const debugTimes = await laptop.locator('.split__debug').allTextContents();
-  if (debugTimes.length) console.log(`  frametijd per vak (headless, software-3D): ${debugTimes.join(', ')}`);
+  if (debugTimes.length) log(`  frametijd per vak (headless, software-3D): ${debugTimes.join(', ')}`);
 
   // A guest stops from its pane: a bot takes over, the pane goes.
   const last = laptop.locator('.split__pane').last();
@@ -252,7 +257,7 @@ async function checkGame(browser, base, app, game, problems) {
   await laptop.locator('dialog button', { hasText: 'Stop' }).click();
   await until(async () => (await laptop.locator('.split__pane').count()) === game.players - 1, 'pane of the guest gone');
   await until(() => room.findById(ids[ids.length - 1])?.isBot, 'a bot took over the guest');
-  console.log('  gast gestopt via ✕: bot neemt over, vak weg');
+  log('  gast gestopt via ✕: bot neemt over, vak weg');
 
   for (const t of localTokens) if (urls.some((u) => u.includes(t))) fail('a local token in an address');
   if (await laptop.evaluate(() => location.search.includes('local'))) fail('local token in the address bar');
@@ -271,11 +276,26 @@ const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP arcade
 const base = `http://arcade.test:${app.port}`;
 const problems = [];
 let ok = true;
+const todo = [
+  ...GAMES.map((game) => ({ id: game.id, run: (kit) => checkGame(kit, game) })),
+  { id: 'reeks', run: rounds },
+  { id: 'controllers', run: controllers },
+].filter((t) => !ONLY || ONLY.includes(t.id));
+// Two at a time: more pages with software WebGL would starve each other.
+const worker = async () => {
+  while (todo.length) {
+    const { id, run } = todo.shift();
+    const log = (text) => console.log(`${id}: ${text}`);
+    try {
+      await run({ browser, base, app, problems, log, until, sleep, fail, watchConsole });
+    } catch (err) {
+      ok = false;
+      console.error(`FOUT (${id}): ${err.message}`);
+    }
+  }
+};
 try {
-  for (const game of GAMES) if (!ONLY || ONLY.includes(game.id)) await checkGame(browser, base, app, game, problems);
-} catch (err) {
-  ok = false;
-  console.error(`FOUT: ${err.message}`);
+  await Promise.all([worker(), worker()]);
 } finally {
   await browser.close();
   await app.close();
