@@ -13,6 +13,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `node tools/gamepad-browsercheck.js [--shots docs/img] [--all] [--only id,id]` – Playwright: lobby en spellen met een nagebootste gamepad
 - `node tools/brawl-balance.js [--games N] [--jobs 0] [--json f]` – Rammelrand-balans: bots headless tegen elkaar (zie `docs/brawl-balans.md`; alleen `tools/brawl/adapter.js` kent het roster)
 - `node tools/duel-balance.js [--games N] [--level hard] [--matrix]` – Kermisknokkers-balans: winstpercentage per knokker (bots, headless)
+- `node tools/tumble-courses.js [--seeds N] [--only id] [--where]` – Tuimelrace: slagingspercentage van de bots per baan
+- `node tools/tumble-browsercheck.js [--courses a,b]` – Playwright: Tuimelrace, camera en first person (desktop + touch)
 - `node tools/duel-browsercheck.js [--shots docs/img]` – Playwright: Kermisknokkers met een desktop- en een telefoonpagina
 - `node tools/crypt-balance.js [--games N] [--bots hard] [--level zwaar] [--matrix]` – Krochtkruipers-balans: hoe vaak elke klasse de run haalt (twee bots, headless)
 - `node tools/crypt-browsercheck.js [--shots docs/img]` – Playwright: Krochtkruipers met een desktop- en een telefoonpagina
@@ -147,7 +149,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   tik = klik, lang drukken = rechterknop (alleen als de game BTN.B heeft), hoofdknop vasthouden + slepen = slepen.
 - Laptop: koppelblok in `public/js/pad-link.js` (geel, "niet doorsturen", anders dan de uitnodigings-QR), HUD-knop
   📱 in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
-- Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Kermisknokkers, Krochtkruipers, Spetterveld, Vier op een rij,
+- Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Kermisknokkers, Krochtkruipers, Spetterveld, Tuimelrace, Vier op een rij,
   Quizkoorts, Mijnenveger, linkshandig).
 
 ## Echte controller (Gamepad API)
@@ -387,11 +389,25 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   ontvanger (`viewOf(player)` geeft de speler zelf, zie `gameloop.js`): alleen je eigen loper met volledige staat, geen obstakels.
   Bots (`server/games/tumble-bots.js`) simuleren een paar kandidaat-inputs vooruit, max. 3 beslissingen per tick.
   Test: elke baan is te halen (bot), spawns nooit in een obstakel, obstakels periodiek.
-  Zes banen (`tumble-courses.js` + `tumble-courses-extra.js`). Doos-eigenschappen `ice` (weinig grip, `TB.ICE_ACCEL`),
+  Zestien banen: zes in `tumble-courses.js` + `tumble-courses-extra.js`, de rest elk in een eigen bestand
+  `shared/maps/tumble/<id>.js` met het uiterlijk (thema, details, decor) in `public/games/tumble/looks/<id>.js` (formaat bovenin
+  `looks/index.js`, bouwstenen in `looks/parts.js`). Vol: baan-index 4 bits, en `num` + `total - 1` elk 4 bits in de snapshotkop;
+  een zeventiende baan vraagt een ander formaat. Een bewegende doos hoger dan een opstapje (`dodgem`, `cow`) duwt je opzij zonder
+  klap; `cvy > 0` = band vooruit. Na een nieuwe of gewijzigde baan: `node tools/tumble-courses.js --only <id> --where`
+  (slagingspercentage per botniveau en waar ze vallen). Doos-eigenschappen `ice` (weinig grip, `TB.ICE_ACCEL`),
   `bounce` (trampoline: lanceert met die snelheid, `EV.BOUNCE`; springen erbij = `BOUNCE_BOOST`), `cvx` (stroming opzij)
   en per baan `C.g` (zwaartekracht, Sterrenstation). Baan-index zit in de bovenste 4 bits van de fase-byte (max. 16 banen);
   `course: 'tour'` = 3 willekeurige verschillende banen, `'alles'` = allemaal. Thema's in `public/games/tumble/themes.js`,
   decor in `scenery.js`. Bots zien een stuit als landing (simulatie stopt bij `EV.BOUNCE`).
+  **Camera** (alleen client): `camera.js` (puur, getest) draait om de loper (`yaw`) en gaat over in first person (`blend`);
+  de stick is relatief aan de camera en wordt met `toWorld` een wereldrichting vóór voorspelling en verzenden, dus de server
+  weet nergens van. `look.js`: rechtermuisknop slepen, in first person pointer lock, op touch slepen buiten de joystick;
+  daarnaast Q/E, rechterstick en het kijkvlak van de telefoon (`twin`, `look: 'delta'`). BTN.X (V/OOG) = first person, BTN.Y (C) =
+  recht vooruit; ook na een val of een nieuwe baan staat hij recht. In first person: alleen handen en voeten, een ring waar
+  je sprong neerkomt (`findLanding` met de gedeelde fysica); reduced motion = geen overgang, wiebel of kanteling.
+  Zonder WebGL 2 (2D-terugval) staat camera draaien en first person uit; bij de finish, `END` en terug naar de achtervolgcamera
+  komt de muis vrij (`freeMouse`). `test/tumble-client.test.js` draait de echte client tegen de servermodule met een nep-scène.
+  Controle: `node tools/tumble-browsercheck.js [--courses a,b|alle] [--shots map]`.
 
 ## Turbo Kart GP
 

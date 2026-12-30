@@ -44,7 +44,6 @@ export const PADS = Object.freeze({
   penguins: stick([main('DUW', BTN.A)]),
   fish: stick([main('HAP', BTN.A)]),
   kladder: stick([main('DUW', BTN.A)]),
-  tumble: stick([main('SPRING', BTN.A), b('DUW', BTN.B)]),
   brawl: stick([
     main('SLA', BTN.A), b('SPRING', BTN.X), b('TRUC', BTN.B),
     shoulder('SMASH', BTN.R), b('SCHILD', BTN.Y), shoulder('GRIJP', BTN.L),
@@ -59,6 +58,7 @@ export const PADS = Object.freeze({
   tanks: pad('twin', [main('VUUR', BTN.A)], { look: 'stick' }),
   crypt: pad('twin', [main('AANVAL', BTN.A), b('KUNST 1', BTN.B), b('KUNST 2', BTN.X), b('DUIK', BTN.Y)], { look: 'stick' }),
   paintball: pad('twin', [shoulder('BUK', BTN.Y), shoulder('LAAD', BTN.B), b('SPRING', BTN.X), main('VUUR', BTN.A)], { look: 'delta' }),
+  tumble: pad('twin', [main('SPRING', BTN.A), b('DUW', BTN.B), b('OOG', BTN.X)], { look: 'delta' }),
   hide: pad('twin', [b('VORM', BTN.X), b('WIEBEL', BTN.Y), main('TIK', BTN.A)], { look: 'delta' }),
 
   // Trackpad with a virtual arrow on the laptop (board games, cards, aiming).

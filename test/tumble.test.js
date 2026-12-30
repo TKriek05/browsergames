@@ -12,6 +12,7 @@ import { ARCADE_PHASE } from '../shared/games/arcade.js';
 import { ByteWriter, ByteReader, quantizeAxis } from '../shared/binary.js';
 import { createRng } from '../shared/rng.js';
 import { normalizeSettings } from '../shared/settings.js';
+import { CATALOG } from '../shared/catalog.js';
 
 const DT = TB.DT;
 const IDS = TUMBLE_COURSES.map((c) => c.id);
@@ -217,6 +218,40 @@ test('a full tour with six bots ends with results for everyone', () => {
   assert.equal(room.results.rows[0].rank, 1);
 });
 
+test("'alles' plays all courses to the results, the header counts along to 16 of 16", () => {
+  const players = [bot(0), bot(1)];
+  const room = fakeRoom(players);
+  const game = tumble.create(room, { seed: 5, course: 'alles', limit: 60 });
+  const w = new ByteWriter(512);
+  const seen = [];
+  for (let i = 0; i < 30 * 60 * 20 && !room.results; i++) {
+    if (game.num === seen.length) {
+      w.reset();
+      game.snapshot(w, players[0]);
+      const h = readHeader(new ByteReader(w.toBytes()), {});
+      assert.deepEqual([h.num, h.total, IDS[h.course]], [game.num, IDS.length, game.course.id]);
+      seen.push(game.course.id);
+    }
+    tick(game, room);
+  }
+  assert.ok(room.results, 'game ended');
+  assert.deepEqual(seen.sort(), IDS.slice().sort());
+});
+
+test('Kermiskolder: a dodgem shoves you aside without knocking you over', () => {
+  const C = buildCourse('kermis', 6);
+  const cart = C.boxes.find((b) => b.look === 'dodgem');
+  const s = createRunner(0);
+  Object.assign(s, { x: 0, y: cart.cy, z: 0, k: 0 });
+  let far = 0;
+  for (let k = 0; k < cart.P * 2 && far <= 2; k++) {
+    assert.equal(stepRunner(s, C, 0, 0, 0) & (EV.HIT | EV.RESPAWN), 0);
+    assert.equal(s.stun, 0);
+    far = Math.max(far, Math.abs(s.x));
+  }
+  assert.ok(far > 2, `shoved ${far.toFixed(1)}`);
+});
+
 test('push: only someone in front and within reach is knocked away', () => {
   const players = [human(0), human(1)];
   const room = fakeRoom(players);
@@ -317,27 +352,43 @@ function speedAfter(C, i, n) {
 
 test('course tour and header: the course index fits, box ids fit a byte, tour draws 3 different, alles plays all', () => {
   assert.ok(TUMBLE_COURSES.length <= 16, 'four bits in the phase byte');
-  assert.ok(TUMBLE_COURSES.length <= 7, "'alles': num and total have three bits each");
   const w = new ByteWriter(16);
   for (let i = 0; i < 16; i++) {
     for (const ph of [ARCADE_PHASE.COUNTDOWN, ARCADE_PHASE.END]) {
       w.reset();
-      writeHeader(w, ph, 12.3, i, 5, 6, 4321, 999);
+      // 'alles': course i + 1 of 16.
+      writeHeader(w, ph, 12.3, i, i, 16, 4321, 999);
       const h = readHeader(new ByteReader(w.toBytes()), {});
-      assert.deepEqual([h.phase, h.course, h.num, h.total, h.seed, h.tick], [ph, i, 5, 6, 4321, 999]);
+      assert.deepEqual([h.phase, h.course, h.num, h.total, h.seed, h.tick], [ph, i, i, 16, 4321, 999]);
     }
   }
   for (const id of IDS) for (const seed of SEEDS) assert.ok(buildCourse(id, seed).boxes.length < NONE, 'plat is a u8');
   const make = (course, seed) => tumble.create(fakeRoom([bot(0), bot(1)]), { seed, course });
   assert.deepEqual([...make('alles', 4).order].sort(), IDS.slice().sort());
   const seen = new Set();
-  for (let seed = 1; seed <= 16; seed++) {
+  for (let seed = 1; seed <= 60; seed++) {
     const tour = make('tour', seed).order;
     assert.equal(new Set(tour).size, Math.min(3, IDS.length));
     tour.forEach((id) => seen.add(id));
   }
   assert.equal(seen.size, IDS.length, 'a tour can draw every course');
   for (const course of ['alles', ...IDS]) assert.equal(normalizeSettings('tumble', { course }).course, course);
+});
+
+test('the setting Banen lists every course by name, in order', () => {
+  const opts = CATALOG.tumble.settings.find((s) => s.key === 'course').options;
+  assert.deepEqual(opts.slice(2).map((o) => [o.value, o.label]), TUMBLE_COURSES.map((c) => [c.id, c.name]));
+});
+
+test('course sizes stay inside what the wire and the physics carry', () => {
+  for (const id of IDS) {
+    for (const seed of SEEDS) {
+      const C = buildCourse(id, seed);
+      assert.ok(C.length < 470, `${id}: y is clamped at 490`);
+      assert.ok(C.checkpoints.length < 256);
+      for (const b of C.boxes) assert.ok(Math.abs(b.cx) + Math.abs(b.mx) + b.hx < 100 && b.z + Math.abs(b.mz) < 60, id);
+    }
+  }
 });
 
 test('Glibbergletsjer: ice has little grip', () => {

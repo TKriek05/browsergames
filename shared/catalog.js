@@ -490,7 +490,7 @@ const entries = [
   {
     id: 'tumble', title: 'Tuimelrace', tagline: 'Hindernisbaan in 3D: ren, spring en duw je langs hamers, draaiende balken, gladde ijsvloeren en trampolines.',
     kind: 'realtime', phase: 9, available: true, bots: true,
-    controls: 'Pijltjes/WASD rennen, spatie springen, Shift duwen. Muis: wijs waar je heen rent, klik = springen, klik op iemand vlakbij = duwen',
+    controls: 'Pijltjes/WASD rennen, spatie springen, Shift duwen, Q/E of slepen met de rechtermuisknop = camera draaien, V = door je eigen ogen. Muis: wijs waar je heen rent, klik = springen, klik op iemand vlakbij = duwen',
     settings: [
       {
         key: 'course', label: 'Banen', type: 'select',
@@ -503,6 +503,16 @@ const entries = [
           { value: 'ijs', label: 'Glibbergletsjer' },
           { value: 'jungle', label: 'Junglerunie' },
           { value: 'ruimte', label: 'Sterrenstation' },
+          { value: 'snoep', label: 'Snoepsprint' },
+          { value: 'piraten', label: 'Piratenbaai' },
+          { value: 'vulkaan', label: 'Lavakloof' },
+          { value: 'daken', label: 'Dakenrace' },
+          { value: 'kermis', label: 'Kermiskolder' },
+          { value: 'woestijn', label: 'Zandstormwoestijn' },
+          { value: 'koraal', label: 'Koraalkloof' },
+          { value: 'klok', label: 'De Grote Klok' },
+          { value: 'boeken', label: 'Boekenberg' },
+          { value: 'polder', label: 'Poldermarathon' },
         ],
         default: 'tour',
       },

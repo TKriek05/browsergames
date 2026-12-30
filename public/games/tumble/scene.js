@@ -10,9 +10,6 @@ import { TB, HZ, boxOffset, boxTilt, hazardAngle } from '../../../shared/physics
 import { THEMES, buildWorld, boxMesh, beltStripes, riverRipples, hazardMesh, runnerBody, runnerFoot, runnerHand, ringMesh } from './models.js';
 
 const TAU = Math.PI * 2;
-const CAM_BACK = 11;
-const CAM_UP = 7.2;
-const CAM_AHEAD = 9;
 const MODEL = 1.05; // runners look a touch bigger than their hitbox
 const SIDES = [-1, 1];
 
@@ -27,7 +24,9 @@ export function createTumbleScene(canvas, { reducedMotion }) {
   const hand = r.mesh(runnerHand());
   const ring = r.mesh(ringMesh());
   const anims = new Map();
-  const cam = { x: 0, y: 0, z: 0, ready: false };
+  const cam = { x: 0, y: 0, z: 0, eye: 0, ready: false };
+  const at = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 1 };
+  let head = 0; // phase of the head bob (first person)
   let world = null;
   let moving = []; // [{ b, mesh }]
   let belts = []; // [{ b, mesh }]
@@ -56,18 +55,33 @@ export function createTumbleScene(canvas, { reducedMotion }) {
     return a;
   };
 
+  // Your own hands in first person: they swing with the run, reach up in the
+  // air and shoot forward with a push (o.push: 1 → 0 after pushing).
+  function ownHands(x, y, z, o, a, running, color) {
+    const s = Math.sin(o.view.yaw);
+    const k = Math.cos(o.view.yaw);
+    for (const side of SIDES) {
+      const swing = reducedMotion ? 0 : running ? Math.sin(a.phase) * side * 0.16 : 0;
+      const f = 0.95 + swing + o.push * 0.5;
+      const w = side * (0.62 - o.push * 0.2);
+      const up = 0.86 + swing * 0.5 + (o.air ? 0.2 : 0) + o.push * 0.2;
+      compose(m, x + s * f + k * w, z + up, -(y + k * f - s * w), 0, 0, 0, 0.55);
+      r.draw(hand, m, color);
+    }
+  }
+
   return {
     r,
 
     setCourse(C) {
       freeCourse();
       theme = THEMES[C.id] ?? THEMES.fabriek;
-      r.setColors({ sky: theme.sky, fog: theme.fog, light: theme.light, sun: theme.sun, clouds: theme.clouds, shadow: { span: 70, ahead: 18 } });
+      r.setColors({ sky: theme.sky, fog: theme.fog, light: theme.light, sun: theme.sun, clouds: theme.clouds, shadow: { span: 46, ahead: 0.35 } });
       world = r.mesh(buildWorld(C, theme));
       for (const b of C.boxes) {
         if (b.P) moving.push({ b, mesh: r.mesh(boxMesh(b, theme)) });
-        if (b.look === 'belt') belts.push({ b, mesh: r.mesh(beltStripes(b)) });
-        else if (b.cvx) belts.push({ b, mesh: r.mesh(riverRipples(b)) });
+        if (b.cvy) belts.push({ b, mesh: r.mesh(beltStripes(b, theme.stripe)) });
+        else if (b.cvx) belts.push({ b, mesh: r.mesh(riverRipples(b, theme.ripple)) });
       }
       for (const h of C.hazards) hazards.push({ h, mesh: r.mesh(hazardMesh(h, theme)) });
       cam.ready = false;
@@ -80,8 +94,10 @@ export function createTumbleScene(canvas, { reducedMotion }) {
       shake = Math.max(0, shake - dt * 8);
     },
 
-    // Chase camera behind (x, y, z) (game coordinates), smoothed.
-    begin(x, y, zIn) {
+    // The camera (camera.js) for the runner at (x, y, z) (game coordinates):
+    // the chase camera follows smoothly, the eyes sit on the runner. own:
+    // { speed, air, stunned } of your runner, for the head bob.
+    begin(x, y, zIn, view, own) {
       const z = zIn < -2 ? -2 : zIn; // falling: the camera stays at course level
       const now = performance.now();
       dtFrame = Math.min(0.1, (now - last) / 1000);
@@ -91,15 +107,29 @@ export function createTumbleScene(canvas, { reducedMotion }) {
         cam.x = x;
         cam.y = y;
         cam.z = z;
+        cam.eye = zIn;
         cam.ready = true;
       } else {
         const k = 1 - Math.exp(-dtFrame * 6);
         cam.x += (x - cam.x) * k;
         cam.y += (y - cam.y) * k;
         cam.z += (z - cam.z) * (1 - Math.exp(-dtFrame * 3));
+        // Eyes: climb a step smoothly, but never trail a jump or a fall.
+        cam.eye += (zIn - cam.eye) * (own?.air ? 1 : 1 - Math.exp(-dtFrame * 16));
+        if (Math.abs(zIn - cam.eye) > 0.7) cam.eye = zIn;
       }
       const sx = shake && !reducedMotion ? (Math.random() - 0.5) * shake : 0;
-      r.camera(cam.x * 0.55 + sx, cam.z + CAM_UP, -(cam.y - CAM_BACK), cam.x * 0.75, cam.z + 1.4, -(cam.y + CAM_AHEAD), 0.95, 0.5, 400);
+      let bob = 0;
+      let roll = 0;
+      if (view.blend > 0 && own && !reducedMotion) {
+        if (own.speed > 1 && !own.air) {
+          head += own.speed * dtFrame * 1.5;
+          bob = Math.sin(head) * 0.05 * view.blend;
+        }
+        if (own.stunned) roll = Math.sin(time * 16) * 0.07 * view.blend;
+      }
+      view.place(cam.x, cam.y, cam.z, x, y, cam.eye + bob, at);
+      r.camera(at.x + sx, at.z, -at.y, at.tx, at.tz, -at.ty, at.fov, 0.3, 400, roll);
       if (!r.begin()) return false;
       if (world) {
         compose(m, 0, 0, 0);
@@ -134,7 +164,8 @@ export function createTumbleScene(canvas, { reducedMotion }) {
       }
     },
 
-    // A runner. o: { vx, vy, air, stunned, done } (speeds may be estimated).
+    // A runner. o: { vx, vy, air, stunned, done, view } (speeds may be
+    // estimated; view: your own runner in first person, only hands and feet).
     runner(slot, x, y, z, fx, fy, color, o) {
       const a = animOf(slot);
       const dt = dtFrame || 1 / 60;
@@ -165,8 +196,10 @@ export function createTumbleScene(canvas, { reducedMotion }) {
       } else a.spin = 0;
       if (o.done && !reducedMotion) roll = 0.25 + Math.sin(time * 6 + slot) * 0.15; // cheering
       const gy = z + bob + squash;
-      compose(m, x, gy, -y, a.yaw, pitch, roll, MODEL);
-      r.draw(body, m, color);
+      if (!o.view) {
+        compose(m, x, gy, -y, a.yaw, pitch, roll, MODEL);
+        r.draw(body, m, color);
+      }
       // Feet and hands swing with the run.
       const cy = Math.cos(a.yaw);
       const sy = Math.sin(a.yaw);
@@ -177,17 +210,27 @@ export function createTumbleScene(canvas, { reducedMotion }) {
         const szo = cy * side * 0.32;
         compose(m, x + cy * f + sxo, z + (running ? Math.max(0, -Math.sin(a.phase) * side) * 0.18 : 0), -y - sy * f + szo, a.yaw);
         r.draw(foot, m);
+        if (o.view) continue;
         const hx = cy * -f * 0.8 + sy * side * 0.92;
         const hz = -sy * -f * 0.8 + cy * side * 0.92;
         compose(m, x + hx, gy + (o.done ? 1.9 : 0.95), -y + hz);
         r.draw(hand, m, color);
       }
-      if (o.stunned && !reducedMotion && Math.random() < 0.3) {
+      if (o.view) ownHands(x, y, z, o, a, running, color);
+      if (o.stunned && !o.view && !reducedMotion && Math.random() < 0.3) {
         particles.spawn(x + (Math.random() - 0.5), z + 2.5, -y + (Math.random() - 0.5), 0, 1.5, 0, 0.5, '#ffe14d', 0.25, 0, 0.95);
       }
       if (running && !reducedMotion && Math.random() < a.speed / 60) {
         particles.spawn(x, z + 0.1, -y, -vx * 0.05, 0.6, vy * 0.05, 0.4, '#e8e0d0', 0.3, -2, 0.9);
       }
+    },
+
+    // Where your jump comes down (first person: you cannot see your feet).
+    landing(x, y, z, color) {
+      compose(m, x, z + 0.04, -y, 0, 0, 0, 1.25);
+      r.draw(ring, m, color, 0.95);
+      compose(m, x, z + 0.04, -y, 0, 0, 0, 0.3);
+      r.draw(ring, m, color, 0.95);
     },
 
     // A ring on the ground (your own runner; brighter while a push is ready).
