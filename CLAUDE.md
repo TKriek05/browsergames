@@ -94,10 +94,12 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 
 - **Kernbesluit:** de telefoon is een extra invoerbron van de laptop, geen tweede speler. Telefoon →
   `BIN.PAD_IN` (10 B: seq u8, knoppen u16, ax/ay i8, mode u8, rx/ry i8) → server decodeert, klemt elke waarde en codeert
-  opnieuw (in de message-handler, niet in de tick) als `BIN.PAD_OUT` naar `player.conn` van dezelfde speler. `mode`
-  (`PAD_MODE` in `shared/binary.js`): `STICK` = rx/ry is een rechterstick, `DELTA` = rx/ry is een beweging in pixels sinds
-  het vorige pakket (kijken of trackpad; wat niet in ±127 past volgt in het volgende pakket, een herhaald pakket beweegt nooit
-  twee keer). Op de laptop kiest `gamehost.js` per game (`phonePad(id).mode`):
+  opnieuw (in de message-handler, niet in de tick) als `BIN.PAD_OUT` naar `player.conn` van dezelfde speler; loopt die
+  achter, dan houdt de server het pakket samengevoegd vast (`mergePad`) tot het volgende. `mode` (`PAD_MODE` in
+  `shared/binary.js`): `STICK` = rx/ry is een rechterstick, `DELTA` = rx/ry is een beweging in pixels sinds het vorige pakket
+  (kijken of trackpad; wat niet in ±127 past volgt in het volgende pakket, een herhaald pakket beweegt nooit twee keer),
+  `CANCEL` = loslaten zonder actie (telefoon op slot of gedraaid, aanraking geannuleerd, nieuwe indeling, telefoon weg).
+  Op de laptop kiest `gamehost.js` per game (`phonePad(id).mode`):
   - `stick`/`twin` → `Input.setRemote` voegt het samen met toetsenbord/gamepad/touch (knoppen OR, stick van de telefoon
     wint buiten het midden, korte tik telt, na `PAD_STALE_MS` zonder bericht alles los). Rechterstick → `state.rx/ry` (zoals
     een gamepad: Tank Tumult richt zo); kijkbeweging → `input.takeLook()` × `PAD_LOOK_SENS` (Spetterveld, Verstoppertje).
@@ -105,8 +107,11 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   - `pointer` → virtueel pijltje (`public/js/pad-pointer.js`): BTN.A = linkerknop, BTN.B = rechterknop (`contextmenu`).
     Synthetische pointer-events alleen naar elementen **binnen het spelgebied** (`stage`), nooit naar invoervelden, labels,
     links, uitgeschakelde knoppen of `[data-pad="no"]` (hostacties zoals "Terug naar lobby"), met
-    "capture" naar het element waar de knop omlaag ging. Een game roept `setPointerCapture` alleen aan als `e.isTrusted`
-    (anders gooit hij voor de nep-id). Valt de telefoon stil, dan laat het pijltje los met `pointercancel` (geen klik/slag).
+    "capture" naar het element waar de knop omlaag ging, en hover-events als het doel verandert. Een nieuwe hostknop binnen
+    het spelgebied krijgt `data-pad="no"` (test `test/pad-guards.test.js`). Een game roept `setPointerCapture` alleen aan
+    als `e.isTrusted` (anders gooit hij voor de nep-id). Bij `CANCEL` of na `PAD_STALE_MS` stilte stuurt het pijltje
+    `pointercancel` in plaats van `pointerup`/`click`; **een game doet bij `pointercancel` nooit een actie** (geen pijl,
+    slag of schot; test `test/pad-cancel.test.js`).
   - `buttons` → `game.onPad(state)` (Quizkoorts: A–D, `ANSWER_BITS`).
 - Koppelen: laptop `C2S.PAD_TOKEN` → eenmalig token (128 bit, 120 s; na verversen blijft het vorige nog `PAD_TOKEN_OVERLAP_MS` geldig, max. 2 open per speler, een geslaagde koppeling sluit het andere) in `PadRegistry`
   (`server/pads.js`, sleutel = sha256). QR = `https://<host>/pad#<token>`: het token staat in het fragment, nooit

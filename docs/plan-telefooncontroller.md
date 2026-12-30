@@ -1,6 +1,6 @@
 # Plan: telefoon als controller
 
-Status: **MVP gebouwd** (2026-12-29, stappen 1 t/m 4 hieronder). Wens van Timon: je speelt op de laptop, je telefoon
+Status: **MVP gebouwd** (2026-12-29, stappen 1 t/m 4 hieronder). Doel: je speelt op de laptop, je telefoon
 is de besturing. De laptop toont een QR-code, je scant hem en de telefoon stuurt **dezelfde speler** aan (zelfde plek,
 naam en kleur).
 
@@ -37,8 +37,8 @@ officieel alleen via https, lokaal werkt het zonder wake lock en met een melding
 
 ## Uitbreiding: elke game, ergonomisch (2026-12-30)
 
-Wens van Timon: "Het moet werken in elke game, dus ook in de shooter en alle andere games. De layout van de knoppen
-moet een beetje ergonomisch zijn." Gebouwd op branch `ai/pad2`:
+Doel: de telefoon werkt in elke game, ook in de shooter, met een ergonomische knopindeling. Gebouwd op branch
+`ai/pad2`:
 
 - **Wire:** `PROTOCOL_VERSION` 15 → 16. `PAD_IN`/`PAD_OUT` zijn 10 bytes: `[type][versie][seq][u16 knoppen][i8 ax][i8 ay]
   [u8 mode][i8 rx][i8 ry]`. `mode` 0 = geen tweede besturing, 1 = rechterstick (−1..1), 2 = beweging in telefoonpixels
@@ -56,11 +56,23 @@ moet een beetje ergonomisch zijn." Gebouwd op branch `ai/pad2`:
 
 - **Verborgen info:** de telefoon toont nooit kaarten, een vloot of een vraag. Het pijltje werkt op de laptop, die toch al
   alles van zijn eigen speler ziet; de telefoon stuurt alleen bewegingen en knoppen.
-- **Pijltje (laptop):** `public/js/pad-pointer.js` stuurt synthetische `pointermove/down/up`, `click` en `contextmenu`
-  alleen naar elementen binnen het spelgebied, nooit naar invoervelden (geen focusdiefstal: synthetische events verplaatsen
-  de focus niet). `setPointerCapture` alleen bij `e.isTrusted` (Minigolf, Knalkanon, Raak de Roos).
-- **Ergonomie (telefoon):** `public/js/pad-layout.js` (puur, getest voor elke game op vijf liggende en drie staande
-  formaten, beide handen, drie groottes): tikdoelen ≥ 56 px, hoofdactie ≥ 72 px, ≥ 12 px tussenruimte, niets in het midden,
+- **Pijltje (laptop):** `public/js/pad-pointer.js` stuurt synthetische `pointermove/down/up/cancel`, hover-events
+  (`pointerover/out/enter/leave`), `click` en `contextmenu` alleen naar elementen binnen het spelgebied. Nooit naar
+  invoervelden, labels, links, uitgeschakelde knoppen of `[data-pad="no"]`: hostacties binnen het spelgebied ("Terug naar
+  lobby" in het zijpaneel van de bordspellen) krijgen dat attribuut, zodat een uitgelekt koppeltoken niet voor de hele
+  kamer kan handelen. Het is een blokkeerlijst: een nieuwe hostknop in een game moet `data-pad="no"` krijgen (test).
+  Synthetische events verplaatsen de focus niet. `setPointerCapture` alleen bij `e.isTrusted`.
+- **Annuleren is geen loslaten:** `PAD_MODE.CANCEL` (3) op de draad, verstuurd als de telefoon op slot gaat of draait,
+  een aanraking wordt geannuleerd of de indeling opnieuw wordt opgebouwd; ook de nulstaat van de server bij wegvallen is
+  een cancel. Het pijltje stuurt dan `pointercancel` in plaats van `pointerup`/`click`, net als na `PAD_STALE_MS` zonder
+  bericht. Games doen bij `pointercancel` niets: Raak de Roos laat de boog zakken zonder pijl, Knalkanon stopt met
+  richten, Minigolf slaat alleen bij `pointerup` (test `test/pad-cancel.test.js`). Na een reset telt een nog ingedrukte
+  knop pas weer als hij eerst los is geweest.
+- **Laptop die achterloopt:** de server houdt het overgeslagen pakket samengevoegd vast (`mergePad`: bewegingen opgeteld,
+  ingedrukte knoppen en een cancel blijven) en stuurt het met het volgende mee.
+- **Ergonomie (telefoon):** `public/js/pad-layout.js` (puur, getest voor elke game op tien liggende formaten, ook met
+  een vrije hoogte van maar 240 px, en drie staande, beide handen, drie groottes; op een laag scherm schuift een
+  schouderknop langs de bovenrand naar binnen): tikdoelen ≥ 56 px, hoofdactie ≥ 72 px, ≥ 12 px tussenruimte, niets in het midden,
   hoofdactie in de duimhoek, schouderknoppen bovenaan. Instellingen (⚙): linkshandig (spiegelt alles) en knopgrootte, in
   `localStorage`. Indrukken: knop zakt in en kleurt, trillen waar het kan (Android), staand werkt met een draaihint.
 - **Controle:** `node tools/pad-browsercheck.js` speelt Turbo Kart GP (GAS), Spetterveld (kijken + vuren), Vier op een rij

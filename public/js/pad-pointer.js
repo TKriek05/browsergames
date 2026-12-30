@@ -11,6 +11,9 @@
 //   synthetic events never move the focus, and inputs are skipped anyway);
 // - while the left button is down, every event goes to the element it went
 //   down on (like pointer capture), so dragging off the canvas keeps working;
+// - PAD_MODE.CANCEL, or no news for PAD_STALE_MS, lets go with pointercancel
+//   (never pointerup/click): games must not act on pointercancel;
+// - hover events (over/out/enter/leave) when the element under it changes;
 // - pointerType 'mouse', one fixed pointerId. Games must not call
 //   setPointerCapture for an untrusted event (it throws for this id).
 import { BTN } from '../../shared/messages.js';
