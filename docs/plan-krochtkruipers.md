@@ -70,7 +70,7 @@ vrijspelen, schadegetallen per klap.
 
 ## Wat er in v1 zit (na het bouwen)
 
-- Zes klassen, zes gewone monstersoorten en de Kelderkoning, zestien verbeteringen, drie lengtes (5, 7 of 10 kamers) en drie
+- Zes klassen, vijf gewone monstersoorten en de Kelderkoning, zestien verbeteringen, drie lengtes (5, 7 of 10 kamers) en drie
   moeilijkheden. `PROTOCOL_VERSION` is niet verhoogd: bestaande berichten zijn gelijk gebleven.
 - Gemeten (bots, headless, hele runs): 29 tot 37 monsters tegelijk, gemiddeld ± 0,01 ms per tick (uitschieter 7,5 ms),
   snapshots gemiddeld ± 160 bytes en hoogstens 366 bytes.
