@@ -15,6 +15,8 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `node tools/tumble-courses.js [--seeds N] [--only id] [--where]` – Tuimelrace: slagingspercentage van de bots per baan
 - `node tools/tumble-browsercheck.js [--courses a,b]` – Playwright: Tuimelrace, camera en first person (desktop + touch)
 - `node tools/duel-browsercheck.js [--shots docs/img]` – Playwright: Kermisknokkers met een desktop- en een telefoonpagina
+- `node tools/crypt-balance.js [--games N] [--bots hard] [--level zwaar] [--matrix]` – Krochtkruipers-balans: hoe vaak elke klasse de run haalt (twee bots, headless)
+- `node tools/crypt-browsercheck.js [--shots docs/img]` – Playwright: Krochtkruipers met een desktop- en een telefoonpagina
 - `node tools/stats-browsercheck.js` – Playwright: vangt de Umami-events op met een nep-Umami en toont ze
 - Browsercheck: Playwright staat globaal; start de server en open twee pages (zie README "Testen").
 
@@ -111,7 +113,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   Op de laptop kiest `gamehost.js` per game (`phonePad(id).mode`):
   - `stick`/`twin` → `Input.setRemote` voegt het samen met toetsenbord/gamepad/touch (knoppen OR, stick van de telefoon
     wint buiten het midden, korte tik telt, na `PAD_STALE_MS` zonder bericht alles los). Rechterstick → `state.rx/ry` (zoals
-    een gamepad: Tank Tumult richt zo); kijkbeweging → `input.takeLook()` × `PAD_LOOK_SENS` (Spetterveld, Verstoppertje).
+    een gamepad: Tank Tumult en Krochtkruipers richten zo); kijkbeweging → `input.takeLook()` × `PAD_LOOK_SENS` (Spetterveld, Verstoppertje).
     Daarna gewoon één `INPUT` per tick: voorspelling en `InputQueue` blijven gelijk.
   - `pointer` → virtueel pijltje (`public/js/pad-pointer.js`): BTN.A = linkerknop, BTN.B = rechterknop (`contextmenu`).
     Synthetische pointer-events alleen naar elementen **binnen het spelgebied** (`stage`), nooit naar invoervelden, labels,
@@ -146,7 +148,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   tik = klik, lang drukken = rechterknop (alleen als de game BTN.B heeft), hoofdknop vasthouden + slepen = slepen.
 - Laptop: koppelblok in `public/js/pad-link.js` (geel, "niet doorsturen", anders dan de uitnodigings-QR), HUD-knop
   📱 in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
-- Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Kermisknokkers, Spetterveld, Tuimelrace, Vier op een rij,
+- Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Kermisknokkers, Krochtkruipers, Spetterveld, Tuimelrace, Vier op een rij,
   Quizkoorts, Mijnenveger, linkshandig).
 
 ## Party-lobby
@@ -346,6 +348,22 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   parallax), `hud.js` (balken, klok, kiezer), `shots.js`. Touch: vijf knoppen als laag blok (3 onder, 2 erboven;
   `main` in `shared/pads.js` = 72 px in de duimhoek, de rest 60 px, CSS in `game.css`); `cameraTarget` kijkt dan verder langs
   het rechterhek, zodat de knokker daar naast de knoppen staat. De kiezer verwerkt alleen tikken op canvas of touchlaag.
+- **Krochtkruipers** (`crypt`): co-op roguelike voor twee in 2D (vector, `meta.pixelated: false`), plan in
+  `docs/plan-krochtkruipers.md`. `GAME_LIMITS.crypt = { min: 2, max: 2 }`. Een run = `rooms` kamers (`LENGTHS`), de laatste is de
+  baas; fases van `ArcadeGame`: COUNTDOWN (klasse kiezen voor kamer 1) → PLAY → ROUND_END (verbetering kiezen) → …
+  Kiezen via `onAction` (`{ pick, ok? }`), de fase bepaalt wat het betekent. Kamers in `shared/maps/crypt-rooms.js`: puur uit
+  (runseed, kamernummer), alles bereikbaar (test); tegel `PIT` houdt voeten tegen, geen schoten. Lopen en ontwijken in
+  `shared/physics/crypt.js` (1/64, exact op de draad en dus exact voorspeld); `spd`, `cdMax` zet de server. **Klassen, monsters
+  en verbeteringen zijn data** in `shared/games/crypt.js` (index = waarde op de draad: alleen achteraan toevoegen; max. 8
+  monstersoorten, 16 schotsoorten, 16 verbeteringen); de waarden van de vaardigheden staan bovenin `server/games/crypt-powers.js`.
+  Mikrichting (10 bits) en kijktijd (6 bits, stappen van 6 ms) delen het `aim`-veld (`packAim`/`unpackAim`); alleen aanvallen
+  die meteen raken gaan via `LagHistory`. Monsters (`crypt-foes.js`): 48 vaste plekken, bitmasker + 6 bytes per levend monster,
+  `slot * 4 + gen` als sleutel; ze lopen recht als de weg vrij is en anders over één afstandsveld per held (`crypt-nav.js`).
+  Raakflitsen en sterfgevallen leidt de client af uit twee snapshots; events alleen voor knallen, golven, neer/op.
+  Na 150 s (baas 240 s) dringt het duister op, zodat geen kamer eeuwig duurt (test). Samen winnen of verliezen: iedereen rang 1.
+  **Balans:** `test/crypt-balance.test.js` eist per klasse hoogstens 22 procentpunt afwijking van het gemiddelde; verander je een
+  klasse of monster, draai dan `node tools/crypt-balance.js --games 12 --matrix`. Client: `world.js` (kamerlaag, licht),
+  `actors.js` (alle tekeningen), `hud.js` (panelen, kaarten); op touch zoomt de kamer in en schuift het beeld naast de knoppen.
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 - **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen
   met beweging/kanteling/lopende band en gevaren veger/molen/hamer, periodes in hele ticks), fysica in
@@ -471,3 +489,4 @@ clientmodule, tests. Ingewikkelder besturing: een entry in `shared/controls.js`.
    trackpad met virtueel pijltje, quizknoppen), ergonomische indeling, linkshandig en knopgrootte ✅. Nog: Klaar in de
    lobby, trillen bij een treffer
 10. Kermisknokkers (1-tegen-1 vechtgame, 10 knokkers) ✅. Later: wachtrij-toernooi in één kamer, meer podia, grepen voor iedereen
+11. Krochtkruipers (co-op roguelike voor twee, 6 klassen) ✅. Later: routekeuze, meer bazen, elitemonsters, meer spelers
