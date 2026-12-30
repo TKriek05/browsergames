@@ -213,6 +213,31 @@ test('a phone may not act as a player, a player may not send phone state', async
   }
 });
 
+test('a player that sends a pairing request gets a strike, not a wrong-code count', async () => {
+  const server = await startTestServer();
+  try {
+    const laptop = await createRoom(server, 'Speler', 'kartrace');
+    const ip = '192.0.2.43';
+    const guest = await joinRoom(server, laptop.code, 'Gast', undefined, { ip });
+    const token = await askToken(laptop);
+    const before = guest.messages.length;
+    guest.send('padPair', { token });
+    guest.send('padPair', { token: 'E'.repeat(22) });
+    await sleep(60);
+    const conn = roomOf(server, laptop.code).findById(guest.id).conn;
+    assert.ok(conn.limiter.strikes >= 2, 'strikes');
+    assert.equal(guest.messages.length, before, 'no answer');
+    const limiter = server.rooms.ipLimiter;
+    assert.ok(limiter.ips.get(ip).missBucket.isFull(Date.now()), 'no wrong code counted');
+    assert.ok(!roomOf(server, laptop.code).findById(guest.id).pad, 'not paired');
+    assert.equal((await openPhone(server, { token })).answer.t, 'padOk', 'the token was not used');
+    guest.close();
+    laptop.close();
+  } finally {
+    await server.close();
+  }
+});
+
 test('phone state reaches only the own laptop, in order', async () => {
   const server = await startTestServer();
   try {
