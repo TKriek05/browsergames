@@ -412,7 +412,7 @@ async function check(browser, base, app, game, problems) {
   const lines = [];
   const log = (s) => lines.push(`  ${s}`);
   const label = game.name ?? game.id;
-  const name = `Pad ${label}`.slice(0, 12);
+  const name = `P ${label}`.slice(0, 12); // unique: this is how we find the room
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
   page.setDefaultTimeout(10000);
