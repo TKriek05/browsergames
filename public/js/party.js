@@ -233,11 +233,11 @@ export class PartyUi {
       const on = voting ? g.id === myVote : picking ? g.id === room.game : pool.has(g.id);
       const why = g.max < humans ? `Max. ${g.max} spelers` : !fits ? `Min. ${g.min} spelers (voeg bots toe)` : playersText(g);
       const who = picking || voting ? voters(g.id) : [];
-      const label = who.length ? `${g.title}, ${who.length} ${who.length > 1 ? 'stemmen' : 'stem'}: ${who.map((p) => p.name).join(', ')}` : null;
+      const label = who.length ? `${who.length} ${who.length > 1 ? 'stemmen' : 'stem'}: ${who.map((p) => p.name).join(', ')}` : null;
       return h('li', {},
         h('button', {
           class: `pick ${fits ? '' : 'pick--off'} ${voting && g.id === room.game ? 'pick--current' : ''}`, type: 'button', 'data-key': `pick-${g.id}`, 'aria-pressed': String(on),
-          'aria-label': label, title: label,
+          title: label ? `${g.title}, ${label}` : null,
           onclick: () => {
             if (voting) this.send(C2S.VOTE, g.id === myVote ? {} : { game: g.id });
             else if (picking) this.send(C2S.GAME, { game: g.id });
@@ -254,7 +254,8 @@ export class PartyUi {
         on ? h('span', { class: 'pick__check', 'aria-hidden': 'true' }, icon('vink', 'icon--16')) : null,
         who.length ? h('span', { class: 'pick__votes', 'aria-hidden': 'true' },
           ...who.map((p) => h('span', { class: 'player__chip player__chip--dot', dataset: { color: String(p.color) } }, initial(p.name))),
-          h('span', { class: 'pick__count' }, String(who.length))) : null));
+          h('span', { class: 'pick__count' }, String(who.length))) : null,
+        label ? h('span', { class: 'visually-hidden' }, `, ${label}`) : null));
     };
     const section = h('section', { id: 'game-grid', class: 'panel game-grid', 'aria-labelledby': 'grid-title' },
       h('div', { class: 'game-grid__head' },

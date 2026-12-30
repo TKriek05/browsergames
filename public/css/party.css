@@ -64,7 +64,8 @@
 }
 .pick:hover { border-color: var(--groen-400); }
 .pick[aria-pressed="true"] { border-color: var(--papier); background: var(--groen-800); }
-.pick--off { opacity: 0.55; }
+.pick--off { border: 2px dashed var(--groen-700); }
+.pick--off .pick__thumb { opacity: 0.45; filter: grayscale(0.6); }
 .pick--current { box-shadow: inset 0 0 0 2px var(--papier); }
 .pick__thumb { width: 100%; height: auto; aspect-ratio: 3 / 2; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 2px; margin-bottom: var(--s-1); }
 .pick__title { font-weight: 700; font-size: var(--t-14); line-height: 1.25; }

@@ -360,7 +360,7 @@ export function gamepadBlock(pads = gamepads) {
       ...options.map(([v, text]) => h('option', { value: String(v), selected: String(v) === String(value) }, text))));
   const list = pads.list();
   return h('section', { class: 'gp-block', 'aria-labelledby': 'gp-title' },
-    h('h4', { id: 'gp-title', class: 'ctl-block__title' }, `Controller: ${pads.name}`),
+    h('h3', { id: 'gp-title', class: 'ctl-block__title' }, `Controller: ${pads.name}`),
     list.length > 1 ? select('index', 'Welke controller', [[-1, 'De laatst gebruikte'], ...list.map((p, i) => [p.index, `${i + 1}. ${p.id.replace(/\s*\(.*$/, '').slice(0, 40) || 'Controller'}`])], pads.chosen, (v) => pads.choose(Number(v))) : null,
     select('sens', 'Kijksnelheid', Object.entries(SENS_LABELS), pads.settings.sens, (v) => pads.set('sens', v)),
     select('dead', 'Dode zone', Object.entries(DEAD_LABELS), pads.settings.dead, (v) => pads.set('dead', v)),

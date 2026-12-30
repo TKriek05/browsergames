@@ -73,10 +73,10 @@ export function controlsList(gameId, { level = 4, idPrefix = 'ctl', touch = isTo
 
 // Lobby block: heading "Besturing" + the list, and the settings of a connected controller. Null when the game has none.
 export function controlsBlock(gameId) {
-  const list = controlsList(gameId, { level: 5, idPrefix: 'lobby-ctl' });
+  const list = controlsList(gameId, { level: 4, idPrefix: 'lobby-ctl' });
   if (!list) return null;
   return h('section', { class: 'ctl-block', 'aria-labelledby': 'lobby-ctl-title', 'data-game': gameId },
-    h('h4', { id: 'lobby-ctl-title', class: 'ctl-block__title' }, 'Besturing'),
+    h('h3', { id: 'lobby-ctl-title', class: 'ctl-block__title' }, 'Besturing'),
     list,
     gamepadBlock());
 }

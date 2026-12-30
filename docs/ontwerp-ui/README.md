@@ -1,11 +1,13 @@
 # Ontwerp UI: de kaartjeskraam
 
-Status: **ontwerp, nog niet gebouwd.** Dit is een voorstel voor een nieuwe huisstijl van de site zelf: hub, lobby,
+Status: **gebouwd** (december 2026, branch `ai/ontwerp`, de 9 stappen hieronder). Screenshots van de echte app en de
+afwijkingen van dit ontwerp: `docs/ontwerp-ui/gebouwd/`. Dit is de huisstijl van de site zelf: hub, lobby,
 party-lobby, kiezers, uitslag, spelbalk, koppel- en splitscreen-onderdelen en de telefoonpagina `/pad`. De spellen houden
 hun eigen sfeer (zie "Stijl per game" in `CLAUDE.md`).
 
 - Prototype: `docs/ontwerp-ui/prototype/` (open `index.html` via een webserver, zie onderaan)
-- Screenshots: `docs/ontwerp-ui/img/`
+- Screenshots van het prototype: `docs/ontwerp-ui/img/`
+- Screenshots van de gebouwde app: `docs/ontwerp-ui/gebouwd/`
 - Tokens: `docs/ontwerp-ui/prototype/tokens.css`, schermen: `prototype/schermen.css`
 
 ## Het idee
