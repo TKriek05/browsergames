@@ -49,6 +49,8 @@ const PAD_X = 1 << PAD_BUTTONS.X;
 const PAD_Y = 1 << PAD_BUTTONS.Y;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
+let instances = 0;
+
 class BoardClient {
   constructor(spec) {
     this.spec = spec;
@@ -61,6 +63,7 @@ class BoardClient {
     this.keyboard = false;
     this.cursor = { col: 0, row: 0 };
     this.statusText = '';
+    this.statusId = `board-status-${++instances}`; // splitscreen: more boards on one page
     this.local = spec.initLocal ? spec.initLocal() : {};
     this.cleanups = [];
   }
@@ -256,7 +259,7 @@ class BoardClient {
     c.tabIndex = this.keys ? 0 : -1;
     c.setAttribute('role', 'application');
     c.setAttribute('aria-label', `${this.game?.title ?? 'Spel'}: speelbord.${this.keys ? ' Pijltjestoetsen om te kiezen, Enter om te zetten.' : ''}`);
-    c.setAttribute('aria-describedby', 'board-status');
+    c.setAttribute('aria-describedby', this.statusId);
     const on = (type, fn, opts) => {
       c.addEventListener(type, fn, opts);
       this.cleanups.push(() => c.removeEventListener(type, fn, opts));
@@ -352,7 +355,7 @@ class BoardClient {
     this.el = {
       round: h('span', { class: 'bp__round' }),
       seats: h('ol', { class: 'bp__seats' }),
-      status: h('p', { id: 'board-status', class: 'bp__status', role: 'status', 'aria-live': 'polite' }, 'Laden…'),
+      status: h('p', { id: this.statusId, class: 'bp__status', role: 'status', 'aria-live': 'polite' }, 'Laden…'),
       flash: h('p', { class: 'bp__flash', 'aria-live': 'polite' }),
       extra: h('div', { class: 'bp__extra' }),
       actions: h('div', { class: 'bp__actions' }),

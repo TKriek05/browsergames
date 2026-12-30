@@ -1,5 +1,6 @@
 // Splitscreen: the keyboard is player 1's. A game with key handlers of its own
-// (not core/input.js) must ask ctx.keyboard first.
+// (not core/input.js) must ask ctx.keyboard first. And two instances of a game
+// stand on one page: no fixed ids.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -18,4 +19,13 @@ test('every key handler in a game is behind ctx.keyboard', () => {
     });
   }
   assert.ok(found >= 7, `only ${found} handlers found`);
+});
+
+test('no game gives an element a fixed id', () => {
+  for (const e of readdirSync('public/games', { recursive: true })) {
+    if (!e.endsWith('.js')) continue;
+    const src = readFileSync(join('public/games', e), 'utf8');
+    assert.doesNotMatch(src, /\bh\('[^']+',\s*\{[^{}]*\bid: '/, e);
+    assert.doesNotMatch(src, /(\.id = |setAttribute\('id', )'/, e);
+  }
 });

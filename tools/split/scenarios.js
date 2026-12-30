@@ -188,6 +188,12 @@ export async function controllers(kit) {
   // A board game: each controller makes the moves of its own player.
   await start(kit, page, room, 2, 'Vier op een rij');
   await kit.sleep(500);
+  const ids = await page.evaluate(() => ({
+    twice: [...document.querySelectorAll('[id]')].map((el) => el.id).filter((id, i, all) => all.indexOf(id) !== i),
+    own: [...document.querySelectorAll('.split__pane')].every((el) => el.contains(document.getElementById(el.querySelector('canvas').getAttribute('aria-describedby')))),
+  }));
+  if (ids.twice.length) kit.fail(`the same id twice: ${ids.twice}`);
+  if (!ids.own) kit.fail('a board is described by the status of another pane');
   const discs = (p) => room.game.state.board.filter((c) => c === room.game.seatOf(p)).length;
   const drop = async (i) => {
     await tap(i, 'Right');
