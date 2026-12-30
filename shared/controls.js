@@ -423,19 +423,38 @@ export const CONTROLS = {
         ],
       },
       {
+        title: 'Camera', rows: [
+          { keys: [['Q', 'E']], text: 'Camera draaien' },
+          { keys: ['V'], text: 'Door je eigen ogen kijken, en weer terug' },
+          { keys: ['C'], text: 'Camera weer recht vooruit' },
+        ],
+      },
+      {
         title: 'Muis en trackpad', device: 'mouse', rows: [
-          { keys: ['Muis'], text: 'Je loper rent naar de cursor' },
+          { keys: ['Muis'], text: 'Je loper rent naar de cursor (rende je met toetsen, klik dan eerst)' },
           { keys: ['Klik'], text: 'Springen, of duwen als je op iemand vlakbij klikt' },
+          { keys: ['Rechts slepen'], text: 'Camera draaien' },
+        ],
+      },
+      {
+        title: 'Muis, door je eigen ogen', device: 'mouse', rows: [
+          { keys: ['Muis'], text: 'Rondkijken (klik eerst op het veld)' },
+          { keys: ['Klik'], text: 'Springen' },
+          { keys: ['Rechtsklik'], text: 'Duwen' },
+          { keys: ['Esc'], text: 'Eerste Esc laat de muis los' },
         ],
       },
       {
         title: 'Touch', device: 'touch', rows: [
           { keys: ['Joystick'], text: 'Rennen' },
+          { keys: ['Sleep'], text: 'Rechts op het scherm slepen: camera draaien' },
           { keys: ['SPRING'], text: 'Springen' },
           { keys: ['DUW'], text: 'Duwen' },
+          { keys: ['OOG'], text: 'Door je eigen ogen kijken, en weer terug' },
         ],
       },
     ],
+    tips: ['Vooruit is altijd waar de camera heen kijkt. Een pijl bovenin wijst naar de finish als je de andere kant op kijkt.'],
   },
 
   hide: {

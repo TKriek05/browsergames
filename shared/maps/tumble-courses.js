@@ -9,6 +9,16 @@
 import { createRng } from '../rng.js';
 import { HZ, TB } from '../physics/tumble.js';
 import { ijs, jungle, ruimte } from './tumble-courses-extra.js';
+import { snoep } from './tumble/snoep.js';
+import { piraten } from './tumble/piraten.js';
+import { vulkaan } from './tumble/vulkaan.js';
+import { daken } from './tumble/daken.js';
+import { kermis } from './tumble/kermis.js';
+import { woestijn } from './tumble/woestijn.js';
+import { koraal } from './tumble/koraal.js';
+import { klok } from './tumble/klok.js';
+import { boeken } from './tumble/boeken.js';
+import { polder } from './tumble/polder.js';
 
 export const TUMBLE_COURSES = [
   { id: 'fabriek', name: 'Speelgoedfabriek' },
@@ -17,6 +27,16 @@ export const TUMBLE_COURSES = [
   { id: 'ijs', name: 'Glibbergletsjer' },
   { id: 'jungle', name: 'Junglerunie' },
   { id: 'ruimte', name: 'Sterrenstation' },
+  { id: 'snoep', name: 'Snoepsprint' },
+  { id: 'piraten', name: 'Piratenbaai' },
+  { id: 'vulkaan', name: 'Lavakloof' },
+  { id: 'daken', name: 'Dakenrace' },
+  { id: 'kermis', name: 'Kermiskolder' },
+  { id: 'woestijn', name: 'Zandstormwoestijn' },
+  { id: 'koraal', name: 'Koraalkloof' },
+  { id: 'klok', name: 'De Grote Klok' },
+  { id: 'boeken', name: 'Boekenberg' },
+  { id: 'polder', name: 'Poldermarathon' },
 ];
 export const courseIndex = (id) => Math.max(0, TUMBLE_COURSES.findIndex((c) => c.id === id));
 
@@ -241,7 +261,19 @@ function wolken(B) {
   B.finish(14, { z: 4, look: 'finish' });
 }
 
-const BUILD = { fabriek, kasteel, wolken, ijs, jungle, ruimte };
+const BUILD = {
+  fabriek, kasteel, wolken, ijs, jungle, ruimte,
+  snoep,
+  piraten,
+  vulkaan,
+  daken,
+  kermis,
+  woestijn,
+  koraal,
+  klok,
+  boeken,
+  polder,
+};
 
 // Index boxes and hazards per stretch of BUCKET units along y, so a query
 // only looks at what is near (moving boxes count for their whole path).

@@ -100,7 +100,7 @@ const USED = {
   duckshoot: [...DIRS, 'A', 'B'], tanks: [...DIRS, 'A'], kartrace: [...DIRS, 'A', 'B', 'X'],
   breakout: ['left', 'right', 'A'], bomber: [...DIRS, 'A'], blocks: [...DIRS, 'A', 'B', 'X', 'Y'],
   minigolf: [...DIRS, 'A', 'B'], invaders: ['left', 'right', 'A'], rocks: ['left', 'right', 'up', 'A', 'B'],
-  penguins: [...DIRS, 'A'], fish: [...DIRS, 'A'], kladder: [...DIRS, 'A'], tumble: [...DIRS, 'A', 'B'],
+  penguins: [...DIRS, 'A'], fish: [...DIRS, 'A'], kladder: [...DIRS, 'A'], tumble: 'all',
   paintball: 'all', hide: 'all', dogfight: 'all', brawl: 'all', duel: 'all', crypt: 'all',
 };
 // Keys a game handles itself, outside the key map (labels as in shared/controls.js).

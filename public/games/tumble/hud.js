@@ -14,7 +14,7 @@ const clock = (s) => {
 };
 
 // h: { L, C, me, mine, rows: [{ slot, name, color, pts, place, done }], myRank, runners, banner,
-//      feed, left, cool, intro, now }
+//      feed, left, cool, intro, now, turned (camera yaw, 0 = along the course) }
 export function drawHud(ctx, W, H, h) {
   const { L, C } = h;
   // Course and timer.
@@ -44,7 +44,7 @@ export function drawHud(ctx, W, H, h) {
     drawText(ctx, String(n), cx, H / 2 - 46, { color: '#ffffff', scale: 5, align: 'center', shadow: SHADOW });
     drawText(ctx, 'Op je plaatsen …', cx, H / 2 + 2, { color: '#ffe14d', scale: 1.5, align: 'center', shadow: SHADOW });
     if (h.intro) {
-      drawText(ctx, 'Pijltjes/WASD rennen · spatie springen · Shift duwen', cx, H - 30, { color: '#ffffff', scale: 0.9, align: 'center', shadow: SHADOW });
+      drawText(ctx, 'Pijltjes/WASD rennen · spatie springen · Shift duwen · Q/E camera draaien · V door je eigen ogen', cx, H - 30, { color: '#ffffff', scale: 0.9, align: 'center', shadow: SHADOW });
       drawText(ctx, 'Met de muis: wijs waar je heen rent, klik = springen, klik op iemand = duwen', cx, H - 18, { color: '#ffffff', scale: 0.8, align: 'center', shadow: SHADOW });
     }
   } else if (L.phase === ARCADE_PHASE.ROUND_END) {
@@ -56,6 +56,8 @@ export function drawHud(ctx, W, H, h) {
     drawText(ctx, h.banner.text, cx, H / 2 - 52, { color: h.banner.color, scale: 2.4, align: 'center', shadow: SHADOW });
     if (h.banner.sub) drawText(ctx, h.banner.sub, cx, H / 2 - 26, { color: '#ffffff', align: 'center', shadow: SHADOW });
   }
+
+  if (Math.abs(h.turned) > 0.8 && !(h.mine && h.mine.done)) drawCompass(ctx, cx, 20, h.turned);
 
   // Your race: place, push readiness.
   if (h.mine && L.phase === ARCADE_PHASE.PLAY) {
@@ -76,6 +78,26 @@ export function drawHud(ctx, W, H, h) {
   } else if (h.me < 0 && L.phase === ARCADE_PHASE.PLAY) {
     drawText(ctx, 'JE KIJKT MEE', cx, H - 18, { color: '#ffffff', align: 'center', shadow: SHADOW });
   }
+}
+
+// The camera is turned away from the course: an arrow to where the finish is.
+function drawCompass(ctx, x, y, turned) {
+  ctx.fillStyle = 'rgba(29, 27, 44, 0.5)';
+  roundRect(ctx, x - 40, y - 12, 80, 24, 12);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(x - 25, y);
+  ctx.rotate(-turned);
+  ctx.fillStyle = '#ffe14d';
+  ctx.beginPath();
+  ctx.moveTo(0, -8);
+  ctx.lineTo(6, 6);
+  ctx.lineTo(0, 3);
+  ctx.lineTo(-6, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  drawText(ctx, 'FINISH', x + 9, y - 4, { color: '#ffffff', scale: 0.85, align: 'center', shadow: SHADOW });
 }
 
 // Top-down fallback: the course around (fx, fy), obstacles at tick k.
