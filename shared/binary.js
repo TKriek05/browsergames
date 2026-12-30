@@ -99,28 +99,61 @@ export function decodeInput(reader, out) {
 }
 
 // ---------------------------------------------------------------------------
-// Phone controller packet (7 bytes), phone -> server (PAD_IN) and passed on
-// unchanged to the laptop (PAD_OUT):
-// [u8 type][u8 version][u8 seq][u16 buttons][i8 ax][i8 ay]
+// Phone controller packet (10 bytes), phone -> server (PAD_IN); the server
+// decodes it (every value clamped) and passes it on to the laptop (PAD_OUT):
+// [u8 type][u8 version][u8 seq][u16 buttons][i8 ax][i8 ay][u8 mode][i8 rx][i8 ry]
+//   ax/ay: left stick (-1..1)
+//   mode = PAD_MODE.STICK: rx/ry is a right stick (-1..1, aiming like a gamepad)
+//   mode = PAD_MODE.DELTA: rx/ry is a movement in phone pixels since the last
+//          packet (-127..127): look around (shooters) or move the virtual
+//          pointer (trackpad). A repeated or dropped packet never moves twice.
 // ---------------------------------------------------------------------------
-export const PAD_BYTES = 7;
+export const PAD_BYTES = 10;
 export const PAD_BUTTON_MASK = 0x7f; // BTN.A … BTN.START
+export const PAD_MODE = Object.freeze({ NONE: 0, STICK: 1, DELTA: 2 });
+export const PAD_DELTA_MAX = 127;
 
-export function encodePad(w, type, seq, buttons, ax, ay) {
+// s = { buttons, ax, ay, mode?, rx?, ry? }
+export function encodePad(w, type, seq, s) {
+  const mode = s.mode === PAD_MODE.STICK || s.mode === PAD_MODE.DELTA ? s.mode : PAD_MODE.NONE;
   w.reset();
-  w.u8(type).u8(PROTOCOL_VERSION).u8(seq & 0xff).u16(buttons & PAD_BUTTON_MASK);
-  w.i8(axisToI8(ax)).i8(axisToI8(ay));
+  w.u8(type).u8(PROTOCOL_VERSION).u8(seq & 0xff).u16((s.buttons | 0) & PAD_BUTTON_MASK);
+  w.i8(axisToI8(s.ax)).i8(axisToI8(s.ay)).u8(mode);
+  if (mode === PAD_MODE.STICK) w.i8(axisToI8(s.rx)).i8(axisToI8(s.ry));
+  else if (mode === PAD_MODE.DELTA) w.i8(deltaToI8(s.rx)).i8(deltaToI8(s.ry));
+  else w.i8(0).i8(0);
   return w.toBytes();
 }
 
-// Header already consumed. Returns false if the packet is malformed.
+// Header already consumed. Returns false if the packet is malformed; an
+// unknown mode counts as NONE (no second stick, rx = ry = 0).
 export function decodePad(reader, out) {
   if (reader.remaining !== PAD_BYTES - 2) return false;
   out.seq = reader.u8();
   out.buttons = reader.u16() & PAD_BUTTON_MASK;
   out.ax = i8ToAxis(reader.i8());
   out.ay = i8ToAxis(reader.i8());
+  const mode = reader.u8();
+  const rx = Math.max(-127, reader.i8());
+  const ry = Math.max(-127, reader.i8());
+  if (mode === PAD_MODE.STICK) {
+    out.mode = mode;
+    out.rx = rx / 127;
+    out.ry = ry / 127;
+  } else if (mode === PAD_MODE.DELTA) {
+    out.mode = mode;
+    out.rx = rx;
+    out.ry = ry;
+  } else {
+    out.mode = PAD_MODE.NONE;
+    out.rx = 0;
+    out.ry = 0;
+  }
   return true;
+}
+
+function deltaToI8(v) {
+  return Math.round(clamp(Number.isFinite(v) ? v : 0, -PAD_DELTA_MAX, PAD_DELTA_MAX));
 }
 
 // u8 sequence numbers (phone packets) wrap too.

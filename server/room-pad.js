@@ -12,7 +12,8 @@ import { ByteWriter, decodePad, encodePad, seq8Newer } from '../shared/binary.js
 import { logIp } from './ip.js';
 
 const writer = new ByteWriter(16);
-const scratch = { seq: 0, buttons: 0, ax: 0, ay: 0 };
+const scratch = { seq: 0, buttons: 0, ax: 0, ay: 0, mode: 0, rx: 0, ry: 0 };
+const RELEASED = Object.freeze({ buttons: 0, ax: 0, ay: 0, mode: 0, rx: 0, ry: 0 });
 
 export const padMethods = {
   // Laptop asks for a QR token. Humans only; spectators too.
@@ -68,7 +69,8 @@ export const padMethods = {
     this.lastActivity = Date.now();
     // A laptop that lags behind skips this state; the next one (or the heartbeat) follows.
     if (player.connected && player.conn && !player.conn.backlogged) {
-      player.conn.sendRaw(encodePad(writer, BIN.PAD_OUT, scratch.seq, scratch.buttons, scratch.ax, scratch.ay));
+      // Re-encoded from the decoded (clamped) values, never the raw bytes.
+      player.conn.sendRaw(encodePad(writer, BIN.PAD_OUT, scratch.seq, scratch));
     }
     return true;
   },
@@ -123,7 +125,7 @@ export const padMethods = {
     const conn = player.conn;
     if (!conn) return;
     // Never leave a button hanging on the laptop.
-    if (!player.pad?.conn) conn.sendRaw(encodePad(writer, BIN.PAD_OUT, 0, 0, 0, 0));
+    if (!player.pad?.conn) conn.sendRaw(encodePad(writer, BIN.PAD_OUT, 0, RELEASED));
     conn.send(S2C.PAD_STATE, { paired: !!player.pad, connected: !!player.pad?.conn, replaced: replaced || undefined });
   },
 
