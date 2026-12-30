@@ -103,9 +103,10 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
     een gamepad: Tank Tumult richt zo); kijkbeweging → `input.takeLook()` × `PAD_LOOK_SENS` (Spetterveld, Verstoppertje).
     Daarna gewoon één `INPUT` per tick: voorspelling en `InputQueue` blijven gelijk.
   - `pointer` → virtueel pijltje (`public/js/pad-pointer.js`): BTN.A = linkerknop, BTN.B = rechterknop (`contextmenu`).
-    Synthetische pointer-events alleen naar elementen **binnen het spelgebied** (`stage`), nooit naar invoervelden, met
+    Synthetische pointer-events alleen naar elementen **binnen het spelgebied** (`stage`), nooit naar invoervelden, labels,
+    links, uitgeschakelde knoppen of `[data-pad="no"]` (hostacties zoals "Terug naar lobby"), met
     "capture" naar het element waar de knop omlaag ging. Een game roept `setPointerCapture` alleen aan als `e.isTrusted`
-    (anders gooit hij voor de nep-id).
+    (anders gooit hij voor de nep-id). Valt de telefoon stil, dan laat het pijltje los met `pointercancel` (geen klik/slag).
   - `buttons` → `game.onPad(state)` (Quizkoorts: A–D, `ANSWER_BITS`).
 - Koppelen: laptop `C2S.PAD_TOKEN` → eenmalig token (128 bit, 120 s; na verversen blijft het vorige nog `PAD_TOKEN_OVERLAP_MS` geldig, max. 2 open per speler, een geslaagde koppeling sluit het andere) in `PadRegistry`
   (`server/pads.js`, sleutel = sha256). QR = `https://<host>/pad#<token>`: het token staat in het fragment, nooit
