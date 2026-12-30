@@ -25,41 +25,87 @@ body.pad-page { min-height: 0; }
 .pad__stopped { margin: auto; max-width: 34ch; text-align: center; }
 .pad__title { font-size: 1.4rem; margin: 0 0 8px; }
 
-/* Stick + buttons (markup from core/touch.js), bigger than in a game. */
+/* Controller (pad-controls.js): every part is placed in px by pad-layout.js. */
 .pad__area { position: relative; flex: 1; min-height: 0; }
-.pad .touch { position: absolute; inset: 0; z-index: 1; }
-.pad .touch__zone { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; touch-action: none; }
-.pad .touch__base {
-  position: absolute; left: 30%; top: 58%; width: 160px; height: 160px; margin: -80px 0 0 -80px;
-  border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.06);
-  opacity: 0.7;
+.pc { position: absolute; inset: 0; touch-action: none; }
+.pc > * { position: absolute; touch-action: none; }
+.pc__zone { border-radius: 18px; }
+.pc__zone--look, .pc__zone--aim {
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0 10px, transparent 10px 20px);
+  border: 1px dashed rgba(255, 255, 255, 0.08);
 }
-.pad .touch__base.is-active { opacity: 1; }
-.pad .touch__knob {
-  position: absolute; left: 50%; top: 50%; width: 68px; height: 68px; margin: -34px 0 0 -34px;
-  border-radius: 50%; background: rgba(255, 255, 255, 0.35); border: 2px solid rgba(255, 255, 255, 0.9);
+.pc__hint {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%); white-space: nowrap;
+  font-size: 0.78rem; line-height: 1.35; color: var(--muted); text-align: center; pointer-events: none; opacity: 0.8;
 }
-.pad .touch__buttons {
-  position: absolute; right: 0; top: 0; bottom: 0; width: 50%;
-  display: flex; flex-wrap: wrap-reverse; align-content: center; justify-content: center; gap: 14px;
-  touch-action: none;
-}
-.pad .touch__btn {
-  width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center;
-  font-weight: 800; font-size: 1rem; color: #fff;
-  background: var(--panel-2); border: 3px solid var(--pc, var(--cyan));
-}
-.pad .touch__buttons:has(> :nth-child(4)) .touch__btn { width: 76px; height: 76px; font-size: 0.8rem; }
-.pad .touch__btn.is-down { background: var(--pc, var(--cyan)); color: #0a0a16; }
-.pad__rotate { display: none; margin: 0; text-align: center; font-size: 0.85rem; color: var(--muted); }
+.pc__track .pc__hint { top: 50%; transform: translate(-50%, -50%); font-size: 0.9rem; }
 
+/* Floating stick: rests in the thumb corner, jumps to where the thumb lands. */
+.pc__base {
+  position: absolute; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.22); background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02) 70%);
+  opacity: 0.55; transition: opacity 0.15s;
+}
+.pc__base.is-active { opacity: 1; border-color: var(--pc, var(--cyan)); transition: none; }
+.pc__knob {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3); border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.pc__base.is-active .pc__knob { background: var(--pc, var(--cyan)); }
+
+/* Trackpad: a dark glass pad with a fine dot grid. */
+.pc__track {
+  border-radius: 22px; border: 2px solid var(--line);
+  background: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.5px) 0 0 / 18px 18px, var(--panel);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+.pc__track.is-touch { border-color: var(--pc, var(--cyan)); }
+.pc__track.is-flash { animation: pc-flash 0.25s ease-out; }
+@keyframes pc-flash { from { background-color: rgba(255, 255, 255, 0.14); } }
+
+/* Buttons: round on the arc, pills at the top (shoulders), tiles for answers. */
+.pc__btn {
+  display: grid; place-items: center; border-radius: 50%;
+  font-weight: 800; font-size: 0.82rem; letter-spacing: 0.02em; color: #fff;
+  background: var(--panel-2); border: 3px solid color-mix(in srgb, var(--pc, var(--cyan)) 70%, transparent);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 6px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 0.06s, box-shadow 0.06s;
+}
+.pc__btn span { pointer-events: none; }
+.pc__btn--main { font-size: 1rem; border-width: 4px; border-color: var(--pc, var(--cyan)); background: color-mix(in srgb, var(--pc, var(--cyan)) 22%, var(--panel-2)); }
+.pc__btn--shoulder { border-radius: 16px; font-size: 0.8rem; }
+.pc__btn--answer { border-radius: 22px; font-size: 2.4rem; border-color: rgba(232, 184, 74, 0.7); background: #1b2a5e; }
+.pc__btn--answer span {
+  display: grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: #e8b84a; color: #1a1406;
+}
+.pc__btn.is-down {
+  transform: translateY(3px) scale(0.96); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  background: var(--pc, var(--cyan)); color: #0a0a16;
+}
+.pc__btn--answer.is-down { background: #e8b84a; }
+@media (prefers-reduced-motion: reduce) {
+  .pc__btn, .pc__base { transition: none; }
+  .pc__track.is-flash { animation: none; }
+}
+.pad__rotate { display: none; margin: 0; text-align: center; font-size: 0.85rem; color: var(--muted); }
+.pad__rotate:empty { display: none !important; }
+
+/* Settings dialog. */
+.pad__settings {
+  max-width: min(92vw, 420px); max-height: 88vh; overflow: auto; border-radius: 16px;
+  border: 2px solid var(--line); background: var(--panel); color: var(--text); padding: 16px 18px;
+}
+.pad__settings::backdrop { background: rgba(5, 5, 15, 0.7); }
+.pad__settings h2 { margin: 0 0 10px; font-size: 1.15rem; }
+.pad__choice { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.pad__choice legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
+.pad__choice .btn { min-height: 44px; }
+.pad__choice .btn[aria-pressed="true"] { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 18%, var(--panel-2)); }
 .pad__explain { font-size: 0.85rem; color: var(--muted); }
 .pad__explain summary { cursor: pointer; padding: 4px 0; }
 .pad__explain ul { margin: 4px 0 0; padding-left: 18px; max-height: 30vh; overflow: auto; }
 
 @media (orientation: portrait) {
-  .pad .touch__zone { top: 50%; width: 100%; }
-  .pad .touch__base { left: 50%; top: 55%; }
-  .pad .touch__buttons { top: 0; bottom: 50%; width: 100%; }
   .pad__rotate { display: block; }
 }

@@ -8,9 +8,10 @@ import { getControls, keycaps } from '../../shared/controls.js';
 import { phonePad } from '../../shared/pads.js';
 import { Net } from './core/net.js';
 import { h, clear, confirmDialog, prefersReducedMotion } from './core/ui.js';
-import { session as store } from './core/storage.js';
-import { createTouchControls } from './core/touch.js';
+import { session as store, local } from './core/storage.js';
+import { createPadControls } from './pad-controls.js';
 import { createPadSender } from './pad-sender.js';
+import { PAD_SIZES } from './pad-layout.js';
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 const RESUME_KEY = 'padResume';
@@ -23,7 +24,17 @@ const END_TEXT = {
   timeout: 'De telefoon was te lang weg.',
 };
 
+// What the phone does, per kind of game (shown under "Uitleg").
+const MODE_TEXT = {
+  stick: 'Duim links: lopen of sturen. Knoppen rechts: de grootste is de hoofdactie.',
+  twin: 'Duim links: lopen. Rechts slepen: kijken of richten (ook vanaf de vuurknop).',
+  pointer: 'Je telefoon is een touchpad: sleep om het pijltje op het scherm te bewegen, tik om te klikken. Houd de knop rechts vast en sleep om iets te verslepen.',
+  buttons: 'Kies je antwoord met de grote knoppen. De vraag staat op het scherm.',
+};
+const SETTINGS_KEY = 'padSettings';
+
 const root = document.getElementById('pad');
+const settings = loadSettings();
 const reducedMotion = prefersReducedMotion();
 
 // The token only lives in the fragment (never sent to the server by the
@@ -120,6 +131,7 @@ function buildHead() {
     h('span', { class: 'pad__name' }, info?.name ?? ''),
     h('span', { class: 'pad__rtt', title: 'Verbinding', 'aria-hidden': 'true' }),
     h('span', { class: 'pad__spacer' }),
+    info?.phase === 'playing' ? h('button', { class: 'btn btn--small', type: 'button', 'aria-label': 'Instellingen en uitleg', title: 'Instellingen en uitleg', onclick: openSettings }, '⚙') : null,
     document.fullscreenEnabled ? h('button', { class: 'btn btn--small', type: 'button', 'aria-label': 'Volledig scherm', title: 'Volledig scherm', onclick: fullscreen }, '⛶') : null,
     h('button', { class: 'btn btn--small', type: 'button', onclick: askStop }, 'Stoppen'));
 }
@@ -158,27 +170,72 @@ function render() {
   } else {
     screen = 'pad';
     const area = h('div', { class: 'pad__area', 'data-color': String(info.color) });
-    root.append(area, h('p', { class: 'pad__rotate' }, 'Draai je telefoon voor twee duimen'), explain(info.game));
-    controls = createTouchControls(area, sender, { buttons: pad.buttons, stickRadius: 64, onPress: buzz });
+    root.append(h('p', { class: 'pad__rotate' }, pad.mode === 'buttons' ? '' : 'Draai je telefoon: liggend heb je twee duimen'), area);
     sender.start();
+    controls = createPadControls(area, pad, sender, { hand: settings.hand, size: settings.size, onPress: buzz });
   }
   if (screen !== 'pad') sender.stop();
   root.dataset.screen = screen;
 }
 
-// The touch rows of the game's controls list, under "Uitleg".
+// Settings (left-handed, button size) and help, in a small dialog.
+function loadSettings() {
+  const v = local.get(SETTINGS_KEY, null);
+  return {
+    hand: v?.hand === 'left' ? 'left' : 'right',
+    size: Object.hasOwn(PAD_SIZES, v?.size) ? v.size : 'M',
+  };
+}
+
+function saveSettings() {
+  local.set(SETTINGS_KEY, { hand: settings.hand, size: settings.size });
+}
+
+function choice(name, value, options, onPick) {
+  return h('fieldset', { class: 'pad__choice' },
+    h('legend', {}, name),
+    ...options.map(([v, label]) => h('button', {
+      type: 'button', class: 'btn btn--small', 'aria-pressed': String(v === value),
+      onclick: (e) => {
+        for (const b of e.currentTarget.parentElement.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+        onPick(v);
+      },
+    }, label)));
+}
+
+function openSettings() {
+  const pad = info ? phonePad(info.game) : null;
+  const dialog = h('dialog', { class: 'pad__settings', 'aria-label': 'Instellingen en uitleg' },
+    h('h2', {}, 'Instellingen'),
+    choice('Hand', settings.hand, [['right', 'Rechtshandig'], ['left', 'Linkshandig']], (v) => { settings.hand = v; }),
+    choice('Knoppen', settings.size, [['S', 'Klein'], ['M', 'Normaal'], ['L', 'Groot']], (v) => { settings.size = v; }),
+    pad ? h('p', { class: 'muted small' }, MODE_TEXT[pad.mode]) : null,
+    explain(info?.game),
+    h('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, 'Klaar'));
+  dialog.addEventListener('close', () => {
+    saveSettings();
+    dialog.remove();
+    if (root.dataset.screen === 'pad') render(); // re-place the buttons
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+// The touch rows of the game's controls list.
 function explain(gameId) {
   const groups = (getControls(gameId)?.groups ?? []).filter((g) => g.device === 'touch');
   const rows = groups.flatMap((g) => g.rows);
   if (!rows.length) return null;
   return h('details', { class: 'pad__explain' },
-    h('summary', {}, 'Uitleg'),
+    h('summary', {}, 'Wat doet welke knop?'),
     h('ul', {}, ...rows.map((r) => h('li', {},
       h('strong', {}, r.keys.map((k) => keycaps(k).join(' ')).join(' of ')), ` ${r.text}`))));
 }
 
-function buzz() {
-  if (!reducedMotion) navigator.vibrate?.(10); // iOS Safari has no vibrate: skipped
+// Haptics where the phone can (Android; iOS Safari has no vibrate).
+function buzz(kind) {
+  if (reducedMotion) return;
+  navigator.vibrate?.(kind === 'long' ? 25 : kind === 'main' ? 14 : 10);
 }
 
 async function askStop() {
@@ -228,3 +285,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 net.connect();
+
+// No pinch zoom or double-tap zoom on iOS (the viewport meta is not enough there).
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault());
