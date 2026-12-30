@@ -164,7 +164,8 @@ export class RoomManager {
     conn.send(S2C.JOINED, { room: room.publicState(), you: { id: player.id, token: player.token } });
   }
 
-  join(conn, { code, name, token, local }) {
+  // seat: only take an existing seat back (local guests): never a new player.
+  join(conn, { code, name, token, local, seat }) {
     const room = this.rooms.get(code);
     const existing = token && room ? room.findByToken(token) : null;
     // A seat token (reconnect) wins over a local token.
@@ -179,6 +180,7 @@ export class RoomManager {
       }
     }
     if (room.state === 'closed') return conn.error(ERR.ROOM_CLOSED, { room: code });
+    if (seat && !existing) return conn.error(ERR.SEAT_GONE, { room: code });
 
     // Reconnect: same seat, same token.
     if (existing) {
@@ -257,6 +259,7 @@ export class RoomManager {
 
   closeRoom(room, reason) {
     room.close(reason);
+    this.locals.revokeCode(room.code); // a new room may get the same code (and player ids)
     this.rooms.delete(room.code);
     this.ipLimiter.removeRoom(room.creatorIp);
     this.log.info('room closed', { room: room.code, reason });

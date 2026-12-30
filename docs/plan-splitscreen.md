@@ -437,6 +437,11 @@ ook voor de games met één gedeeld veld; gasten mogen een gamepad gebruiken; ga
 - Gasten volgen 'klaar' van de hoofdspeler (host = altijd klaar). Zo hoeft niemand per vak op Klaar te drukken.
 - Een gast maakt geen eigen toast/statistiek; alleen de `Session` van de pagina meldt iets aan `stats.js` (`lokaal` bij `game_start`).
 - Een fout local-token geeft dezelfde `LOCAL_EXPIRED` of de kamercode nu bestaat of niet (geen raadkanaal), en telt als strike.
+- Een gast vraagt bij reconnect en herladen alleen zijn eigen plek terug (`JOIN { token, seat: true }`): bestaat die niet
+  meer (grace periode voorbij), dan `SEAT_GONE` en nooit een nieuwe speler zonder groep. Na herladen komen de gasten in
+  volgorde terug, met hun controller (`pad` in `localSeats`).
+- Een gekickte gast wordt geweerd als niemand van zijn adres meer meespeelt (een doorgegeven token van elders), een gast op
+  hetzelfde apparaat dus niet. Local-tokens van een gesloten kamer worden ingetrokken (`revokeCode`).
 - Audit module-brede staat in de 12 MVP-games: niets gevonden dat twee instanties mengt (caches en scratch binnen één
   aanroep). Bekende kleine punten: Kermisknokkers, Rammelrand en Krochtkruipers zoeken hun touchlaag via
   `closest('.view--game')` (in splitscreen zijn er geen touchknoppen per vak, dus geen probleem) en een paar games laten op

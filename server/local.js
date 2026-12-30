@@ -55,6 +55,14 @@ export class LocalTokens {
     this.byPlayer.delete(key);
   }
 
+  revokeCode(code) {
+    for (const [h, e] of this.tokens) {
+      if (e.code !== code) continue;
+      this.tokens.delete(h);
+      this.byPlayer.delete(`${e.code}/${e.playerId}`);
+    }
+  }
+
   sweep(now = Date.now()) {
     for (const [h, e] of this.tokens) {
       if (e.expiresAt > now) continue;

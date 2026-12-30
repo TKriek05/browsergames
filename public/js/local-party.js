@@ -6,7 +6,8 @@
 // them as one group (player.group); everything else stays per player.
 //
 // - Seats of the guests survive a reload: sessionStorage 'localSeats'
-//   [{ code, token, name }]. Tokens never go into a URL or a QR.
+//   [{ code, token, name, pad }] in the order of the panes. Tokens never go
+//   into a URL or a QR. A guest only ever takes its seat back (JOIN seat: true).
 // - Guests follow the main player's "ready": a host's guests are ready at
 //   once, otherwise they are ready when the main player is.
 // - Controllers: a guest gets one with "press a button" (assignPad); the main
@@ -72,7 +73,13 @@ export class LocalParty {
       const token = await this._askToken();
       const name = this._nextName();
       const guest = new Session({ seatKey: null, name });
-      await guest.joinLocal(this.main.room.code, name, { local: token });
+      try {
+        await guest.joinLocal(this.main.room.code, name, { local: token });
+      } catch (err) {
+        guest.net?.close(); // no half-open connection counting against the address
+        guest.net = null;
+        throw err;
+      }
       this._adopt(guest);
       return guest;
     } finally {
@@ -151,24 +158,36 @@ export class LocalParty {
   }
 
   save() {
-    const seats = this.guests.filter((g) => g.seat).map((g) => ({ code: g.seat.code, token: g.seat.token, name: g.fixedName }));
+    if (this.restoring) return; // keep the full list until every guest is back
+    const seats = this.guests.filter((g) => g.seat).map((g) => ({ code: g.seat.code, token: g.seat.token, name: g.fixedName, pad: this.padOf(g) }));
     if (seats.length) sessionStore.set('localSeats', seats);
     else sessionStore.remove('localSeats');
   }
 
-  // After a reload: the main player is back, so are the guests (their own seat tokens).
-  _restore(room) {
-    if (this.guests.length) return;
+  // After a reload: the main player is back, so are the guests (their own
+  // seat tokens), one after the other so the panes keep their order, each with
+  // the controller it had.
+  async _restore(room) {
+    if (this.guests.length || this.restoring) return;
     const saved = sessionStore.get('localSeats');
     if (!Array.isArray(saved)) return;
     const mine = saved.filter((s) => s && s.code === room.code && typeof s.token === 'string');
-    sessionStore.remove('localSeats');
-    for (const s of mine.slice(0, MAX_LOCAL_PER_GROUP - 1)) {
-      const guest = new Session({ seatKey: null, name: typeof s.name === 'string' ? s.name : null });
-      guest.joinLocal(room.code, guest.fixedName ?? '', { token: s.token }).then(
-        () => this._adopt(guest),
-        () => { guest.net?.close(); },
-      );
+    this.restoring = true;
+    try {
+      for (const s of mine.slice(0, MAX_LOCAL_PER_GROUP - 1)) {
+        const guest = new Session({ seatKey: null, name: typeof s.name === 'string' ? s.name : null });
+        try {
+          await guest.joinLocal(room.code, guest.fixedName ?? '', { token: s.token });
+        } catch {
+          guest.net?.close(); // the seat is gone (grace period over): no new player
+          continue;
+        }
+        if (Number.isInteger(s.pad) && s.pad >= 0) this.pads.set(guest.me, s.pad);
+        this._adopt(guest);
+      }
+    } finally {
+      this.restoring = false;
+      this.save();
     }
   }
 

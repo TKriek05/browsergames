@@ -110,6 +110,7 @@ export const ERR = Object.freeze({
   PAD_EXPIRED: 'PAD_EXPIRED', // any failed pairing: unknown, expired, used, player gone
   LOCAL_EXPIRED: 'LOCAL_EXPIRED', // adding a local player failed: unknown, expired or used token
   LOCAL_FULL: 'LOCAL_FULL', // no room for another player on this screen
+  SEAT_GONE: 'SEAT_GONE', // JOIN { seat: true }: that seat no longer exists (a local guest after the grace period)
 });
 
 // Dutch texts for error codes (shown in the UI).
@@ -133,6 +134,7 @@ export const ERROR_TEXT = Object.freeze({
   PAD_EXPIRED: 'Deze koppelcode is verlopen. Toon de QR-code opnieuw op je scherm.',
   LOCAL_EXPIRED: 'Het toevoegen van een speler is mislukt. Probeer het opnieuw.',
   LOCAL_FULL: 'Er kan geen speler meer bij op dit scherm.',
+  SEAT_GONE: 'Deze plek bestaat niet meer.',
 });
 
 // Quick reactions (index is sent over the wire, never free text).

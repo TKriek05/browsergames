@@ -473,16 +473,17 @@ export class Room {
   }
 
   // Kicking a main player removes everyone on that screen and bars the
-  // address; kicking a local guest removes only the guest (the address still plays).
+  // address; a kicked local guest goes alone, and its address is only barred
+  // when nobody from there plays on (a token passed on to someone elsewhere).
   kick(target) {
     if (target.isBot) return this._remove(target);
     const conns = [target.conn];
-    const guest = !!target.group;
+    if (!target.group) for (const g of this.guestsOf(target)) conns.push(g.conn);
     try {
-      conns.push(...this.vacate(target, 'kicked')); // during a game a bot takes over the seat
+      this.vacate(target, 'kicked'); // during a game a bot takes over the seat
     } finally {
-      // Whatever happens above: the kicked player is out.
-      if (!guest) this._bar(target.ip);
+      // Whatever happens above: the kicked player (and its screen) is out.
+      this._bar(target.ip);
       for (const conn of conns) {
         if (!conn) continue;
         conn.error(ERR.KICKED);

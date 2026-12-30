@@ -64,7 +64,8 @@ export class Session {
       // After a reconnect: take our seat back with the stored token.
       const saved = this._savedSeat();
       if (this.room && saved && saved.code === this.room.code) {
-        net.send(C2S.JOIN, { code: saved.code, name: this.fixedName ?? local.get('name', ''), token: saved.token });
+        // A local guest only takes its seat back, never a new one (seat: true).
+        net.send(C2S.JOIN, { code: saved.code, name: this.fixedName ?? local.get('name', ''), token: saved.token, seat: this.seatKey ? undefined : true });
       }
       const build = document.documentElement.dataset.build;
       if (w.build && build && build !== '__BUILD__' && w.build !== build) this.emit('outdated', w);
@@ -95,7 +96,7 @@ export class Session {
         this.pending = null;
         return;
       }
-      if (msg.code === ERR.ROOM_CLOSED || msg.code === ERR.KICKED || msg.code === ERR.ROOM_NOT_FOUND || msg.code === ERR.JOIN_LIMITED) {
+      if (msg.code === ERR.ROOM_CLOSED || msg.code === ERR.KICKED || msg.code === ERR.ROOM_NOT_FOUND || msg.code === ERR.JOIN_LIMITED || msg.code === ERR.SEAT_GONE) {
         this._forget();
       }
       this.emit('error', msg);
@@ -157,7 +158,7 @@ export class Session {
   // the main player), or take that seat back after a reload ({ token }).
   joinLocal(code, name, { local: localToken, token } = {}) {
     if (token) this.seat = { code, token };
-    return this._request(C2S.JOIN, { code, name, token, local: token ? undefined : localToken });
+    return this._request(C2S.JOIN, token ? { code, name, token, seat: true } : { code, name, local: localToken });
   }
 
   _savedSeat() {

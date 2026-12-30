@@ -344,3 +344,52 @@ test('local tokens never end up in a log line', async () => {
     await server.close();
   }
 });
+
+test('a guest whose seat is gone never comes back as a new player (seat: true)', async () => {
+  const server = await startTestServer({ timing: { reconnectGraceMs: 100 } });
+  try {
+    const main = await createRoom(server, 'Speler', 'tag');
+    const g2 = await addLocal(server, main, 'Speler 2');
+    main.close();
+    g2.close();
+    await sleep(350); // grace over: the screen is gone
+    const keep = await createRoom(server, 'Ander', 'tag'); // so the server has a room to look at
+    const back = await new TestClient(server).open();
+    back.send('join', { code: main.code, name: 'Speler 2', token: g2.token, seat: true });
+    const msg = await back.waitFor((m) => m.t === 'joined' || m.t === 'error');
+    assert.ok(msg.t === 'error' && [ERR.SEAT_GONE, ERR.ROOM_NOT_FOUND].includes(msg.code), JSON.stringify(msg));
+    const room = roomOf(server, main.code);
+    assert.ok(!room || !room.players.some((p) => p.name === 'Speler 2'), 'no new player');
+    // In a room that still exists: SEAT_GONE, nobody added.
+    const other = await joinRoom(server, keep.code, 'Buur');
+    const ghost = await new TestClient(server).open();
+    ghost.send('join', { code: keep.code, name: 'X', token: 'Q'.repeat(24), seat: true });
+    assert.equal((await ghost.waitType('error')).code, ERR.SEAT_GONE);
+    assert.equal(roomOf(server, keep.code).players.length, 2);
+    for (const c of [back, keep, other, ghost]) c.close();
+  } finally {
+    await server.close();
+  }
+});
+
+test('a kicked guest from another address is barred; tokens of a closed room stop', async () => {
+  const server = await startTestServer();
+  try {
+    const host = await createRoom(server, 'Host', 'tag');
+    const main = await joinRoom(server, host.code, 'Speler', undefined, { ip: '198.51.100.30' });
+    const far = await addLocal(server, main, 'Elders', { ip: '203.0.113.40' });
+    host.send('kick', { id: far.id });
+    await far.waitClose();
+    const again = await joinRoom(server, host.code, 'Elders', undefined, { ip: '203.0.113.40' });
+    assert.equal(again.joinResult.code, ERR.KICKED, 'a token passed on does not get round the bar');
+    for (const c of [host, main, again]) c.close();
+  } finally {
+    await server.close();
+  }
+  const reg = new LocalTokens({ maxTokens: 10 });
+  const t = reg.issue('ABCD', 'p1');
+  reg.issue('WXYZ', 'p1');
+  reg.revokeCode('ABCD');
+  assert.equal(reg.take(t), null);
+  assert.equal(reg.size, 1);
+});
