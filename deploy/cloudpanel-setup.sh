@@ -7,13 +7,13 @@
 #   First time, on the server, no local copy of the repo needed (public repo):
 #     curl -fsSLo ~/arcade-setup.sh https://raw.githubusercontent.com/TKriek05/browsergames/HEAD/deploy/cloudpanel-setup.sh
 #     less ~/arcade-setup.sh        # read it before you run it
-#     bash ~/arcade-setup.sh --domain games.tkriek.dev --port 3000
+#     bash ~/arcade-setup.sh --domain games.kriekies.online --port 3000
 #
 #   From your own computer (repo checked out):
-#     ssh tkriek-games@<IP> 'bash -s -- --domain games.tkriek.dev' < deploy/cloudpanel-setup.sh
+#     ssh tkriek-games@<IP> 'bash -s -- --domain games.kriekies.online' < deploy/cloudpanel-setup.sh
 #
 #   Updating, on the server (the code is already there):
-#     bash ~/htdocs/games.tkriek.dev/deploy/cloudpanel-setup.sh --domain games.tkriek.dev
+#     bash ~/htdocs/games.kriekies.online/deploy/cloudpanel-setup.sh --domain games.kriekies.online
 #
 # Options:
 #   --domain NAME    site domain (default: the only folder in ~/htdocs)
