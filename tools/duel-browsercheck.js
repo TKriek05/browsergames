@@ -111,6 +111,8 @@ try {
   await sleep(1200);
   await shot(desk, 'duel-kiezer.png', 640);
   await shot(phone, 'duel-kiezer-telefoon.png', 422);
+  // The touch buttons lie over the cards: hidden while picking.
+  if (await phone.locator('.touch').isVisible()) fail('touch buttons visible over the picker');
   await desk.keyboard.press('ArrowRight');
   await sleep(150);
   await desk.keyboard.press('ArrowRight');
@@ -142,11 +144,16 @@ try {
       await sleep(300);
     }
   })();
+  let phoneWalk = 0;
   const touchFight = (async () => {
+    // Stick to the right: the phone fighter (on the right) walks back, away from any push.
+    if (!(await phone.locator('.touch').isVisible())) fail('touch buttons hidden during the fight');
     await phone.mouse.move(zone.x + zone.width * 0.35, zone.y + zone.height * 0.6);
     await phone.mouse.down();
-    await phone.mouse.move(zone.x + zone.width * 0.35 - 60, zone.y + zone.height * 0.6, { steps: 4 });
-    await sleep(600);
+    const before = b.s.x;
+    await phone.mouse.move(zone.x + zone.width * 0.35 + 60, zone.y + zone.height * 0.6, { steps: 4 });
+    await sleep(700);
+    phoneWalk = b.s.x - before;
     await phone.mouse.up();
     for (const label of ['LICHT', 'ZWAAR', 'SPECIAAL', 'LICHT', 'BLOK', 'SPRING']) {
       await tap(phone, label);
@@ -157,10 +164,11 @@ try {
   await shot(desk, 'duel-gevecht.png', 640);
   await shot(phone, 'duel-gevecht-telefoon.png', 422);
   await Promise.all([fight, touchFight]);
-  const moved = [Math.abs(a.s.x - x0[0]), Math.abs(b.s.x - x0[1])];
-  console.log(`  bewogen: ${moved.map((m) => m.toFixed(2)).join(' en ')}, leven: ${a.hp} en ${b.hp}`);
-  if (moved[0] < 0.5) fail('the desktop fighter did not move');
-  if (a.hp >= 100 && b.hp >= 100 && a.dealt + b.dealt === 0) fail('nobody got hit');
+  const moved = Math.abs(a.s.x - x0[0]);
+  console.log(`  bewogen: desktop ${moved.toFixed(2)}, telefoon (joystick) ${phoneWalk.toFixed(2)}; schade gedaan: ${a.dealt} en ${b.dealt}`);
+  if (moved < 0.5) fail('the desktop fighter did not move');
+  if (phoneWalk < 0.5) fail('the phone fighter did not walk with the stick');
+  if (a.dealt + b.dealt === 0) fail('nobody got hit');
   await deskCtx.close();
   await phoneCtx.close();
 } catch (err) {
