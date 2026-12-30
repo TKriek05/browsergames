@@ -79,3 +79,14 @@ test('look movement of the phone adds up until takeLook, and never counts twice'
   assert.deepEqual([again.x, again.y], [0, 0]);
   input.destroy();
 });
+
+test('look movement is bounded and dropped when the phone goes quiet', () => {
+  const input = new Input();
+  for (let i = 0; i < 50; i++) input.setRemote(0, 0, 0, 2, 127, 0);
+  assert.ok(input.takeLook().x <= 600);
+  input.setRemote(0, 0, 0, 2, 50, 0);
+  now += PAD_STALE_MS + 1;
+  input.sample();
+  assert.equal(input.takeLook().x, 0);
+  input.destroy();
+});

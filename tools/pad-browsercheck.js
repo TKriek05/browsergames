@@ -206,14 +206,22 @@ const GAMES = [
       if (turned < 0.3) fail('dragging on the phone did not turn the player');
       await until(() => serverSide(app, name).game.playing, 'the countdown is over', 10000);
       await sleep(300);
-      const ammo0 = ent().ammo;
-      const [fx, fy] = center(await boxOf(phone, '.pc__btn--main'));
-      await touch.down(2, fx, fy);
-      await touch.move(2, fx - 30, fy - 10, 6, 30); // fire + aim with the same thumb
-      await shot(phone, 'pad-telefoon-spetterveld.png', 422);
-      await shot(laptop, 'pad-laptop-spetterveld.png', 640);
-      await touch.up(2);
-      await sleep(300);
+      // Bots shoot back: try again if we were splatted (a dead player cannot fire).
+      let ammo0 = 0;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await until(() => ent().alive && ent().reload <= 0, 'alive and loaded', 10000);
+        ammo0 = ent().ammo;
+        const [fx, fy] = center(await boxOf(phone, '.pc__btn--main'));
+        await touch.down(2, fx, fy);
+        await touch.move(2, fx - 30, fy - 10, 6, 30); // fire + aim with the same thumb
+        if (attempt === 0) {
+          await shot(phone, 'pad-telefoon-spetterveld.png', 422);
+          await shot(laptop, 'pad-laptop-spetterveld.png', 640);
+        }
+        await touch.up(2);
+        await sleep(300);
+        if (ent().ammo < ammo0) break;
+      }
       console.log(`  ammo ${ammo0} → ${ent().ammo} after VUUR`);
       if (!(ent().ammo < ammo0)) fail('VUUR on the phone did not fire');
     },

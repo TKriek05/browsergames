@@ -15,11 +15,15 @@
 //   setPointerCapture for an untrusted event (it throws for this id).
 import { BTN } from '../../shared/messages.js';
 import { PAD_MODE } from '../../shared/binary.js';
+import { PAD_STALE_MS } from '../../shared/constants.js';
 
 export const VPOINTER_ID = 4242;
 const GAIN = 1.6; // laptop CSS px per phone px (the phone already accelerates)
 const IDLE_MS = 6000; // the arrow fades after this long without movement
-const SKIP = 'input, textarea, select, [contenteditable], [contenteditable=""], [contenteditable="true"]';
+// Never: form fields (and labels that click them), links, disabled controls,
+// and anything marked data-pad="no" (host actions such as "Terug naar lobby":
+// a leaked pairing token must not act for the whole room).
+const SKIP = 'input, textarea, select, label, a, [contenteditable], :disabled, [aria-disabled="true"], [data-pad="no"]';
 
 // area: the element the pointer may act in. root: where the arrow lives.
 // doc/win: injectable for tests.
@@ -38,6 +42,7 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
   let down = null; // element the left button went down on
   let movedAt = 0;
   let idleTimer = 0;
+  let staleTimer = 0; // no state from the phone for a while: let go (like Input)
 
   const PE = win.PointerEvent ?? win.MouseEvent;
   const ME = win.MouseEvent;
@@ -106,11 +111,13 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
     fire(down, 'pointerdown', 0, 1 | (prev & BTN.B ? 2 : 0));
   }
 
+  // click = false: the phone is gone, cancel instead of release (Minigolf
+  // must not take a shot nobody meant).
   function releaseLeft(click = true) {
     const el = down;
     down = null;
     if (!el) return;
-    fire(el, 'pointerup', 0, prev & BTN.B ? 2 : 0);
+    fire(el, click ? 'pointerup' : 'pointercancel', 0, prev & BTN.B ? 2 : 0);
     // A click only where it went down (like a real mouse), and only if it is still there.
     const over = targetAt();
     if (click && over && (over === el || el.contains?.(over))) fire(el, 'click', 0, 0);
@@ -133,6 +140,8 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
 
     // A state from the phone (Session 'pad' event).
     feed(p) {
+      clearTimeout(staleTimer);
+      if (p.buttons) staleTimer = setTimeout(() => this.reset(), PAD_STALE_MS);
       if (p.mode === PAD_MODE.DELTA && (p.rx || p.ry)) move(p.rx, p.ry);
       const now = p.buttons & (BTN.A | BTN.B);
       const went = now & ~prev;
@@ -145,6 +154,7 @@ export function createVirtualPointer(area, { root = area, color = 0, doc = docum
 
     // Phone gone or unpaired: let go without a click.
     reset() {
+      clearTimeout(staleTimer);
       if (down) {
         prev &= ~BTN.A;
         releaseLeft(false);

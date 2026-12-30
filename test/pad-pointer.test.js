@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createVirtualPointer, VPOINTER_ID } from '../public/js/pad-pointer.js';
 import { BTN } from '../shared/messages.js';
+import { PAD_STALE_MS } from '../shared/constants.js';
 
 const DELTA = 2;
 
@@ -112,14 +113,33 @@ test('buttons in the game area can be clicked, form fields never', () => {
   vp.destroy();
 });
 
-test('reset (phone gone) lets go without a click', () => {
+test('reset (phone gone) cancels: no pointerup, no click', () => {
   const { vp, canvas } = setup();
   vp.feed(state(BTN.A));
   assert.equal(vp.pressed, true);
   vp.reset();
   assert.equal(vp.pressed, false);
-  assert.deepEqual(types(canvas), ['pointerdown', 'pointerup']);
+  assert.deepEqual(types(canvas), ['pointerdown', 'pointercancel']);
   vp.feed(state(0));
-  assert.deepEqual(types(canvas), ['pointerdown', 'pointerup'], 'nothing after the reset');
+  assert.deepEqual(types(canvas), ['pointerdown', 'pointercancel'], 'nothing after the reset');
+  vp.destroy();
+});
+
+test('a held button is let go when the phone goes quiet', async () => {
+  const { vp, canvas } = setup();
+  vp.feed(state(BTN.A));
+  await new Promise((r) => setTimeout(r, PAD_STALE_MS + 50));
+  assert.equal(vp.pressed, false);
+  assert.deepEqual(types(canvas), ['pointerdown', 'pointercancel']);
+  vp.destroy();
+});
+
+test('host actions marked data-pad="no" are out of reach', () => {
+  const { vp, button } = setup();
+  button.closest = (sel) => (sel.includes('[data-pad="no"]') ? button : null);
+  vp.feed(state(0, 70, -40));
+  vp.feed(state(BTN.A));
+  vp.feed(state(0));
+  assert.deepEqual(types(button), []);
   vp.destroy();
 });

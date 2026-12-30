@@ -12,6 +12,7 @@ import { PAD_MODE } from '../../../shared/binary.js';
 // Verstoppertje). A bit more than a finger on the laptop's own screen: the
 // phone's look pad is small.
 export const PAD_LOOK_SENS = 0.0065;
+const LOOK_MAX = 600; // px of phone look movement kept at most
 
 // Default mapping (event.code = physical key, so it works on AZERTY too).
 export const DEFAULT_KEYS = {
@@ -53,7 +54,10 @@ export class Input {
       }
     };
     this._keyup = (e) => this.down.delete(e.code);
-    this._blur = () => this.down.clear();
+    this._blur = () => {
+      this.down.clear();
+      this.look.x = this.look.y = 0;
+    };
     window.addEventListener('keydown', this._keydown);
     window.addEventListener('keyup', this._keyup);
     window.addEventListener('blur', this._blur);
@@ -96,9 +100,10 @@ export class Input {
     r.rx = mode === PAD_MODE.STICK ? rx : 0;
     r.ry = mode === PAD_MODE.STICK ? ry : 0;
     if (mode === PAD_MODE.DELTA) {
-      this.look.x += rx;
-      this.look.y += ry;
-    }
+      // Bounded: a hidden tab (no render) must not swing the camera round at once.
+      this.look.x = Math.max(-LOOK_MAX, Math.min(LOOK_MAX, this.look.x + rx));
+      this.look.y = Math.max(-LOOK_MAX, Math.min(LOOK_MAX, this.look.y + ry));
+    } else this.look.x = this.look.y = 0;
     if (buttons || ax || ay || rx || ry) this.lastSource = 'phone';
   }
 
@@ -170,6 +175,7 @@ export class Input {
     if (r.at && performance.now() - r.at > PAD_STALE_MS) {
       r.ax = r.ay = r.buttons = r.tapped = r.rx = r.ry = 0;
       r.at = 0;
+      this.look.x = this.look.y = 0;
     }
     if (r.ax || r.ay) {
       ax = r.ax;
