@@ -378,6 +378,21 @@ const DRAW = {
     // The spark where they meet.
     R(ctx, 27, 17, 3, 1, C.white); R(ctx, 28, 16, 1, 3, C.white); R(ctx, 26, 15, 1, 1, '#ffd23e'); R(ctx, 30, 19, 1, 1, '#ffd23e');
   },
+  crypt(ctx) {
+    // A torch-lit vault: two heroes back to back, eyes in the dark.
+    R(ctx, 0, 0, 48, 32, '#15161f');
+    for (let y = 8; y < 32; y += 6) for (let x = (y % 12) ? 0 : 4; x < 48; x += 8) R(ctx, x, y, 7, 5, '#262a38');
+    disc(ctx, 24, 20, 11, '#3a3a44'); disc(ctx, 24, 20, 8, '#5a5348');
+    R(ctx, 0, 0, 48, 6, '#0d0e15'); R(ctx, 0, 6, 48, 1, '#343a4c');
+    for (const x of [8, 39]) { R(ctx, x, 7, 1, 4, '#7a5230'); disc(ctx, x, 5, 2, '#ff9a3e'); R(ctx, x, 4, 1, 2, '#ffe9a0'); }
+    // Left: a warrior with an axe. Right: a mage with a staff and a spark.
+    R(ctx, 18, 18, 5, 6, '#b8443c'); disc(ctx, 20, 16, 2, '#e8b890'); R(ctx, 18, 13, 5, 2, '#8d93a3');
+    R(ctx, 14, 14, 1, 10, '#8a5a34'); R(ctx, 12, 13, 3, 4, '#cfd6e2');
+    R(ctx, 26, 17, 5, 7, '#4a56a8'); disc(ctx, 28, 16, 2, '#e8b890'); R(ctx, 26, 13, 5, 1, '#36408a'); R(ctx, 27, 10, 3, 3, '#36408a');
+    R(ctx, 33, 13, 1, 11, '#8a5a34'); disc(ctx, 33, 12, 1, '#ffd23e'); R(ctx, 37, 12, 2, 1, '#ffd23e');
+    // Eyes.
+    for (const [x, y] of [[3, 17], [6, 26], [42, 18], [44, 27], [23, 29]]) { R(ctx, x, y, 1, 1, '#ff4d6d'); R(ctx, x + 2, y, 1, 1, '#ff4d6d'); }
+  },
 };
 
 export function drawThumb(canvas, gameId) {

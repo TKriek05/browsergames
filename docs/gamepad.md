@@ -21,7 +21,7 @@ Er zijn twee manieren om met een controller te spelen:
 | B | Tweede actie, stuk loslaten | Terug |
 | X, Y, LB, RB, LT, RT | Per spel, zie de tabel | – |
 | Start | Menu (het spel loopt door) | Naar de hoofdknop; nog eens = indrukken |
-| Select | Besturingslijst (zoals H) | In de lobby: scrollt naar de besturing |
+| Select | Besturingslijst (zoals H; het spel loopt door en blijft luisteren) | In de lobby: scrollt naar de besturing |
 
 Bij alle bordspellen: LB of RB gaat naar de knoppen naast het bord en terug, de rechter stick beweegt een pijltje dat
 overal kan klikken, RT klikt. Na afloop staat de focus op 'Nog een potje'.
@@ -75,6 +75,7 @@ Boter-kaas-en-eieren.
 | Verstoppertje | Spelen ja, menu nee | Ja | Linker stick/D-pad: lopen; Rechter stick: rondkijken; A/RT: zoeker: voorwerp aantikken. Verstopper: plek innemen of verlaten; X/RB: verstopper: volgende vermomming; LB: verstopper: vorige vermomming; Y/LT: zoeker: rennen. Verstopper: wiebelen | stick + kijkvlak (VORM, WIEBEL, TIK) |
 | Luchtgevecht | Spelen ja, menu nee | Ja | Linker stick/D-pad: sturen; omhoog en omlaag = neus; RT/A: schieten; B/LB: rol: ontwijkt kogels; X/RB: raket (als je een doel vast hebt) | stick (VUUR, ROL, RAKET) |
 | Rammelrand | Spelen ja, menu nee | Ja | Linker stick/D-pad: lopen en richten; vechter kiezen; A: aanval; bij het kiezen: klaar; B: speciaal; X: springen; Y/LT/RT: schild en ontwijken; RB: smash, vasthouden = opladen; LB: grijpen; Rechter stick: smash in die richting | stick (SLA, SPRING, TRUC, SMASH, SCHILD, GRIJP) |
+| Krochtkruipers | Nieuw via main; spelen ja, menu nee | Ja | Linker stick/D-pad: lopen; klasse of verbetering kiezen; Rechter stick: mikken (zonder gaat het vanzelf); A/RT: aanvallen, vasthouden mag; bij het kiezen: klaar; B/LB: eerste vaardigheid van je klasse; X/RB: tweede vaardigheid van je klasse; Y/LT: ontwijken: een korte duik | twee sticks (AANVAL, KUNST 1, KUNST 2, DUIK) |
 | Kermisknokkers | Spelen ja, menu nee | Ja | Linker stick/D-pad: lopen; omlaag bukken, omhoog springen; knokker kiezen; A: lichte klap; bij het kiezen: klaar; B: zware klap; LB/RB/RT: speciale streek; X: springen; Y/LT: blokkeren (met omlaag: gebukt) | stick (LICHT, ZWAAR, STREEK, SPRING, BLOK) |
 
 Nieuw spel of andere knoppen: pas de entry in `GAMEPADS` aan. De groep 'Controller' in de besturingslijst komt uit dezelfde
@@ -114,8 +115,8 @@ na aansluiten speel je verder.
 
 ## Telefoon: wat is er bijgewerkt
 
-- Labels passen in de ronde knoppen (`labelSize` in `pad-layout.js`, maximaal 6 letters). SPECIAAL heet nu TRUC (Rammelrand)
-  en STREEK (Kermisknokkers); HERLAAD heet LAAD. Ook de knoppen op het scherm zelf zijn aangepast.
+- Labels passen in de ronde knoppen (`labelSize` in `pad-layout.js`, maximaal 7 tekens). SPECIAAL heet nu TRUC (Rammelrand)
+  en STREEK (Kermisknokkers); HERLAAD heet LAAD, ONTWIJK heet DUIK (Krochtkruipers). Ook de knoppen op het scherm zelf zijn aangepast.
 - Staand rust de stick boven de knoppen in plaats van eronder (viel op bij Kermisknokkers en Rammelrand).
 - De tekst 'Sleep om te kijken' valt niet meer onder LAAD.
 - Het trackpad rekent met het tijdstip van de aanraking en middelt de snelheid, dus het pijltje schiet minder uit.

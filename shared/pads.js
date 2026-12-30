@@ -16,7 +16,7 @@
 //
 //   main: the main action, biggest and closest to the thumb (one per game).
 //   shoulder: a button at the top edge, for the index finger.
-//   label: at most 6 letters, so it fits in a small round button (tested).
+//   label: at most 7 characters, so it fits in a small round button (tested).
 // The phone never shows game content: only these labels.
 import { BTN } from './messages.js';
 
@@ -57,6 +57,7 @@ export const PADS = Object.freeze({
 
   // Stick + look around / aim.
   tanks: pad('twin', [main('VUUR', BTN.A)], { look: 'stick' }),
+  crypt: pad('twin', [main('AANVAL', BTN.A), b('KUNST 1', BTN.B), b('KUNST 2', BTN.X), b('DUIK', BTN.Y)], { look: 'stick' }),
   paintball: pad('twin', [shoulder('BUK', BTN.Y), shoulder('LAAD', BTN.B), b('SPRING', BTN.X), main('VUUR', BTN.A)], { look: 'delta' }),
   hide: pad('twin', [b('VORM', BTN.X), b('WIEBEL', BTN.Y), main('TIK', BTN.A)], { look: 'delta' }),
 

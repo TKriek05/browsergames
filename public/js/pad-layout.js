@@ -32,7 +32,7 @@ const ARC_TO = 272;
 
 // Font size (px) at which a label stays inside its button; r is a button from
 // padLayout. Widths of bold capitals in em, on the wide side (system fonts differ).
-const WIDE = Object.freeze({ W: 1.12, M: 1.02, I: 0.4 });
+const WIDE = Object.freeze({ W: 1.12, M: 1.02, I: 0.4, ' ': 0.36, 1: 0.7, 2: 0.7 });
 const LETTER = 0.75;
 const FONT_MAX = Object.freeze({ main: 16, btn: 13, shoulder: 13 });
 export function labelSize(label, r) {

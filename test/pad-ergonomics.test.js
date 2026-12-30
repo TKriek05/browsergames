@@ -105,7 +105,7 @@ test('labels stay readable inside their button; a longer label gets smaller lett
   for (const c of layouts([...LANDSCAPE, ...PORTRAIT])) {
     for (const b of c.L.buttons) {
       if (b.kind === 'answer') continue;
-      assert.ok(b.label.length <= 6, `${c.id}: ${b.label} is too long for a round button`);
+      assert.ok(b.label.length <= 7, `${c.id}: ${b.label} is too long for a round button`);
       const px = labelSize(b.label, b);
       assert.ok(px >= 8.5 && px <= 16, `${where(c)}: ${b.label} ${px}px`);
     }

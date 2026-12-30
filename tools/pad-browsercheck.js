@@ -227,6 +227,42 @@ const GAMES = [
     },
   },
   {
+    id: 'crypt', title: 'Krochtkruipers', countdown: 1200,
+    async play({ app, name, phone, touch }) {
+      const ent = () => { const s = serverSide(app, name); return s.game.ent(s.player.id); };
+      // Cards on the laptop: the stick moves to the next class, AANVAL confirms.
+      const before = ent().cls;
+      const [zx, zy] = center(await boxOf(phone, '.pc__zone--stick'));
+      await touch.down(1, zx, zy);
+      await touch.move(1, zx + 70, zy, 4);
+      await until(() => ent().cls !== before, 'the stick picks another class');
+      await touch.up(1);
+      await sleep(200);
+      const picked = ent().cls;
+      await touch.tap(...center(await boxOf(phone, '.pc__btn--main')));
+      await until(() => ent().picked, 'AANVAL confirms the class');
+      await until(() => serverSide(app, name).game.phase === 1, 'the run starts');
+      if (ent().cls !== picked) fail('another class than picked');
+      // Walk with the left stick, aim down with the right one while attacking from the same thumb.
+      const x0 = ent().s.x;
+      await touch.down(1, zx, zy);
+      await touch.move(1, zx + 70, zy, 4);
+      await until(() => ent().s.x > x0 + 40, 'walking with the stick');
+      await touch.up(1);
+      const [fx, fy] = center(await boxOf(phone, '.pc__btn--main'));
+      const swing = ent().swing;
+      await touch.down(2, fx, fy);
+      await touch.move(2, fx - 5, fy - 75, 6);
+      await until(() => ent().swing !== swing, 'attacking');
+      await until(() => Math.abs(ent().aim - Math.PI * 1.5) < 0.4, 'aiming up by dragging from AANVAL');
+      await touch.up(2);
+      ent().s.cd = 0;
+      await touch.tap(...center(await phone.locator('.pc__btn', { hasText: 'DUIK' }).boundingBox()));
+      await until(() => ent().s.cd > 0, 'DUIK dodges');
+      console.log('  picked a class, walked, aimed, attacked and dodged with the phone');
+    },
+  },
+  {
     id: 'paintball', title: 'Spetterveld', countdown: 4500,
     async play({ app, name, phone, touch, laptop }) {
       const ent = () => { const s = serverSide(app, name); return s.game.ent(s.player.id); };

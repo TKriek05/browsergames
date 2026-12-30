@@ -96,6 +96,14 @@ export const GAMEPADS = Object.freeze({
     row('Rechter stick', 'Mikken'),
     press(['RT', 'A', 'RB'], BTN.A, 'Schieten'),
   ]),
+  crypt: input([
+    move('Lopen; klasse of verbetering kiezen'),
+    row('Rechter stick', 'Mikken (zonder gaat het vanzelf)'),
+    press(['A', 'RT'], BTN.A, 'Aanvallen, vasthouden mag; bij het kiezen: klaar'),
+    press(['B', 'LB'], BTN.B, 'Eerste vaardigheid van je klasse'),
+    press(['X', 'RB'], BTN.X, 'Tweede vaardigheid van je klasse'),
+    press(['Y', 'LT'], BTN.Y, 'Ontwijken: een korte duik'),
+  ]),
   paintball: input([
     move('Lopen'),
     row('Rechter stick', 'Rondkijken'),
