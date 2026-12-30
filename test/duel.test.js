@@ -182,6 +182,31 @@ test('Oma heals, Goos appears behind, Henk at full charge goes through a block',
   assert.equal(g.B.hp, FIGHTERS[idx('ringo')].hp - FIGHTERS[idx('henk')].special.dmgFull, 'full blow, unblockable');
 });
 
+test('Goos against the fence: he only turns round when he really is behind the other one', () => {
+  const lim = DUEL.WALL - DUEL.HW;
+  for (const goos of [0, 1]) {
+    for (const side of [-1, 1]) {
+      for (const room of [0, 0.25]) {
+        for (const face of [-1, 1]) { // whichever way the other one looks
+          const g = goos === 0 ? makeGame('goos', 'ringo') : makeGame('ringo', 'goos');
+          const G = g.game.ents[goos].s;
+          const O = g.game.ents[1 - goos].s;
+          placeFighter(O, side * (lim - room), face);
+          placeFighter(G, side * (lim - 3), side);
+          O.act = ACT.HURT; // stands still, keeps looking the same way
+          O.stun = 60;
+          const at = FIGHTERS[idx('goos')].special.s + 2;
+          g.run(at, (i) => [0, 1].map((k) => [0, 0, k === goos && i === 0 ? BTN.L : 0]));
+          const where = `goos ${goos}, side ${side}, room ${room}, face ${face}`;
+          assert.equal(G.act, ACT.SPEC, where);
+          assert.ok((O.x - G.x) * G.face > 0, `${where}: looks at the other one`);
+          assert.equal((G.x - O.x) * side > 0, room > 0, `${where}: behind only with room`);
+        }
+      }
+    }
+  }
+});
+
 test('shots: Ringo hits from afar, Suus slows, Vonk bursts', () => {
   let g = makeGame('ringo', 'kees', { gap: 5 });
   g.run(40, press(BTN.L));

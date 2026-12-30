@@ -150,7 +150,8 @@ function attacking(s, F, side, down, ox) {
       s.vx = q(s.face * sp.vx);
     } else if (sp.kind === 'tele' && s.t === sp.s) {
       s.x = q(Math.max(-LIM, Math.min(LIM, ox + s.face * sp.d)));
-      s.face = -s.face;
+      if ((s.x - ox) * s.face > 0) s.face = -s.face;
+      else s.x = q(ox - s.face / 256); // the other one is against the fence: no room behind, stay in front
     }
   }
   if (s.t >= moveTotal(F, act)) {
