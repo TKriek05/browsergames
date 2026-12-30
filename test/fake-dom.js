@@ -7,6 +7,11 @@ class FakeNode extends EventTarget {
     this.parentNode = null;
     this.childNodes = [];
   }
+  replaceChildren(...nodes) {
+    for (const c of this.childNodes) c.parentNode = null;
+    this.childNodes = [];
+    this.append(...nodes);
+  }
   append(...nodes) {
     for (const n of nodes) {
       const node = typeof n === 'string' ? new FakeText(n) : n;
@@ -69,6 +74,12 @@ class FakeElement extends FakeNode {
   }
   click() {
     this.dispatchEvent(new Event('click'));
+  }
+  remove() {
+    const list = this.parentNode?.childNodes;
+    const i = list ? list.indexOf(this) : -1;
+    if (i >= 0) list.splice(i, 1);
+    this.parentNode = null;
   }
   // Only plain tag names and .class selectors, comma separated.
   matches(selector) {

@@ -48,7 +48,7 @@ function setup() {
   };
   const win = { PointerEvent: FakeEvent, MouseEvent: FakeEvent, performance: { now: () => 0 } };
   const vp = createVirtualPointer(area, { root, doc, win });
-  return { vp, canvas, button, field, hud };
+  return { vp, canvas, button, field, hud, doc };
 }
 
 const HOVER = new Set(['pointerover', 'pointerenter', 'pointerout', 'pointerleave']);
@@ -181,5 +181,71 @@ test('hover moves like a mouse: leave the old element, enter the new one, and le
   assert.deepEqual(hovers(button), ['pointerover', 'pointerenter', 'pointerout', 'pointerleave'], 'the floating disc goes away');
   const leave = button.events.find((e) => e.type === 'pointerleave');
   assert.equal(leave.bubbles, false);
+  vp.destroy();
+});
+
+// A tiny selector matcher (tag, [attr], [attr="v"], :disabled, comma lists),
+// so the test checks what the pointer really skips, not the selector text.
+function matches(node, sel) {
+  return sel.split(',').map((x) => x.trim()).some((one) => {
+    const m = /^([a-z]*)(?:\[([a-z-]+)(?:="([^"]*)")?\])?(:disabled)?$/i.exec(one);
+    if (!m) throw new Error(`selector not understood by the test: ${one}`);
+    const [, tag, attr, val, dis] = m;
+    if (tag && node.tagName !== tag.toUpperCase()) return false;
+    if (attr && (val === undefined ? !(attr in node.attrs) : node.attrs[attr] !== val)) return false;
+    if (dis && !node.disabled) return false;
+    return !!(tag || attr || dis);
+  });
+}
+
+test('the pointer never acts on form fields, labels, links, disabled or data-pad="no" (each part)', () => {
+  const cases = [
+    ['input', 'INPUT', {}], ['textarea', 'TEXTAREA', {}], ['select', 'SELECT', {}], ['label', 'LABEL', {}],
+    ['link', 'A', { href: '#' }], ['contenteditable', 'DIV', { contenteditable: '' }],
+    ['disabled button', 'BUTTON', {}, true], ['aria-disabled', 'BUTTON', { 'aria-disabled': 'true' }],
+    ['host action', 'BUTTON', { 'data-pad': 'no' }],
+    // Inside one of them counts too (a span in a label).
+    ['span in a data-pad="no" button', 'SPAN', {}, false, { 'data-pad': 'no' }],
+  ];
+  for (const [name, tag, attrs, disabled = false, parentAttrs = null] of cases) {
+    const { vp, canvas, doc } = setup();
+    const area = canvas.parent;
+    const target = el(name, { tag });
+    target.attrs = attrs;
+    target.disabled = disabled;
+    let parent = area;
+    if (parentAttrs) {
+      parent = el('wrap', { tag: 'BUTTON' });
+      parent.attrs = parentAttrs;
+      area.append(parent);
+    }
+    parent.append(target);
+    for (const n of [target, parent, canvas]) {
+      n.attrs ??= {};
+      n.closest = function closest(sel) {
+        for (let x = this; x && x !== area; x = x.parent) if (matches({ attrs: {}, ...x }, sel)) return x;
+        return null;
+      };
+    }
+    doc.elementFromPoint = () => target;
+    vp.feed(state(0, 5, 0));
+    vp.feed(state(BTN.A));
+    vp.feed(state(0));
+    vp.feed(state(BTN.B));
+    vp.feed(state(0));
+    assert.deepEqual(target.events.map((e) => e.type), [], `${name}: got events`);
+    assert.deepEqual(parent === area ? [] : parent.events.map((e) => e.type), [], `${name}: parent got events`);
+    vp.destroy();
+  }
+  // And a plain button in the game area does get them (the test can tell).
+  const { vp, canvas, doc } = setup();
+  const ok = el('ok', { tag: 'BUTTON' });
+  ok.attrs = {};
+  canvas.parent.append(ok);
+  ok.closest = function closest(sel) { return matches(this, sel) ? this : null; };
+  doc.elementFromPoint = () => ok;
+  vp.feed(state(BTN.A));
+  vp.feed(state(0));
+  assert.deepEqual(types(ok), ['pointerdown', 'pointerup', 'click']);
   vp.destroy();
 });
