@@ -37,7 +37,8 @@ export function readyHit(vw, x, y) {
 }
 
 // pick: my highlighted card; others: [{ fighter, color, picked }]; ready: I confirmed.
-export function drawPicker(ctx, vw, vh, { pick, ready, others, myColor, left, time, watching }) {
+// touch: the hint on the button names a tap instead of keys.
+export function drawPicker(ctx, vw, vh, { pick, ready, others, myColor, left, time, watching }, touch = false) {
   ctx.fillStyle = 'rgba(20, 12, 30, 0.82)';
   ctx.fillRect(0, 0, vw, vh);
   drawText(ctx, watching ? 'DE KNOKKERS KIEZEN …' : 'KIES JE KNOKKER', vw / 2, 8, { color: '#ffd23e', scale: 1.7, align: 'center', shadow: SHADOW });
@@ -84,7 +85,7 @@ export function drawPicker(ctx, vw, vh, { pick, ready, others, myColor, left, ti
     ctx.fillStyle = ready ? '#3a8f5b' : '#ffd23e';
     roundRect(ctx, bx, READY_BTN.y, READY_BTN.w, READY_BTN.h, 10);
     ctx.fill();
-    drawText(ctx, ready ? 'KLAAR!' : 'KLAAR (J / spatie)', vw / 2, READY_BTN.y + 5.5, { color: ready ? '#ffffff' : '#2a1830', align: 'center' });
+    drawText(ctx, ready ? 'KLAAR!' : touch ? 'TIK: KLAAR' : 'KLAAR (J / spatie)', vw / 2, READY_BTN.y + 5.5, { color: ready ? '#ffffff' : '#2a1830', align: 'center' });
   }
 }
 

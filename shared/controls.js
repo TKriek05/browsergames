@@ -619,6 +619,7 @@ export const CONTROLS = {
       },
       {
         title: 'Touch', device: 'touch', rows: [
+          { keys: ['Tik'], text: 'Knokker kiezen; nog eens tikken (of op KLAAR) = klaar' },
           { keys: ['Joystick'], text: 'Lopen; omlaag bukken, omhoog springen' },
           { keys: ['LICHT'], text: 'Lichte klap' },
           { keys: ['ZWAAR'], text: 'Zware klap' },

@@ -86,6 +86,13 @@ export function createGame() {
   const otherPool = [{ fighter: 0, color: '', picked: false }, { fighter: 0, color: '', picked: false }];
   const others = [];
   const pickView = { pick: 0, ready: false, others, myColor: '', left: 0, time: 0, watching: false };
+  let touchLayer = null;
+  let touchShown = true;
+  const showTouch = (on) => {
+    if (!touchLayer || touchShown === on) return;
+    touchShown = on;
+    touchLayer.style.visibility = on ? '' : 'hidden';
+  };
   const setRec = (r, e, x, y, st) => {
     r.e = e;
     r.x = x;
@@ -215,6 +222,9 @@ export function createGame() {
       const area = touch ? view.canvas.closest('.view--game') ?? view.canvas : view.canvas;
       area.addEventListener('pointerdown', down);
       cleanups.push(() => area.removeEventListener('pointerdown', down));
+      // The touch buttons lie over the cards: hide them while picking (a tap is then only a card).
+      touchLayer = touch ? area.querySelector('.touch') : null;
+      cleanups.push(() => showTouch(true));
     },
 
     onSnapshot(snap) {
@@ -359,6 +369,7 @@ export function createGame() {
       ctx.restore();
 
       // --- HUD
+      showTouch(!picking() || me < 0);
       if (picking()) {
         others.length = 0;
         for (const e of L.ents) {
@@ -375,7 +386,7 @@ export function createGame() {
         pickView.left = core.secondsLeft();
         pickView.time = t;
         pickView.watching = me < 0;
-        drawPicker(ctx, view.width, view.height, pickView);
+        drawPicker(ctx, view.width, view.height, pickView, touch);
         return;
       }
       drawBars(ctx, view.width, L, core, shown);
