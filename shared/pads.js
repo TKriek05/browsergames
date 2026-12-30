@@ -2,7 +2,8 @@
 // in the game itself (`touchButtons: PADS.<id>.buttons` in its client.js)
 // and for the phone controller page (/pad). Pure data.
 //
-//   PADS[gameId] = { buttons: [{ label, bit }], phone?: false }
+//   PADS[gameId] = { buttons: [{ label, bit, main? }], phone?: false }
+//   main: the main action, the biggest button in the compact five-button block.
 //
 // Every game here has a stick (joystick on the left). `phone: false` = the
 // game needs more than stick + buttons (aiming, a second stick): the phone
@@ -11,7 +12,7 @@
 // played on the screen itself.
 import { BTN } from './messages.js';
 
-const b = (label, bit) => Object.freeze({ label, bit });
+const b = (label, bit, extra) => Object.freeze({ label, bit, ...extra });
 const pad = (buttons, extra = {}) => Object.freeze({ buttons: Object.freeze(buttons), ...extra });
 
 export const PADS = Object.freeze({
@@ -32,7 +33,7 @@ export const PADS = Object.freeze({
     b('SMASH', BTN.R), b('SCHILD', BTN.Y), b('GRIJP', BTN.L),
   ]),
   duel: pad([
-    b('LICHT', BTN.A), b('ZWAAR', BTN.B), b('SPECIAAL', BTN.L),
+    b('LICHT', BTN.A, { main: true }), b('ZWAAR', BTN.B), b('SPECIAAL', BTN.L),
     b('SPRING', BTN.X), b('BLOK', BTN.Y),
   ]),
   invaders: pad([b('VUUR', BTN.A)]),

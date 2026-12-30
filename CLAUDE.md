@@ -311,7 +311,9 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   eigen manier. **Balans:** `test/duel-balance.test.js` eist 30–70 % winst per knokker (bots hard én normaal); verander je
   een knokker, draai dan `node tools/duel-balance.js --games 10` op alle niveaus. Client: `rig.js` (poppetje), `looks.js`
   (uiterlijk per knokker, zelfde volgorde als het roster, getest), `poses.js`, `stage.js` (kermisplein, twee lagen met
-  parallax), `hud.js` (balken, klok, kiezer), `shots.js`.
+  parallax), `hud.js` (balken, klok, kiezer), `shots.js`. Touch: vijf knoppen als laag blok (3 onder, 2 erboven;
+  `main` in `shared/pads.js` = 72 px in de duimhoek, de rest 60 px, CSS in `game.css`); `cameraTarget` kijkt dan verder langs
+  het rechterhek, zodat de knokker daar naast de knoppen staat. De kiezer verwerkt alleen tikken op canvas of touchlaag.
 - Pesten: `shared/rules/pesten.js` + `server/ai/pesten.js`; kaarten als vectorvormen in `public/games/pesten/cards.js`.
 - **Tuimelrace** (`tumble`): 3D-hindernisbaan. Banen in `shared/maps/tumble-courses.js` (`buildCourse(id, seed)`: dozen
   met beweging/kanteling/lopende band en gevaren veger/molen/hamer, periodes in hele ticks), fysica in

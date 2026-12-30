@@ -118,10 +118,20 @@ Na de review:
 - Bots handelen alleen op wat ze een reactietijd geleden zagen (ook projectielen en de laadstand) en vergeten dat bij
   een nieuwe ronde. Glijden stopt onder 3/256 per tick.
 
+Na de risico-review:
+
+- **Tikken in de kiezer** tellen op touch alleen op het canvas of de touchlaag, niet op panelen, knoppen of dialogen.
+- **Touchknoppen** staan als laag blok rechtsonder (LICHT 72 px, de rest 60 px); de camera schuift bij het rechterhek
+  verder door, zodat de rechterknokker ernaast staat. Op heel kleine telefoons (568 px breed) raakt het blok hem nog net.
+- **Klaar is klaar:** na `ok` negeert de server elke nieuwe keuze.
+- **Goos** draait bij zijn verdwijntruc alleen om als hij echt achter de ander staat; staat die tegen het hek, dan blijft
+  hij ervoor.
+- **Bot-overname tijdens het kiezen** kort het aftellen in als iedereen die over is klaar is.
+
 ### Balans
 
 `node tools/duel-balance.js --games 10 --level <niveau>` (bots tegen elkaar, elk paar 10× per kant = 180 potjes per
-knokker). Winstpercentages na de review (eerlijk ruilen, hoekduw, bots met consequente reactietijd):
+knokker). Winstpercentages na de risico-review (eerlijk ruilen, hoekduw, bots met consequente reactietijd):
 
 | Knokker | makkelijk | normaal | moeilijk |
 | --- | --- | --- | --- |
@@ -131,7 +141,7 @@ knokker). Winstpercentages na de review (eerlijk ruilen, hoekduw, bots met conse
 | Madame Mirella | 42 % | 39 % | 48 % |
 | Gerrit Grijper | 62 % | 56 % | 52 % |
 | Suus Suikerspin | 48 % | 59 % | 54 % |
-| Goos Goochelaar | 35 % | 46 % | 48 % |
+| Goos Goochelaar | 35 % | 45 % | 47 % |
 | Oma Oliebol | 49 % | 47 % | 49 % |
 | Vonk Vuurpijl | 46 % | 42 % | 45 % |
 | Henk Hamer | 68 % | 47 % | 41 % |
@@ -140,7 +150,7 @@ Wat er onderweg is bijgesteld: Gerrit (eerst 94 %: greep trager, korter, minder 
 op wie geraakt wordt of blokt), Mirella (eerst 86 %: korter venster, minder schade), Kees (stormloop korter), Henk
 (sneller opladen), projectielen iets sterker, en de bots leerden een greep te ontwijken in plaats van te blokken, niet in
 een glazen bol te slaan en als schutter afstand te houden. Bots zijn geen mensen: de echte toets is spelen.
-`test/duel-balance.test.js` keurt alles buiten 30–70 % af (hard en normaal, 5 potjes per paar en kant, vaste seed).
+`test/duel-balance.test.js` keurt alles buiten 30–70 % af (hard en normaal, 20 potjes per paar en kant, vaste seed).
 Henk tegen makkelijke bots (68 %) zit dicht bij de grens: makkelijke bots blokken zijn volle hamer slecht.
 
 ### Beelden

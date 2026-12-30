@@ -12,7 +12,7 @@ import { Predictor } from '../../js/core/predict.js';
 import { createFx } from '../../js/core/fx.js';
 import { local } from '../../js/core/storage.js';
 import { isTouchDevice } from '../../js/core/input.js';
-import { createStage, FLOOR_Y } from './stage.js';
+import { createStage, cameraTarget, FLOOR_Y } from './stage.js';
 import { drawPuppet } from './rig.js';
 import { LOOKS } from './looks.js';
 import { createPose, poseFor } from './poses.js';
@@ -88,10 +88,18 @@ export function createGame() {
   const pickView = { pick: 0, ready: false, others, myColor: '', left: 0, time: 0, watching: false };
   let touchLayer = null;
   let touchShown = true;
+  let room = Infinity; // world units free right of the middle (touch buttons)
   const showTouch = (on) => {
     if (!touchLayer || touchShown === on) return;
     touchShown = on;
     touchLayer.style.visibility = on ? '' : 'hidden';
+  };
+  // Where the touch buttons begin; none, hidden or below the picture = all free.
+  const measureRoom = (buttons) => {
+    const r = buttons.getBoundingClientRect();
+    const c = view.canvas.getBoundingClientRect();
+    if (!r.width || !c.width || r.top >= c.bottom || r.left >= c.right) room = Infinity;
+    else room = Math.max(1, (view.toLogical(r.left, r.top).x - view.width / 2) / stage.K - DUEL.HW - 0.2);
   };
   const setRec = (r, e, x, y, st) => {
     r.e = e;
@@ -230,6 +238,13 @@ export function createGame() {
       // The touch buttons lie over the cards: hide them while picking (a tap is then only a card).
       touchLayer = touch ? area.querySelector('.touch') : null;
       cleanups.push(() => showTouch(true));
+      const buttons = touchLayer?.querySelector('.touch__buttons');
+      if (buttons) {
+        const ro = new ResizeObserver(() => measureRoom(buttons));
+        ro.observe(buttons);
+        ro.observe(view.canvas);
+        cleanups.push(() => ro.disconnect());
+      }
     },
 
     onSnapshot(snap) {
@@ -353,9 +368,13 @@ export function createGame() {
       core.each(sample, 'ents', 'slot', addFighter);
       if (!frame.n) for (const e of L.ents) if (frame.n < 2) setRec(recs[frame.n++], e, e.x, e.y, e);
       // Camera: the middle of the two fighters, within the fences.
-      let mid = 0;
-      for (let i = 0; i < frame.n; i++) mid += recs[i].x / frame.n;
-      const target = Math.max(-stage.camRange, Math.min(stage.camRange, mid));
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let i = 0; i < frame.n; i++) {
+        lo = Math.min(lo, recs[i].x);
+        hi = Math.max(hi, recs[i].x);
+      }
+      const target = frame.n ? cameraTarget(lo, hi, stage.camRange, room) : 0;
       camX += (target - camX) * Math.min(1, reduced ? 1 : 0.15);
       const shakeX = fx.shakeX();
       const shakeY = fx.shakeY();

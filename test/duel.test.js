@@ -13,6 +13,8 @@ import { playMatch } from '../tools/duel/sim.js';
 import { decode } from '../public/games/duel/client.js';
 import { Predictor } from '../public/js/core/predict.js';
 import { LOOKS } from '../public/games/duel/looks.js';
+import { cameraTarget } from '../public/games/duel/stage.js';
+import { PADS } from '../shared/pads.js';
 import { tapIsForPicker } from '../public/games/duel/hud.js';
 import { installFakeDom } from './fake-dom.js';
 
@@ -309,6 +311,29 @@ test('picker on touch: only taps on the canvas or the touch layer count, not on 
     for (const n of over) assert.ok(!tapIsForPicker(n, canvas), n?.className);
   } finally {
     restore();
+  }
+});
+
+test('touch buttons: one main action, first in the corner; the camera keeps the right fighter clear of them', () => {
+  const buttons = PADS.duel.buttons;
+  assert.deepEqual(buttons.filter((b) => b.main).map((b) => b.label), ['LICHT']);
+  assert.ok(buttons[0].main, 'the first button lies in the thumb corner');
+  const css = readFileSync(new URL('../public/css/game.css', import.meta.url), 'utf8');
+  const px = (re) => Number(css.match(re)?.[1]);
+  assert.ok(px(/^\.touch__btn \{\s*width: (\d+)px/m) >= 72, 'main action');
+  assert.ok(px(/nth-child\(5\):last-child\) \.touch__btn:not\(\.touch__btn--main\) \{ width: (\d+)px/) >= 56, 'the others');
+
+  const range = 4.1;
+  assert.equal(cameraTarget(-2, 2, range), 0, 'no buttons: just the middle');
+  assert.equal(cameraTarget(7, 8.58, range), range, 'no buttons: stops at the fence');
+  const room = 2.5;
+  assert.ok(8.58 - cameraTarget(7, 8.58, range, room) <= 2.6, 'at the fence: clear of the buttons');
+  assert.equal(cameraTarget(-1, 1, range, room), 0, 'nothing in the way: the middle');
+  for (let lo = -8.58; lo < 8; lo += 0.5) {
+    for (let hi = lo + 0.84; hi <= 8.58; hi += 0.5) {
+      const cam = cameraTarget(lo, hi, range, room);
+      if (hi - lo < 9) assert.ok(lo - cam > -5.5 && hi - cam < 5.5, `both in the picture: ${lo} ${hi}`);
+    }
   }
 });
 

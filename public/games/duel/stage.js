@@ -7,6 +7,17 @@ import { DUEL } from '../../../shared/games/duel.js';
 export const VIEW_W = 11; // world units across the screen
 export const FLOOR_Y = 236; // screen y of the floor
 const SPAN = DUEL.WALL + 2.5; // the near layer covers -SPAN..SPAN
+const LEFT_ROOM = VIEW_W / 2 - 0.9; // the left fighter stays this close to the camera
+
+// Where the camera wants to be: the middle of the two fighters (at lo and hi),
+// within `range`. Touch buttons over the right side leave only `room` world
+// units right of the middle: then look past the fence so the right fighter
+// stays clear of them, as long as the left one keeps in the picture.
+export function cameraTarget(lo, hi, range, room = Infinity) {
+  const cam = Math.max(-range, Math.min(range, (lo + hi) / 2));
+  if (hi - cam <= room) return cam;
+  return Math.max(cam, Math.min(hi - room, lo + LEFT_ROOM, SPAN - VIEW_W / 2));
+}
 const FAR_PARALLAX = 0.45;
 const TAU = Math.PI * 2;
 

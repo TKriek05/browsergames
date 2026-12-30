@@ -119,6 +119,25 @@ try {
   await sleep(150);
   await desk.keyboard.press('KeyJ');
   const canvas = await phone.locator('canvas.game-canvas').boundingBox();
+  // Taps on a panel over the picker (its text, the close button) never reach the cards under it.
+  const mine = () => game(app).ents.find((e) => e.player.name === 'Bram');
+  const before = mine().fighter;
+  for (const toggle of ['controls', 'pad']) {
+    const panel = phone.locator(toggle === 'pad' ? '.pad-overlay' : '.ctl-overlay:not(.pad-overlay)');
+    const button = phone.locator(`.hud [data-key=${toggle}]`);
+    // The first-time flash of the controls lets taps through on purpose: close it and open the real panel.
+    if (await panel.isVisible()) await button.tap();
+    await button.tap();
+    await panel.waitFor({ state: 'visible' });
+    const r = await panel.boundingBox();
+    for (const [fx, fy] of [[0.2, 0.5], [0.2, 0.5], [0.5, 0.7], [0.5, 0.7]]) await phone.touchscreen.tap(r.x + r.width * fx, r.y + r.height * fy);
+    await sleep(150);
+    if (mine().fighter !== before || mine().picked) fail(`a tap on the ${toggle} panel reached the picker`);
+    await panel.locator('.ctl-overlay__close').tap();
+    await sleep(150);
+    if (mine().fighter !== before || mine().picked) fail(`closing the ${toggle} panel reached the picker`);
+  }
+  console.log('  tikken op de panelen raken de kiezer niet');
   // Card 10 (bottom right) in a 480 × 270 picture.
   const cx = canvas.x + canvas.width * ((480 / 2 + 2 * 86) / 480);
   const cy = canvas.y + canvas.height * ((34 + 82 + 38) / 270);
@@ -135,6 +154,13 @@ try {
 
   // Fight a bit: the desktop walks in and swings, the phone pushes the stick and hits buttons.
   const zone = await phone.locator('.touch__zone').boundingBox();
+  // Button sizes: main action 72 px, the others at least 56 px, clear of the joystick.
+  for (const el of await phone.locator('.touch__btn').all()) {
+    const r = await el.boundingBox();
+    const main = await el.evaluate((n) => n.classList.contains('touch__btn--main'));
+    if (Math.min(r.width, r.height) < (main ? 72 : 56)) fail(`touch button too small: ${await el.textContent()} ${r.width}`);
+    if (r.x < zone.x + zone.width) fail(`touch button over the joystick: ${await el.textContent()}`);
+  }
   const fight = (async () => {
     for (let i = 0; i < 6; i++) {
       await holdKeys(desk, ['KeyD'], 350);

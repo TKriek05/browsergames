@@ -81,6 +81,13 @@ body[data-view="game"] main { padding: 0; }
   background: rgba(20, 20, 28, 0.35); border: 2px solid rgba(255, 255, 255, 0.7);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
 }
+/* Five buttons (Kermisknokkers): a low block, three below and two above, filled
+   from the thumb corner. Main action 72 px, the others 60 px (56 is the minimum). */
+.touch__buttons:has(> :nth-child(5):last-child) {
+  flex-flow: row-reverse wrap-reverse; align-items: flex-start; gap: 8px; width: 208px;
+  right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+}
+.touch__buttons:has(> :nth-child(5):last-child) .touch__btn:not(.touch__btn--main) { width: 60px; height: 60px; font-size: 0.6rem; }
 .touch__btn.is-down { background: rgba(255, 255, 255, 0.45); color: #1a1a22; text-shadow: none; }
 
 .game__rotate-hint { display: none; margin: 0; padding: 8px 12px; text-align: center; font-size: 0.85rem; color: var(--muted); }
