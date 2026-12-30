@@ -149,6 +149,7 @@ export class Session {
       this.pad = { paired: false, connected: false };
       this.emit('padState', { ...this.pad, prev: { paired: true }, replaced: false });
     }
+    this.emit('left');
   }
 
   send(type, payload) {

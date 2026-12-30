@@ -43,6 +43,10 @@ class PadLink {
       if (connected) this.close(false); // the QR goes away as soon as a phone is paired
       this._changed();
     });
+    // No QR (and no token refresh nobody sees) after leaving the room or once
+    // the game starts; the in-game overlay opens it again on request.
+    session.on('left', () => this.close());
+    session.on('start', () => this.close());
   }
 
   get state() {
