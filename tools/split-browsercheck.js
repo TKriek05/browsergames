@@ -174,7 +174,7 @@ async function checkGame({ browser, base, app, problems, log }, game) {
 
   await laptop.goto(`${base}/`);
   await laptop.fill('#nickname', `Laptop${game.id.slice(0, 3)}`);
-  await laptop.locator('.card', { has: laptop.locator('.card__title', { hasText: game.title }) }).locator('text=Maak kamer').click();
+  await laptop.locator('.card', { has: laptop.locator('.card__title', { hasText: game.title }) }).locator('.card__open').click();
   await laptop.waitForSelector('.lobby');
 
   // The main player's phone, then the other players with theirs.

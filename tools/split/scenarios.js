@@ -21,7 +21,7 @@ export async function open(kit, title, name, { init, url = kit.base, context = {
   onPage?.(page);
   await page.goto(`${url}/`);
   await page.fill('#nickname', name);
-  await page.locator('.card', { has: page.locator('.card__title', { hasText: title }) }).locator('text=Maak kamer').click();
+  await page.locator('.card', { has: page.locator('.card__title', { hasText: title }) }).locator('.card__open').click();
   await page.waitForSelector('.lobby');
   const room = [...kit.app.rooms.rooms.values()].find((r) => r.players.some((p) => p.name === name));
   const main = room.players[0];

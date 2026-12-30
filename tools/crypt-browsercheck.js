@@ -78,7 +78,7 @@ try {
   watchConsole(desk, 'desktop', problems);
   await desk.goto(`${base}/`);
   await desk.fill('#nickname', 'Anna');
-  await desk.locator('.card', { hasText: 'Krochtkruipers' }).locator('text=Maak kamer').click();
+  await desk.locator('.card', { hasText: 'Krochtkruipers' }).locator('.card__open').click();
   await desk.waitForSelector('.lobby');
   const code = [...app.rooms.rooms.keys()][0];
   const room = app.rooms.rooms.get(code);
