@@ -7,7 +7,7 @@ Umami als je die instelt (standaard uit).
 
 - **Frontend:** vanilla JavaScript (ES modules), HTML, CSS, Canvas; 3D met [three.js](https://threejs.org) (lokaal meegeleverd, geen CDN)
 - **Backend:** Node.js (LTS, ≥ 22) met precies één dependency: [`ws`](https://github.com/websockets/ws)
-- **Status:** 36 spellen (bordspellen, kaartspel, quiz, realtime arcade en elf games in 3D), allemaal met bots,
+- **Status:** 38 spellen (bordspellen, kaartspel, quiz, realtime arcade en elf games in 3D), allemaal met bots,
   plus een **party-lobby**: de host kiest de games, iedereen stemt, de arcade kiest, of je speelt een toernooi.
 
 > **Nieuw hier of code nog niet op GitHub?** Volg eerst [docs/SETUP.md](docs/SETUP.md):
@@ -47,9 +47,11 @@ node tools/botclients.js --rooms 8 --duration 60
 node tools/botclients.js --party --clients 2 --duration 120   # party-lobby: wisselt steeds van game (rooktest voor álle games)
 node tools/botclients.js --vote --clients 3 --duration 60     # stem-lobby: iedereen stemt, de stemmen wisselen de game
 node tools/botclients.js --pad --chaos                         # elke nep-speler koppelt een nep-telefoon als controller
-node tools/pad-browsercheck.js --shots docs/img                # Playwright: laptop + telefoon, zes games met de telefoon
+node tools/pad-browsercheck.js --shots docs/img                # Playwright: laptop + telefoon, zeven games met de telefoon
 node tools/duel-browsercheck.js --shots docs/img               # Playwright: Kermisknokkers met twee pagina's (desktop + mobiel)
 node tools/duel-balance.js --games 10 --level hard             # Kermisknokkers: winstpercentage per knokker (bots)
+node tools/crypt-browsercheck.js --shots docs/img              # Playwright: Krochtkruipers met twee pagina's (desktop + mobiel)
+node tools/crypt-balance.js --games 10 --matrix                # Krochtkruipers: hoe vaak elke klasse de run haalt (bots)
 ```
 
 ### Telefoon als controller testen
@@ -62,7 +64,7 @@ Je speelt op de laptop en je telefoon is de besturing (zie [docs/plan-telefoonco
 2. Klik in de lobby of tijdens het spel (HUD-knop 📱) op **Telefoon als controller** en scan de gele QR-code met je
    eigen telefoon. De code werkt één keer en ververst zichzelf; de gewone QR-code is de uitnodiging voor vrienden.
 3. Op de telefoon verschijnt de besturing zodra het spel loopt, in elke game: stick + knoppen, rechts slepen om te kijken
-   of richten (Spetterveld, Verstoppertje, Tank Tumult), een trackpad met een pijltje op de laptop (bordspellen, kaarten,
+   of richten (Spetterveld, Verstoppertje, Tank Tumult, Krochtkruipers), een trackpad met een pijltje op de laptop (bordspellen, kaarten,
    Mijnenveger, Minigolf …) of vier antwoordknoppen (Quizkoorts). Onder ⚙: linkshandig en knopgrootte. Toetsenbord en
    telefoon werken tegelijk.
 4. Automatisch: `node tools/pad-browsercheck.js` start een eigen server en opent een laptop-page en een liggende
@@ -147,6 +149,7 @@ In het spel zet 🎵 de muziek aan/uit (onthouden in de browser); 🔊 dempt all
 | Luchtgevecht | 2-6 | **3D.** Propellervliegtuigjes boven een eilandengroep uit een seed: W/S neus op en neer, A/D sturen, spatie vuur, Shift ontwijkrol, E raket met lock-on (of stuur met de muis/trackpad: cursor omhoog = klimmen, klik = vuur). Klimmen kost snelheid, duiken geeft snelheid; vlieg om de bergen heen of eroverheen. Hoogtemeter links, radar met ▲/▼ voor hoger en lager. Op tijd, eerste tot 10 of 3 levens |
 | Rammelrand | 2-6 | **3D.** Platform-vechtgame op het randje van een plank: hoe meer schade, hoe verder je vliegt. Zes vechters (Wekker, Kabouter, Fluitketel, Bezem, Schaar, Gieter) met elk een eigen moveset: jab 1-2-3, tilts, laadbare smashes, vijf luchtaanvallen, vier specials (omhoog = recovery), grijpen en gooien, schild, rollen en wegduiken. Combo's met cancels, comboteller, DI, tech en stale moves. Vijf podia met een eigen gevaar (lamp, stempels, regenwater, windvlagen, opwindtrein), items (hamer, bom, plakband, bubbeltjesplastic, ster), teams, op levens, op tijd of als training tegen bots die niet terugslaan. Of een **Parcours**: drie podia na elkaar in één potje (Huiskamer-trein, Klusdag, Noodweer of willekeurig), punten per podium (3/2/1) met een tussenstand, en je houdt dezelfde vechter. Hele besturing met H |
 | Kermisknokkers | 2 | **2D.** Eén tegen één op een kermisplein bij schemer: levensbalken, beste van 3 (of 5) rondes, rondetijd 45/60/90 s, geen randen en geen uitslaan. Tien knokkers met dezelfde simpele besturing (lopen, springen, bukken, licht, zwaar, blokkeren) en elk één eigen streek onder één knop: Ringo (werpring), Kees (stormloop met pantser), Zwier (opstijger, onraakbaar bij de start), Mirella (tegenaanval), Gerrit (grijpklauw door het blok), Suus (plakwolk: je wordt traag), Goos (teleport achter je), Oma (oliebol: geneest), Vonk (vuurpijl in een boog, ontploft) en Henk (laadbare hamer, vol door het blok). Laag/hoog blokkeren, combo's (licht → zwaar of speciaal), extra mensen kijken mee. Speelbaar met de telefoon als controller. Zie [docs/plan-kermisknokkers.md](docs/plan-kermisknokkers.md) |
+| Krochtkruipers | 2 | **2D, samen.** Co-op tocht door een donkere krocht: kamers uit een seed (elke tocht anders), golven monsters, na elke kamer kiest ieder een verbetering, en in de laatste kamer wacht de Kelderkoning. Zes klassen met een eigen aanval en twee vaardigheden: Knekelaar (roept knekels op), Vonkenaar (vuur en ijs op afstand), Beukelaar (vlakbij, razernij), Schemerling (vloeken, betaalt met eigen leven), Mosmeester (geneest, plant hulp) en Kruitkop (hagel, vaten, lokpop). Lig je neer, dan raapt je maat je op. Kort, normaal of lang (5, 7 of 10 kamers), drie moeilijkheden |
 
 Bij alle bordspellen: beurtindicator, zet-animaties, **zet terugnemen alleen als de ander akkoord gaat**
 (tegen een bot mag het meteen), **nog een potje** (wie begint wisselt), score over alle potjes in de lobby,
@@ -174,6 +177,8 @@ tools/brawl-balance.js  Rammelrand: bots headless tegen elkaar (balans, zie docs
 docs/brawl-roster.md  Rammelrand: een vechter toevoegen (één databestand in shared/, één in public/)
 tools/duel-balance.js  Kermisknokkers: bots headless tegen elkaar, winstpercentage per knokker (--matrix per paar)
 tools/duel-browsercheck.js  Kermisknokkers: Playwright, laptop (toetsenbord) + telefoon (touch) spelen een duel
+tools/crypt-balance.js  Krochtkruipers: twee bots spelen hele runs met elk paar klassen
+tools/crypt-browsercheck.js  Krochtkruipers: Playwright, laptop + telefoon (touch) spelen samen
 deploy/            deploy.sh, pm2-config, nginx-snippet, systemd-voorbeeld
 test/              node --test
 ```

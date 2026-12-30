@@ -67,3 +67,27 @@ Bestaande berichten blijven gelijk, dus **`PROTOCOL_VERSION` blijft 17**.
 
 Routekeuze tussen kamers, meerdere bazen, elitemonsters, vallen in de vloer, meer dan twee spelers, dagelijkse seed,
 vrijspelen, schadegetallen per klap.
+
+## Wat er in v1 zit (na het bouwen)
+
+- Zes klassen, zes gewone monstersoorten en de Kelderkoning, zestien verbeteringen, drie lengtes (5, 7 of 10 kamers) en drie
+  moeilijkheden. `PROTOCOL_VERSION` is niet verhoogd: bestaande berichten zijn gelijk gebleven.
+- Gemeten (bots, headless, hele runs): 29 tot 37 monsters tegelijk, gemiddeld ± 0,01 ms per tick (uitschieter 7,5 ms),
+  snapshots gemiddeld ± 160 bytes en hoogstens 366 bytes.
+- Balans met `tools/crypt-balance.js`, runs van 7 kamers, percentage gehaald:
+
+| Klasse | makkelijk, bots easy (126 runs) | normaal, bots normal (252 runs) | zwaar, bots hard (168 runs) |
+| --- | --- | --- | --- |
+| Kruitkop | 98 % | 89 % | 46 % |
+| Beukelaar | 98 % | 80 % | 30 % |
+| Mosmeester | 100 % | 80 % | 30 % |
+| Knekelaar | 90 % | 74 % | 20 % |
+| Vonkenaar | 79 % | 74 % | 38 % |
+| Schemerling | 88 % | 70 % | 25 % |
+| Alle runs | 92 % | 78 % | 32 % |
+
+Kruitkop is de sterkste klasse in handen van bots; bots mikken perfect op afstand, dus kijk bij echte spelers opnieuw.
+
+![Een gevecht op de laptop](img/crypt-gevecht.png)
+![Hetzelfde gevecht op de telefoon](img/crypt-gevecht-telefoon.png)
+![De Kelderkoning](img/crypt-baas.png)
