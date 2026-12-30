@@ -346,6 +346,8 @@ function renderHub() {
   const lastMode = local.get('partyMode', 'free');
   const radio = modeForm.querySelector(`input[value="${CSS.escape(String(lastMode))}"]`);
   if (radio) radio.checked = true;
+  // Enter in the name field must not create a room by surprise.
+  $('#nickname').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
   modeForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const mode = new FormData(modeForm).get('party-mode') ?? 'free';

@@ -19,7 +19,9 @@ test('receipt headline: one winner, shared win, draw, empty', async () => {
   const two = receiptHeadline([{ name: 'Bo', rank: 1 }, { name: 'An', rank: 1 }, { name: 'Cas', rank: 3 }]);
   assert.deepEqual([two.text, two.winner, two.tied], ['Bo en An winnen', null, false]);
   const draw = receiptHeadline([{ name: 'Bo', rank: 1 }, { name: 'An', rank: 1 }]);
-  assert.deepEqual([draw.text, draw.tied], ['Gelijkspel', true]);
+  assert.deepEqual([draw.text, draw.tied], ['Allemaal op plek 1', true]); // also co-op (Krochtkruipers)
+  const three = receiptHeadline([{ name: 'Bo', rank: 1 }, { name: 'An', rank: 1 }, { name: 'Cas', rank: 1 }, { name: 'Dex', rank: 4 }]);
+  assert.equal(three.text, 'Bo, An en Cas winnen');
   assert.equal(receiptHeadline([]).text, '');
   assert.equal(receiptHeadline([{ name: 'Solo', rank: 1 }]).text, 'Solo wint');
 });

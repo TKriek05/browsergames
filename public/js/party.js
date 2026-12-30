@@ -6,7 +6,7 @@ import { C2S } from '../../shared/messages.js';
 import {
   PARTY_MODES, PARTY_MODE_LABELS, TOURNAMENT_LENGTHS, gameFits, votesPick, drawsPick, tallyVotes,
 } from '../../shared/party.js';
-import { h, prefersReducedMotion, confirmDialog } from './core/ui.js';
+import { h, prefersReducedMotion, confirmDialog, toast } from './core/ui.js';
 import { drawThumb } from './thumbs.js';
 import * as sfx from './core/audio.js';
 import { dotText } from './core/dots.js';
@@ -93,6 +93,8 @@ export class PartyUi {
       this.spin = null;
       sfx.play('coin');
       this.lobby.render();
+      const drawn = getGame(this.lobby.session.room?.game)?.title;
+      if (drawn) toast(`Getrokken: ${drawn}`, { type: 'ok' }); // also read out (the ticket's names are hidden)
       return;
     }
     const step = drawStepAt(this.spin.plan, t);

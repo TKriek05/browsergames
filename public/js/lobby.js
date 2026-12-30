@@ -117,9 +117,10 @@ export class Lobby {
           onclick: () => this.send(C2S.ROLE, { role: me.role === 'player' ? 'spectator' : 'player' }),
         }, me.role === 'player' ? 'Kijk alleen mee' : 'Speel mee'),
         h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'color', onclick: () => this.send(C2S.COLOR) }, 'Andere kleur'),
-        h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'rename', onclick: () => this._rename() }, 'Naam wijzigen'),
-        h('button', { class: 'btn btn--small btn--ghost', type: 'button', 'data-key': 'leave', 'data-back': 'focus', onclick: () => this.onLeave() }, icon('terug', 'icon--16'), 'Verlaat kamer')));
+        h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'rename', onclick: () => this._rename() }, 'Naam wijzigen')));
     }
+    playersPanel.append(h('div', { class: 'lobby__mine' },
+      h('button', { class: 'btn btn--small btn--ghost', type: 'button', 'data-key': 'leave', 'data-back': 'focus', onclick: () => this.onLeave() }, icon('terug', 'icon--16'), 'Verlaat kamer')));
     playersPanel.append(h('div', { class: 'reactions', role: 'group', 'aria-label': 'Snelle reacties' },
       ...REACTIONS.map((text, i) => h('button', {
         class: 'reactions__btn', type: 'button', 'data-key': `react-${i}`, 'aria-label': `Reageer: ${text}`,
@@ -196,7 +197,7 @@ export class Lobby {
         class: `btn btn--big startbalk__knop ${me.ready ? 'btn--ok' : 'btn--primary'}`, type: 'button', 'data-key': 'ready',
         'aria-pressed': String(me.ready),
         onclick: () => this.send(C2S.READY, { ready: !me.ready }),
-      }, me.ready ? [icon('vink'), 'Klaar'] : 'Ik ben klaar');
+      }, me.ready ? [icon('vink'), 'Ik ben klaar'] : 'Ik ben klaar');
     }
     let reason = check.reason;
     if (check.ok) reason = isHost ? 'Iedereen is klaar. Start maar!' : 'Wachten tot de host start…';
@@ -249,7 +250,7 @@ export class Lobby {
     if (isMe) badges.append(h('span', { class: 'badge' }, 'Jij'));
     else if (here) badges.append(h('span', { class: 'badge' }, 'Dit scherm'));
     if (isMe && this.session.pad.paired) badges.append(h('span', { class: 'badge', title: 'Telefoon gekoppeld' }, icon('telefoon', 'icon--16'), h('span', { class: 'visually-hidden' }, 'Telefoon gekoppeld')));
-    if (p.bot) badges.append(h('span', { class: 'badge' }, icon('bot', 'icon--16'), `Bot, ${BOT_LEVEL_LABELS[p.bot].toLowerCase()}`));
+    if (p.bot) badges.append(h('span', { class: 'badge' }, icon('bot', 'icon--16'), `Bot, ${BOT_LEVEL_LABELS[p.bot]?.toLowerCase() ?? ''}`));
 
     let status;
     if (!p.connected) status = h('span', { class: 'player__status player__status--away' }, 'Verbinding weg…');
