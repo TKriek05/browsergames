@@ -2,7 +2,7 @@
 // on the laptop and then only sends buttons. It never sees the game itself:
 // the server sends just game id, phase, own name and colour.
 // See docs/plan-telefooncontroller.md.
-import { C2S, S2C, ERR, ERROR_TEXT } from '../../shared/messages.js';
+import { C2S, S2C, ERR, ERROR_TEXT, BTN } from '../../shared/messages.js';
 import { getGame } from '../../shared/catalog.js';
 import { getControls, keycaps } from '../../shared/controls.js';
 import { phonePad } from '../../shared/pads.js';
@@ -213,7 +213,7 @@ function openSettings() {
     choice('Hand', settings.hand, [['right', 'Rechtshandig'], ['left', 'Linkshandig']], (v) => { settings.hand = v; }),
     choice('Knoppen', settings.size, [['S', 'Klein'], ['M', 'Normaal'], ['L', 'Groot']], (v) => { settings.size = v; }),
     pad ? h('p', { class: 'muted small' }, MODE_TEXT[pad.mode]) : null,
-    explain(info?.game),
+    explain(info?.game, pad),
     h('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, 'Klaar'));
   dialog.addEventListener('close', () => {
     saveSettings();
@@ -236,15 +236,25 @@ function closeSettings() {
   settingsDialog = null;
 }
 
-// The touch rows of the game's controls list.
-function explain(gameId) {
-  const groups = (getControls(gameId)?.groups ?? []).filter((g) => g.device === 'touch');
-  const rows = groups.flatMap((g) => g.rows);
+// What each button does. Stick games: the touch rows of the game's controls
+// list (the same buttons, shared/pads.js). Trackpad and answer games: from
+// the PADS entry itself (the game's own touch help is about its screen).
+function explain(gameId, pad) {
+  let rows = [];
+  if (pad?.mode === 'pointer') {
+    rows = pad.buttons.map((b) => (b.bit === BTN.A
+      ? [b.label, 'klikken; vasthouden en op het touchpad slepen = slepen of richten']
+      : [b.label, 'rechtermuisknop (of lang drukken op het touchpad)']));
+  } else if (pad?.mode === 'buttons') {
+    rows = [[pad.buttons.map((b) => b.label).join(' '), 'kies dat antwoord']];
+  } else {
+    const groups = (getControls(gameId)?.groups ?? []).filter((g) => g.device === 'touch');
+    rows = groups.flatMap((g) => g.rows).map((r) => [r.keys.map((k) => keycaps(k).join(' ')).join(' of '), r.text]);
+  }
   if (!rows.length) return null;
   return h('details', { class: 'pad__explain' },
     h('summary', {}, 'Wat doet welke knop?'),
-    h('ul', {}, ...rows.map((r) => h('li', {},
-      h('strong', {}, r.keys.map((k) => keycaps(k).join(' ')).join(' of ')), ` ${r.text}`))));
+    h('ul', {}, ...rows.map(([keys, text]) => h('li', {}, h('strong', {}, keys), ` ${text}`))));
 }
 
 // Haptics where the phone can (Android; iOS Safari has no vibrate).

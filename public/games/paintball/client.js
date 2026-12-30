@@ -491,7 +491,8 @@ export function createGame() {
       else if (mine && !mine.alive) hud.center('GESPETTERD!', `${killer ? `door ${killer} · ` : ''}terug over ${Math.max(1, Math.ceil(mine.respawn))}`, '#ff5c7a');
       else if (banner && t < banner.until) hud.center(banner.text, banner.sub, banner.color);
       else if (me < 0) hud.center('', 'JE KIJKT MEE');
-      if (alive && !touch && !controls.locked && !controls.lockFailed) hud.hint('Klik om te richten met de muis · Esc = muis los');
+      // No mouse hint while the phone steers (it looks around without the mouse).
+      if (alive && !touch && input.lastSource !== 'phone' && !controls.locked && !controls.lockFailed) hud.hint('Klik om te richten met de muis · Esc = muis los');
     },
 
     unmount() {
