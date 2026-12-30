@@ -38,6 +38,13 @@ export class Session {
     return this.room?.players.find((p) => p.id === this.me) ?? null;
   }
 
+  // Is this connection in the game of that START? On a shared screen the main
+  // player's START mounts every pane; a guest's own socket may still be at the
+  // end of the previous game, and its snapshots are of another game then.
+  inGame(start) {
+    return !!this.lastStart && this.lastStart.n === start.n;
+  }
+
   get isHost() {
     return !!this.room && this.room.hostId === this.me;
   }
@@ -109,7 +116,11 @@ export class Session {
       this.lastSnap = null;
       this.emit('start', msg);
     });
-    net.on(S2C.END, (msg) => this.emit('end', msg));
+    net.on(S2C.END, (msg) => {
+      this.lastStart = null; // nothing of this game may reach the next one
+      this.lastSnap = null;
+      this.emit('end', msg);
+    });
     net.on(S2C.REACT, (msg) => this.emit('react', msg));
     net.on(S2C.NOTICE, (msg) => this.emit('notice', msg));
     // Phone as controller: pairing state, QR tokens and the phone's input.

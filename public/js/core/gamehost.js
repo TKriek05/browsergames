@@ -89,14 +89,16 @@ export class GameHost {
 
     // Subscribe right away and buffer: the first snapshot can arrive while
     // the module is still loading.
+    // Only of this game: a guest's socket (splitscreen) may still be behind.
     const deliver = (snap) => {
+      if (!this.session.inGame(start)) return;
       if (this.game && this.mounted) this.game.onSnapshot(snap);
       else this.pendingSnap = snap;
     };
     this.cleanups.push(
       net.on('binary', (m) => m.type === BIN.SNAPSHOT && deliver(m)),
       net.on(S2C.SNAP, (m) => deliver(m)),
-      net.on(S2C.EVENT, (m) => this.mounted && this.game?.onEvent?.(m)),
+      net.on(S2C.EVENT, (m) => this.mounted && this.session.inGame(start) && this.game?.onEvent?.(m)),
       net.on('status', ({ status, reconnected }) => {
         if (status === 'open' && reconnected) this.game?.onReconnect?.();
       }),
@@ -109,7 +111,7 @@ export class GameHost {
 
     this.padSpec = phonePad(start.game);
     this.gpSpec = gamepadSpec(start.game);
-    this.pendingSnap = this.session.lastSnap; // a board game's state that came before this mount
+    this.pendingSnap = this.session.inGame(start) ? this.session.lastSnap : null; // a board game's state that came before this mount
     if (this.pane) this._buildPane();
     else this._buildDom(start);
     let mod;

@@ -99,8 +99,9 @@ export class SplitHost {
     this.panes.push(pane);
     this.grid.append(el);
     this._label(pane, p);
-    // Same game for everyone: the guest's own START may arrive a moment later.
-    pane.host.mount(session.lastStart?.game === start.game ? session.lastStart : start);
+    // The main player's START for everyone: the guest's own one may arrive a
+    // moment later, and what it has now can be of the previous game.
+    pane.host.mount(start);
   }
 
   // Name, colour (also as a word) and the ✕ of a guest in the pane header.

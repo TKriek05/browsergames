@@ -57,6 +57,7 @@ export class Room {
     this.emptySince = now;
 
     this.game = null;
+    this.games = 0; // games started in this room; the number goes along in START
     this.loop = new GameLoop(this);
     this.inputScratch = { seq: 0, buttons: 0, ax: 0, ay: 0, aim: 0 };
     this.roomUpdateQueued = false;
@@ -513,6 +514,7 @@ export class Room {
     if (!check.ok) return by?.conn?.error(ERR.CANNOT_START, { reason: check.reason });
 
     this.state = 'playing';
+    this.games++;
     this.lastResults = null;
     this._clearVotes(); // a fresh vote for the game after this one
     try {
@@ -530,6 +532,7 @@ export class Room {
   startPayload() {
     return {
       game: this.gameId,
+      n: this.games, // which game of this room: the panes of one screen compare it (session.inGame)
       settings: this.settings,
       tickRate: this.loop.tickRate,
       snapshotRate: this.module.realtime ? SNAPSHOT_RATE : 0,
