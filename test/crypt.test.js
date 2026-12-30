@@ -166,6 +166,16 @@ test('dodging: once per press, with a cooldown, further than walking, untouchabl
   assert.equal(g.A.hp, g.A.max - 50);
 });
 
+test('dodging: a hero whose inputs stop mid-dodge does not stay untouchable', () => {
+  const g = makeGame().fight();
+  g.run(1, { ax: 1, buttons: BTN.Y });
+  assert.ok(g.A.s.dash > 0);
+  g.run(12, null, {}); // a hidden tab: nothing comes from A
+  assert.equal(g.A.s.dash, 0);
+  g.game.hurtHero(g.A, 50);
+  assert.equal(g.A.hp, g.A.max - 50);
+});
+
 test('prediction: your own hero is exactly where the server puts it, also with a delay', () => {
   const g = makeGame().fight();
   const pred = new Predictor({ create: createRunner, copy: copyRunner, step: (s, inp) => stepRunner(s, inp.ax, inp.ay, inp.buttons, g.game.map.tiles) });
