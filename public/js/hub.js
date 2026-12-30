@@ -418,6 +418,7 @@ function showInvite(code) {
 // ---------------------------------------------------------------------------
 drawLogo();
 renderHub();
+stats.pageLoaded();
 createGamepadNav({ host: gameHost, overlay, sfx });
 
 const params = new URLSearchParams(location.search);

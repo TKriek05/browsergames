@@ -75,13 +75,16 @@ const escapeAttr = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 // The Umami script tag that replaces <!--umami--> in index.html, or nothing.
 // External script only (no inline code), so the CSP stays strict. Search and
 // hash are stripped from every URL Umami sends: ?room= holds the room code.
+// Automatic page views are off: stats.js sends virtual ones ('/', '/lobby',
+// '/spel/<id>') itself, so a page is never counted twice and the real URL
+// never leaves the page.
 export function umamiTag(config) {
   const u = config.umami;
   if (!u) return '';
   const attrs = {
     src: u.script,
     'data-website-id': u.websiteId,
-    'data-auto-track': 'true',
+    'data-auto-track': 'false',
     'data-do-not-track': 'true',
     'data-exclude-search': 'true',
     'data-exclude-hash': 'true',
