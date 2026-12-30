@@ -509,6 +509,7 @@ const entries = [
           { value: 'daken', label: 'Dakenrace' },
           { value: 'kermis', label: 'Kermiskolder' },
           { value: 'woestijn', label: 'Zandstormwoestijn' },
+          { value: 'koraal', label: 'Koraalkloof' },
         ],
         default: 'tour',
       },
