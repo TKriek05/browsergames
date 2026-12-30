@@ -1,6 +1,7 @@
 # Plan: splitscreen met meerdere telefoons aan één apparaat
 
-Status: **ontwerp** (2026-12-30), nog niets gebouwd.
+Status: **MVP gebouwd** (2026-12-30): raster met 2–4 spelers op één scherm, telefoon of controller per speler.
+Fase 2 en 3 zijn nog ontwerp. Wat er gebouwd is en waar het afwijkt van het ontwerp: §7.
 
 Wens van Timon: *"Ik zou graag met meerdere telefoons kunnen koppelen aan één apparaat, dat je bijvoorbeeld 2, 3 of 4
 spelers hebt. Dat je splitscreen kan."*
@@ -238,7 +239,7 @@ invoer in het vak, of op de telefoon later). Kleur via het bestaande `_freeColor
 
 ## 4. Protocol en server
 
-### 4.1 Berichten (`PROTOCOL_VERSION` 18 → 19)
+### 4.1 Berichten (`PROTOCOL_VERSION` → 20)
 
 - `C2S.LOCAL_TOKEN {}` → `S2C.LOCAL_TOKEN { token, ttl }`. In `LOBBY_TYPES`, alleen van een niet-gast, alleen in de
   lobby (MVP), alleen als er plek is.
@@ -413,3 +414,52 @@ tijdens een spel (instromen als toeschouwer).
    (`Input` kent gamepads al) en voor splitscreen op een tv zijn controllers vaak al in huis.
 5. **Gasten toevoegen alleen in de lobby, of ook tijdens een spel?** Aanbeveling: **alleen in de lobby** voor de MVP
    (zoals de koppel-QR van de telefooncontroller). Instromen tijdens een spel als toeschouwer komt in fase 2.
+
+---
+
+## 7. Gebouwd (MVP, december 2026)
+
+Timon keurde alle aanbevelingen uit §6.4 goed: lokale spelers tellen volledig mee in de 6; `split: false` start niet met
+2+ groepsleden op een zitplek (wel meekijken) en wordt overgeslagen bij willekeurig/toernooi (en bij stemmen); raster
+ook voor de games met één gedeeld veld; gasten mogen een gamepad gebruiken; gasten toevoegen alleen in de lobby.
+
+| Stap | Wat | Waar |
+|---|---|---|
+| 1 Server | `LocalTokens`, `JOIN { local }`, `player.group`, gasten mee bij vertrek/time-out/kick van de hoofdspeler, nooit host, `LOCAL_REMOVE`, max. 4 per scherm, `catalog.split` + `checkCanStart`, `drawGame({ shared })`, `PROTOCOL_VERSION` 20 | `server/local.js`, `server/room-local.js`, `rooms.js`, `room.js`, `shared/catalog.js`, `shared/lobbyrules.js`, `shared/party.js` |
+| 2 Client-basis | `LocalParty` (extra sessies, `localSeats`, 'klaar' volgt de hoofdspeler, controller per gast), `Input`-bronnen, `Gamepads({ accept })`, `createTicker`, geluid ontdubbelen, muziek één keer, unieke id's koppelblok/📱 | `public/js/local-party.js`, `core/session.js`, `core/input.js`, `core/gamepad.js`, `core/loop.js`, `core/audio.js`, `core/gamehost.js` |
+| 3 Splitscreen | `SplitHost`: één HUD-balk, raster (`split-layout.js`), vakken met rand in spelerkleur, naam + kleur als woord, 📱 en ✕ per vak, `?split-debug`; lobbyblok "Spelers op dit scherm" | `public/js/split-host.js`, `split-layout.js`, `local-lobby.js`, `css/split.css` |
+| 4 Controle | `botclients.js --local N`, `tools/split-browsercheck.js`, screenshots `docs/img/split-*.png` | `tools/` |
+
+**Afwijkingen en keuzes tijdens het bouwen**
+
+- `PROTOCOL_VERSION` werd 20 (main stond al op 19).
+- Alleen gasten hebben `group` in de room-state; de hoofdspeler herken je aan gasten met zijn id.
+- Gasten volgen 'klaar' van de hoofdspeler (host = altijd klaar). Zo hoeft niemand per vak op Klaar te drukken.
+- Een gast maakt geen eigen toast/statistiek; alleen de `Session` van de pagina meldt iets aan `stats.js` (`lokaal` bij `game_start`).
+- Een fout local-token geeft dezelfde `LOCAL_EXPIRED` of de kamercode nu bestaat of niet (geen raadkanaal), en telt als strike.
+- Audit module-brede staat in de 12 MVP-games: niets gevonden dat twee instanties mengt (caches en scratch binnen één
+  aanroep). Bekende kleine punten: Kermisknokkers, Rammelrand en Krochtkruipers zoeken hun touchlaag via
+  `closest('.view--game')` (in splitscreen zijn er geen touchknoppen per vak, dus geen probleem) en een paar games laten op
+  `window`-`pointerup` hun muisknop los (alleen merkbaar bij muis + touch tegelijk).
+- Budget per vak (§5.4): schaduwkaart 1024² en 3D-resolutie max. 1,5 × devicePixelRatio. Deeltjes ×0,5 en dynamische
+  resolutie zijn **niet** gebouwd: eerst meten op een echte laptop.
+- Bij 3 spelers blijft het vierde vak leeg (geen overzichtsvak).
+- De pane-kop is 28 px; tekst in de HUD van een klein vak schaalt met het canvas (niet apart begrensd).
+
+**Gemeten (headless Chromium met software-3D, dus alleen werking)**
+
+- `node tools/split-browsercheck.js`: Kart (3), Rammelrand (3), Kermisknokkers (2), Tuimelrace (3): toevoegen, koppelen,
+  herladen in de lobby (iedereen terug op dezelfde plek), starten, elke telefoon geeft invoer voor alleen zijn eigen speler
+  en die beweegt (gecontroleerd op de server), ✕ van een gast laat een bot overnemen, verlaten neemt het hele scherm mee,
+  geen consolefouten, geen token in een adres.
+- `botclients.js --local 3 --pad --chaos` (2 schermen × 3 spelers, elk een nep-telefoon): geen mislukte toevoegingen,
+  reconnects of onverwachte sluitingen; gasten die tijdens een spel terug willen krijgen `LOCAL_FULL` (zoals bedoeld).
+  Downlink per verbinding ≈ 2,6 kB/s in Neon Tikkertje.
+
+**Alleen op een echte laptop/tv/telefoon te meten**
+
+- Framerate met 2 en 4 vakken in Turbo Kart GP en Tuimelrace (doel 60 / ≥ 45 fps op Intel Iris Xe), met `?split-debug`.
+- GPU-geheugen met 4 renderers, gedrag in een tv-browser of Chromecast-tab.
+- Latency en jitter met 3–4 telefoons op één wifi.
+- Controllers: volgorde en "druk op een knop" in Chrome, Firefox en Safari; trillen per controller.
+- Leesbaarheid van de HUD in een vak van een kwart scherm op een tv op afstand.

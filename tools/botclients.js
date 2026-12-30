@@ -12,6 +12,7 @@
 //   node tools/botclients.js --game dogfight --clients 2 --bots hard --fire   # fill every empty seat with hard bots, press fire/action buttons
 //   node tools/botclients.js --game brawl --clients 6 --set mode=tijd,duration=120 --duration 70   # with game settings
 //   node tools/botclients.js --pad --chaos         # every client pairs a fake phone controller (with --chaos: phones drop and resume too)
+//   node tools/botclients.js --local 3 --pad --chaos   # splitscreen: every client is a screen with 3 players (2 screens by default)
 //   node tools/botclients.js --url wss://games.tkriek.dev/ws --origin https://games.tkriek.dev
 import WebSocket from 'ws';
 import { PROTOCOL_VERSION } from '../shared/constants.js';
@@ -28,7 +29,9 @@ const args = Object.fromEntries(
 );
 const URL_ = args.url ?? 'ws://localhost:3000/ws';
 const ORIGIN = args.origin ?? URL_.replace(/^ws/, 'http').replace(/\/ws$/, '');
-const CLIENTS = Number(args.clients ?? 6);
+// --local N: every client is a screen with N players (the client + N-1 local guests, docs/plan-splitscreen.md).
+const LOCAL = Math.max(1, Math.min(4, Number(args.local === true ? 2 : args.local ?? 1)));
+const CLIENTS = Number(args.clients ?? (LOCAL > 1 ? Math.max(1, Math.floor(6 / LOCAL)) : 6));
 const ROOMS = Number(args.rooms ?? 1);
 const GAME = args.game ?? 'tag';
 const DURATION_S = Number(args.duration ?? 20);
@@ -56,7 +59,8 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const stats = {
   snapshots: 0, jsonMsgs: 0, bytes: 0, reconnectsOk: 0, reconnectsFailed: 0, hostMigrations: 0,
   junkSent: 0, fullRejected: 0,
-  pad: { paired: 0, failed: 0, out: 0, resumed: 0, resumeFailed: 0, ended: 0 }, unexpectedCloses: 0, errors: {}, partyGames: {},
+  pad: { paired: 0, failed: 0, out: 0, resumed: 0, resumeFailed: 0, ended: 0 },
+  local: { added: 0, failed: 0, left: 0, refusedInGame: 0, groupLeft: 0, mainLeaves: 0 }, unexpectedCloses: 0, errors: {}, partyGames: {},
   snapBytes: { n: 0, total: 0, min: Infinity, max: 0, sizes: new Map() }, // binary snapshots (incl. 14-byte header)
 };
 
@@ -132,7 +136,15 @@ class BotClient {
         this.code = msg.room.code;
         this.room = msg.room;
         break;
-      case S2C.ROOM: if (msg.room) this.room = msg.room; break;
+      case S2C.ROOM:
+        if (msg.room) this.room = msg.room;
+        else if (this.main && this.me) {
+          // A local guest: its main player left or removed it.
+          this.me = null;
+          this.playing = false;
+          stats.local.groupLeft++;
+        }
+        break;
       case S2C.START:
         this.playing = true;
         this.lastSnapAt = 0;
@@ -240,6 +252,7 @@ async function runRoom(index) {
     }
   }
   const code = clients[0].code ?? JOIN_CODE;
+  if (LOCAL > 1) for (const main of [...clients]) clients.push(...(await addGuests(main, LOCAL - 1)));
   log(`room ${code}: ${clients.filter((c) => c.me).length} clients joined`);
 
   if (SETTINGS && !JOIN_CODE) host.send(C2S.SETTINGS, { settings: SETTINGS });
@@ -267,6 +280,74 @@ async function runRoom(index) {
   if (chaosTimer) clearInterval(chaosTimer);
   if (partyTimer) clearInterval(partyTimer);
   return [...clients, ...phones];
+}
+
+// --- Splitscreen: local guests of a screen ----------------------------------------------
+async function addGuest(main, guest) {
+  main.send(C2S.LOCAL_TOKEN);
+  const answer = await main.waitFor((m) => m.t === S2C.LOCAL_TOKEN || (m.t === S2C.ERROR && m.code === ERR.LOCAL_FULL));
+  if (answer.t !== S2C.LOCAL_TOKEN) throw Object.assign(new Error(answer.code), { code: answer.code });
+  guest.send(C2S.JOIN, { code: main.code, name: guest.name, local: answer.token });
+  const msg = await guest.waitFor((m) => m.t === S2C.JOINED || m.t === S2C.ERROR);
+  if (msg.t !== S2C.JOINED) throw Object.assign(new Error(msg.code), { code: msg.code });
+  guest.send(C2S.READY, { ready: true });
+}
+
+async function addGuests(main, n) {
+  const guests = [];
+  for (let i = 0; i < n; i++) {
+    const g = new BotClient(`${main.name}-gast${i + 2}`);
+    g.main = main;
+    await g.connect();
+    try {
+      await addGuest(main, g);
+      stats.local.added++;
+    } catch (err) {
+      stats.local.failed++;
+      log(`${g.name}: adding failed`, err.message);
+    }
+    guests.push(g);
+  }
+  main.guests = guests;
+  return guests;
+}
+
+// A guest leaves and comes back (only possible in the lobby), or a main
+// player that is not the host leaves mid-game and comes back with its guests.
+async function localChaos(clients, code) {
+  const mains = clients.filter((c) => c.guests && c.me && c.ws?.readyState === WebSocket.OPEN);
+  const main = mains[Math.floor(Math.random() * mains.length)];
+  if (!main) return;
+  const guest = main.guests.find((g) => g.me && g.ws?.readyState === WebSocket.OPEN);
+  if (Math.random() < 0.6 && guest) {
+    guest.send(C2S.LEAVE);
+    guest.me = null;
+    guest.playing = false;
+    stats.local.left++;
+    await sleep(300);
+  } else if (!main.isHost) {
+    main.send(C2S.LEAVE);
+    main.me = null;
+    main.playing = false;
+    stats.local.mainLeaves++;
+    await sleep(300);
+    main.send(C2S.JOIN, { code, name: main.name });
+    await main.waitFor((m) => m.t === S2C.JOINED || m.t === S2C.ERROR).catch(() => null);
+  }
+  // Guests without a seat come back: refused during a game, fine in the lobby.
+  for (const g of main.guests) {
+    if (g.me || !main.me || g.ws?.readyState !== WebSocket.OPEN) continue;
+    try {
+      await addGuest(main, g);
+      stats.local.added++;
+    } catch (err) {
+      if (err.code === ERR.LOCAL_FULL) stats.local.refusedInGame++;
+      else {
+        stats.local.failed++;
+        log(`${g.name}: coming back failed`, err.message);
+      }
+    }
+  }
 }
 
 // --- Phone as controller: one fake phone per client ---------------------------------------
@@ -326,7 +407,9 @@ function partyStep(clients) {
 async function chaos(clients, code, phones = []) {
   const actions = ['drop', 'drop', 'hostLeave', 'junk', 'overfill'];
   if (phones.length) actions.push('padDrop', 'padJunk');
+  if (LOCAL > 1) actions.push('local', 'local');
   const action = actions[Math.floor(Math.random() * actions.length)];
+  if (action === 'local') return localChaos(clients, code);
   if (action === 'padDrop' || action === 'padJunk') return padChaos(action, phones);
   const live = clients.filter((c) => c.ws?.readyState === WebSocket.OPEN && c.me);
   if (!live.length) return;
@@ -445,6 +528,7 @@ const summary = {
   }),
   ...(PARTY && { partyGames: stats.partyGames }),
   ...(PAD && { pad: stats.pad }),
+  ...(LOCAL > 1 && { local: stats.local }),
   snapshotBytes: stats.snapBytes.n ? {
     avg: +(stats.snapBytes.total / stats.snapBytes.n).toFixed(1), min: stats.snapBytes.min, max: stats.snapBytes.max,
     common: [...stats.snapBytes.sizes].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([len, n]) => `${len}B×${n}`),
@@ -456,5 +540,6 @@ console.log('\nResultaat:', JSON.stringify(summary, null, 2));
 for (const c of all) c.close();
 
 const padOk = !PAD || (stats.pad.paired > 0 && stats.pad.out > 0 && stats.pad.failed === 0);
-const ok = !JOIN_CODE ? withSnaps.length > 0 && stats.reconnectsFailed === 0 && stats.unexpectedCloses === 0 && padOk : true;
+const localOk = LOCAL === 1 || (stats.local.added > 0 && stats.local.failed === 0);
+const ok = !JOIN_CODE ? withSnaps.length > 0 && stats.reconnectsFailed === 0 && stats.unexpectedCloses === 0 && padOk && localOk : true;
 setTimeout(() => process.exit(ok ? 0 : 1), 300);

@@ -75,6 +75,29 @@ Je speelt op de laptop en je telefoon is de besturing (zie [docs/plan-telefoonco
 
 ![Telefoon als controller: de knoppen van Turbo Kart GP](docs/img/pad-telefoon-knoppen.png)
 
+### Splitscreen: meer spelers op één scherm
+
+Met 2 tot 4 mensen voor één laptop of tv, elk met een eigen telefoon of controller (zie
+[docs/plan-splitscreen.md](docs/plan-splitscreen.md)). Elke speler is een gewone speler in de kamer met een eigen
+verbinding; het scherm wordt verdeeld in vakken.
+
+1. Maak of join een kamer zoals altijd. In de lobby staat **Spelers op dit scherm** met de knop
+   **👥 Speler toevoegen op dit scherm** (alleen in de lobby, max. 4 per scherm; ze tellen mee in de 6 van de kamer).
+2. Elke nieuwe speler krijgt meteen een eigen gele koppel-QR: scan met de telefoon van die speler. Of klik
+   **🎮 Controller** en druk op een knop van de controller voor die speler. Het toetsenbord blijft van speler 1.
+3. Start: elk vak heeft een gekleurde rand met naam en kleur, een eigen 📱 en (voor extra spelers) ✕ om te stoppen.
+   Herladen in de lobby of tijdens het spel brengt iedereen terug op zijn plek.
+4. Spellen met geheime informatie (Zeeslag, Pesten, Verstoppertje, Quizkoorts) starten niet met twee of meer spelers van
+   één scherm op een plek; meekijken mag. Bij willekeurig en toernooi worden ze dan overgeslagen.
+5. Automatisch: `node tools/split-browsercheck.js [--shots docs/img]` (laptop-page + 2–3 telefoon-pages: Kart, Rammelrand,
+   Kermisknokkers, Tuimelrace) en `node tools/botclients.js --local 3 --pad --chaos`. Met `?split-debug` in de URL toont elk
+   vak zijn frametijd.
+
+Per scherm: 4 spelers + 4 telefoons = 8 verbindingen; `MAX_CONN_PER_IP` (24) houdt twee volle schermen plus gasten in
+één huis aan.
+
+![Splitscreen: Turbo Kart GP met drie spelers op één scherm](docs/img/split-kartrace-3.png)
+
 Veel kamers vanaf één IP? Start de server dan met ruimere limieten:
 `MAX_CONN_PER_IP=500 MAX_ROOMS_PER_IP=100 ROOMS_PER_MINUTE=500 CONNECTS_PER_MINUTE=2000 npm start`.
 
