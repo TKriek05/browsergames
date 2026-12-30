@@ -243,7 +243,7 @@ EOF
   # --- 8. Vhost snippet --------------------------------------------------------------------------
   local snippet="$HOME/arcade-vhost-snippet.conf"
   if [ -f deploy/nginx-snippet.conf ]; then
-    sed "s/games\.tkriek\.dev/$DOMAIN/g" deploy/nginx-snippet.conf > "$snippet"
+    sed "s/games\.kriekies\.online/$DOMAIN/g" deploy/nginx-snippet.conf > "$snippet"
     ok "Vhost-snippet klaargezet: $snippet"
   fi
 
