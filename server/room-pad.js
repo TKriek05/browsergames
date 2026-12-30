@@ -72,6 +72,7 @@ export const padMethods = {
     conn.pad = { room: this, player };
     conn.send(S2C.PAD_OK, { ...info, resume });
     this._padState(player, replaced);
+    this.markDirty(); // the number of phones in publicState()
     this.touch();
     this.log.info('pad paired', { room: this.code, player: player.id, resume: !!viaResume, ip: logIp(conn.ip) });
   },
@@ -120,6 +121,7 @@ export const padMethods = {
     this.pads.dropResume(pad.resumeHash);
     if (pad.conn) this._closePad(pad.conn, reason);
     this._padState(player);
+    this.markDirty();
     this.log.info('pad ended', { room: this.code, player: player.id, reason });
   },
 

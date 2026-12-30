@@ -615,6 +615,7 @@ export class Room {
       hostId: this.hostId,
       settings: this.settings,
       results: this.lastResults,
+      phones: this.players.filter((p) => p.pad).length, // paired phones, only the number
       party: {
         mode: this.party.mode,
         order: this.party.order,
