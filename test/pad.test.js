@@ -376,6 +376,21 @@ test('the phone is closed on leave, kick, bot takeover and a closed room', async
   }
 });
 
+test('a spectator in a running game gets the phase "watching"', async () => {
+  const server = await startTestServer();
+  try {
+    const laptop = await createRoom(server, 'Speler', 'kartrace');
+    laptop.send('start');
+    await laptop.waitType('start');
+    const viewer = await joinRoom(server, laptop.code, 'Kijker');
+    const phone = await pair(server, viewer);
+    assert.equal(phone.answer.phase, 'watching');
+    for (const c of [laptop, viewer, phone]) c.close();
+  } finally {
+    await server.close();
+  }
+});
+
 test('the phone never gets snapshots, events or room state', async () => {
   const server = await startTestServer();
   try {

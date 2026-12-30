@@ -108,7 +108,7 @@ Waarom zo, en niet de server de telefoon-input in de `InputQueue` laten zetten:
 Alleen wat de knoppenpagina nodig heeft, nooit spelinhoud:
 
 - `S2C.PAD_OK { resume, game, phase, name, color }` bij koppelen en `S2C.PAD_INFO { game, phase, name, color }` bij
-  elke wijziging (andere game in de party-lobby, start, einde, naam/kleur). `phase` = `lobby` | `playing`.
+  elke wijziging (andere game in de party-lobby, start, einde, naam/kleur). `phase` = `lobby` | `playing` | `watching` (toeschouwer in een lopend spel).
 - De knopindeling haalt de telefoon zelf uit `shared/pads.js` met de game-id (zie §3): de server stuurt geen layout.
 - Geen snapshots, geen events, geen room-state, geen andere spelers, geen kamercode, geen seat-token. Daarmee kan
   Verstoppertje of Zeeslag niets verklappen via de telefoon. `PAD_INFO` gaat via een aparte methode

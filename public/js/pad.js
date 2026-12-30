@@ -33,7 +33,7 @@ if (location.hash) history.replaceState(null, '', location.pathname);
 
 const net = new Net();
 const sender = createPadSender(net);
-let info = null; // { game, phase, name, color }
+let info = null; // { game, phase: 'lobby' | 'playing' | 'watching', name, color }
 let controls = null;
 let ended = false;
 let lost = false;
@@ -138,6 +138,12 @@ function render() {
   } else if (lost) {
     screen = 'waiting';
     root.append(h('p', { class: 'pad__message' }, 'Verbinding kwijt. Opnieuw verbinden…'));
+  } else if (info.phase === 'watching') {
+    screen = 'watching';
+    root.append(h('div', { class: 'pad__message' },
+      h('p', { class: 'pad__big' }, 'Je kijkt mee: kijk naar het scherm'),
+      h('p', { class: 'muted' }, game?.title ?? ''),
+      h('p', { class: 'muted small' }, 'Doe je het volgende potje mee, dan verschijnen hier je knoppen.')));
   } else if (info.phase !== 'playing') {
     screen = 'lobby';
     root.append(h('div', { class: 'pad__message' },

@@ -26,7 +26,7 @@ export const padMethods = {
   padInfo(player) {
     return {
       game: this.gameId,
-      phase: this.state === 'playing' && player.role === 'player' ? 'playing' : 'lobby',
+      phase: this.state !== 'playing' ? 'lobby' : player.role === 'player' ? 'playing' : 'watching',
       name: player.name,
       color: player.color,
     };
