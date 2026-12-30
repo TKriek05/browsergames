@@ -5,7 +5,7 @@
 import { BTN } from '../../../shared/messages.js';
 import { INTERP_DELAY_MS } from '../../../shared/constants.js';
 import { DUEL, ACT, DUEL_FLAG, FIGHTERS, viewTimeToAim } from '../../../shared/games/duel.js';
-import { createFighter, copyFighter, stepFighter, STATE_KEYS } from '../../../shared/physics/duel.js';
+import { createFighter, copyFighter, stepFighter, specialReady, STATE_KEYS } from '../../../shared/physics/duel.js';
 import { PADS } from '../../../shared/pads.js';
 import { createArcadeCore, ARCADE_PHASE } from '../common/arcade.js';
 import { Predictor } from '../../js/core/predict.js';
@@ -53,13 +53,16 @@ export function decode(r, time) {
     e.act = af & 127; e.face = af & 128 ? 1 : -1;
     e.t = r.u8(); e.stun = r.u8(); e.prev = r.u8(); e.hb = r.u8(); e.hbt = r.u8();
     e.hit = r.u8(); e.ch = r.u8(); e.sl = r.u8(); e.cd = r.u16(); e.once = r.u8();
+    e.sh = 0;
     e.picked = (e.flags & DUEL_FLAG.PICKED) !== 0;
     e.fighter = Math.min(e.fighter, FIGHTERS.length - 1);
     s.ents.push(e);
   }
   const m = r.u8();
   for (let i = 0; i < m; i++) {
-    s.shots.push({ id: r.u8(), slot: r.u8(), kind: r.u8(), x: r.i16() * S16, y: r.i16() * S16, vx: r.i16() * S16, vy: r.i16() * S16 });
+    const p = { id: r.u8(), slot: r.u8(), kind: r.u8(), x: r.i16() * S16, y: r.i16() * S16, vx: r.i16() * S16, vy: r.i16() * S16 };
+    s.shots.push(p);
+    for (const e of s.ents) if (e.slot === p.slot) e.sh = 1;
   }
   return s;
 }
@@ -421,12 +424,12 @@ export function createGame() {
         drawBanner(ctx, view.width, view.height, banner.text, banner.sub, banner.color);
       }
       if (me < 0) drawHint(ctx, view.width, view.height, 'JE KIJKT MEE');
-      else if (L.phase === ARCADE_PHASE.PLAY && predictor.ready && predictor.state.cd > 0) {
+      else if (L.phase === ARCADE_PHASE.PLAY && predictor.ready && !specialReady(predictor.state)) {
         const F = FIGHTERS[myFighter];
         const k = 1 - predictor.state.cd / F.special.cd;
         ctx.fillStyle = 'rgba(20, 12, 30, 0.6)';
         ctx.fillRect(view.width / 2 - 30, view.height - 9, 60, 4);
-        ctx.fillStyle = '#ffd23e';
+        ctx.fillStyle = predictor.state.cd > 0 ? '#ffd23e' : '#a58a4a'; // dim: cooled down, but the own shot still flies
         ctx.fillRect(view.width / 2 - 30, view.height - 9, 60 * k, 4);
       }
     },

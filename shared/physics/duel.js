@@ -26,13 +26,15 @@ const BUTTONS = BTN.A | BTN.B | BTN.X | BTN.Y | BTN.L;
 export const q = (v) => Math.fround(Math.round(v * 256) / 256) + 0; // + 0: never -0
 const LIM = q(DUEL.WALL - DUEL.HW);
 
+// sh = 1 while an own shot flies (no second one until then). Not a field on the
+// wire: the client reads it from the shots in the same snapshot.
 export function createFighter() {
-  return { x: 0, y: 0, vx: 0, vy: 0, face: 1, act: ACT.IDLE, t: 0, stun: 0, prev: 0, hb: 0, hbt: 0, hit: 0, ch: 0, sl: 0, cd: 0, once: 0 };
+  return { x: 0, y: 0, vx: 0, vy: 0, face: 1, act: ACT.IDLE, t: 0, stun: 0, prev: 0, hb: 0, hbt: 0, hit: 0, ch: 0, sl: 0, cd: 0, once: 0, sh: 0 };
 }
 export const STATE_KEYS = Object.keys(createFighter());
 export function copyFighter(d, s) {
   d.x = s.x; d.y = s.y; d.vx = s.vx; d.vy = s.vy; d.face = s.face; d.act = s.act; d.t = s.t; d.stun = s.stun;
-  d.prev = s.prev; d.hb = s.hb; d.hbt = s.hbt; d.hit = s.hit; d.ch = s.ch; d.sl = s.sl; d.cd = s.cd; d.once = s.once;
+  d.prev = s.prev; d.hb = s.hb; d.hbt = s.hbt; d.hit = s.hit; d.ch = s.ch; d.sl = s.sl; d.cd = s.cd; d.once = s.once; d.sh = s.sh;
 }
 
 export function placeFighter(s, x, face) {
@@ -93,6 +95,9 @@ function startAttack(s, act) {
   s.hb = s.hbt = 0;
 }
 
+// The special can start: cooled down, and no own shot in the air.
+export const specialReady = (s) => s.cd === 0 && !s.sh;
+
 function startSpecial(s, F) {
   startAttack(s, ACT.SPEC);
   s.cd = F.special.cd;
@@ -104,7 +109,7 @@ function startSpecial(s, F) {
 function neutral(s, F, side, down, up, block, ox) {
   if (ox !== s.x) s.face = ox > s.x ? 1 : -1;
   const slow = s.sl > 0 ? DUEL.SLOW_MUL : 1;
-  if (s.hb === PRESS.SPECIAL && s.cd === 0) return startSpecial(s, F);
+  if (s.hb === PRESS.SPECIAL && specialReady(s)) return startSpecial(s, F);
   if (s.hb === PRESS.LIGHT || s.hb === PRESS.HEAVY) {
     const heavy = s.hb === PRESS.HEAVY;
     startAttack(s, down ? (heavy ? ACT.CHP : ACT.CLP) : heavy ? ACT.HP : ACT.LP);
@@ -138,12 +143,13 @@ function attacking(s, F, side, down, ox) {
   const act = s.act;
   if (s.hit && (act === ACT.LP || act === ACT.CLP) && s.hb !== PRESS.NONE) {
     const m = F.moves[act];
-    if (s.hb === PRESS.SPECIAL && s.cd === 0) return startSpecial(s, F);
+    if (s.hb === PRESS.SPECIAL && specialReady(s)) return startSpecial(s, F);
     if (s.hb === PRESS.HEAVY) return startAttack(s, down ? ACT.CHP : ACT.HP);
     if (s.hb === PRESS.LIGHT && s.t >= m.s + m.a) return startAttack(s, down ? ACT.CLP : ACT.LP);
   }
   if (act === ACT.SPEC) {
     const sp = F.special;
+    if (sp.kind === 'shot' && s.t === sp.s) s.sh = 1; // the server lets it fly (_spawnShot)
     if (sp.kind === 'rush') s.vx = s.t >= sp.s && s.t < sp.s + sp.a ? q(s.face * sp.vx) : 0;
     else if (sp.kind === 'rise' && s.t === sp.s) {
       s.vy = q(sp.vy);

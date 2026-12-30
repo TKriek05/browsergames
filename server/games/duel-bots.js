@@ -5,6 +5,7 @@
 // in this game, so the bot reads the state directly.
 import { BTN } from '../../shared/messages.js';
 import { DUEL, ACT, FIGHTERS, isAttack, isNeutral } from '../../shared/games/duel.js';
+import { specialReady } from '../../shared/physics/duel.js';
 
 const LEVELS = {
   easy: { react: 13, block: 0.25, anti: 0.15, combo: 0.15, act: 0.08, idle: 0.04 },
@@ -76,7 +77,7 @@ export function stepDuelBot(e, game, rng) {
   const dx = seen.x - s.x;
   const dir = dx >= 0 ? 1 : -1;
   const dist = Math.abs(dx);
-  const ready = s.cd === 0;
+  const ready = specialReady(s);
 
   // A charging hammer: let go once the other one is in reach (or it is full).
   if (s.act === ACT.SPEC && sp.kind === 'charge' && s.t === 0) {

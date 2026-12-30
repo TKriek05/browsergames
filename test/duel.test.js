@@ -241,6 +241,28 @@ test('Vonk: a rocket coming down on someone can be blocked at every distance', (
   }
 });
 
+test('one shot at a time: the special waits (without a cooldown) while the own shot still flies', () => {
+  for (const id of ['suus', 'ringo', 'vonk']) {
+    const { special } = FIGHTERS[idx(id)];
+    const g = makeGame(id, 'kees', { gap: 16 }); // far away: the shot flies its whole life
+    let started = 0;
+    let last = ACT.IDLE;
+    g.run(400, (i) => {
+      const { act, t } = g.A.s;
+      if (act === ACT.SPEC && (last !== ACT.SPEC || t === 0)) {
+        started++;
+        assert.equal(g.game.shots.length, 0, `${id}: starts only without a shot in the air`);
+      }
+      last = act;
+      return [[0, 0, i % 2 ? BTN.L : 0], [0, 0, 0]]; // mashing the button
+    });
+    const shots = g.events.filter((e) => e.e === 'shot').length;
+    assert.ok(started >= 3, `${id}: ${started} specials`);
+    assert.ok(started - shots <= 1, `${id}: every special shoots (${started} specials, ${shots} shots)`);
+    assert.ok(special.cd > 0);
+  }
+});
+
 test('bodies do not overlap on the ground', () => {
   const g = makeGame('ringo', 'kees', { gap: 2 });
   g.run(40, [[1, 0, 0], [-1, 0, 0]]);
@@ -460,6 +482,7 @@ test('prediction: the client predicts exactly what the server does', () => {
   add(20, 0, 0, BTN.A); add(30, 0, 0, BTN.B); add(20, 0, 1, BTN.A); add(35, 0, 1, BTN.B);
   add(4, 0, 0, BTN.X); add(26, 0, 0, BTN.A); add(4, 0, 0, BTN.X); add(26, 0, 0, BTN.B);
   add(15, 0, 0, BTN.Y, true); add(15, 0, 1, BTN.Y, true); add(50, 0, 0, BTN.L, true); add(40, 0, 0);
+  for (let i = 0; i < 12; i++) add(7, 0, 0, BTN.L); // mashing the special, also while an own shot flies
   for (const F of FIGHTERS) {
     const g = makeGame(F.id, 'ringo');
     placeFighter(g.A.s, -5, 1);

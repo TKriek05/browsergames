@@ -260,6 +260,7 @@ class DuelGame extends ArcadeGame {
   //   u8 n × [u8 slot, u8 flags, u16 ack, u8 fighter, u8 wins, u8 hp, u8 combo,
   //           i16 x, y, vx, vy (×256), u8 act | face << 7, u8 t, u8 stun, u8 prev, u8 hb, u8 hbt,
   //           u8 hit, u8 ch, u8 sl, u16 cd, u8 once]
+  //   (s.sh is not sent: it follows from the shots below)
   //   u8 m × [u8 id, u8 slot, u8 kind, i16 x, y, vx, vy (×256)]
   snapshot(w) {
     this.writePhase(w);

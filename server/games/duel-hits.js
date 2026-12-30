@@ -197,6 +197,9 @@ export const hitMethods = {
     let n = 0;
     for (const p of this.shots) if (p.life > 0) this.shots[n++] = p;
     this.shots.length = n;
+    // Whose shot still flies? They wait with their next one.
+    for (const e of this.ents) e.s.sh = 0;
+    for (const p of this.shots) p.owner.s.sh = 1;
   },
 
   // A firework bursts: everything within its radius is hit. dir = the flying
