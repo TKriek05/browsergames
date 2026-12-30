@@ -282,3 +282,35 @@ test('no endless combo in the corner: mashing light punches lets the defender go
     }
   }
 });
+
+test('fair trades: two blows on the same tick both land, whichever slot', () => {
+  const g = makeGame('ringo', 'ringo');
+  g.run(12, (i) => [[0, 0, i === 0 ? BTN.A : 0], [0, 0, i === 0 ? BTN.A : 0]]);
+  assert.equal(g.A.hp, 95);
+  assert.equal(g.B.hp, 95);
+});
+
+test('fair blocks: a block that starts on the tick the blow lands counts for both slots', () => {
+  const active = FIGHTERS[idx('ringo')].moves[ACT.LP].s;
+  for (const attacker of [0, 1]) {
+    const g = makeGame('ringo', 'ringo');
+    g.run(14, (i) => {
+      const atk = [0, 0, i === 0 ? BTN.A : 0];
+      const def = [0, 0, i >= active - 1 ? BTN.Y : 0];
+      return attacker === 0 ? [atk, def] : [def, atk];
+    });
+    const defender = attacker === 0 ? g.B : g.A;
+    assert.equal(defender.hp, 100, `slot ${attacker} attacking: blocked`);
+  }
+});
+
+test('catching up: never more than two inputs of one fighter per tick', () => {
+  const g = makeGame('ringo', 'ringo');
+  const p = g.A.player;
+  for (let i = 0; i < 4; i++) g.game.tick(DT); // credits pile up, no inputs
+  let seq = 100;
+  for (let i = 0; i < 6; i++) g.game.onInput(p, { seq: ++seq, ax: 0, ay: 0, buttons: i === 0 ? BTN.A : 0, aim: 0 });
+  g.game.tick(DT);
+  assert.equal(g.A.s.act, ACT.LP);
+  assert.ok(g.A.s.t <= 1, `at most two steps: the punch is at t = ${g.A.s.t}`);
+});

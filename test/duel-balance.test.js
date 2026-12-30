@@ -9,7 +9,7 @@ const BALANCE_RANGE = [0.3, 0.7];
 
 for (const level of ['hard', 'normal']) {
   test(`balance (${level} bots): every character wins between 30 % and 70 %`, () => {
-    const rows = roundRobin({ games: 3, seed: 11, level });
+    const rows = roundRobin({ games: 5, seed: 11, level });
     for (const r of rows) {
       assert.ok(r.rate >= BALANCE_RANGE[0] && r.rate <= BALANCE_RANGE[1], `${r.name}: ${Math.round(r.rate * 100)} %`);
     }

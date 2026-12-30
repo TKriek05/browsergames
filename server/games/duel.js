@@ -16,6 +16,7 @@ import { createDuelBot, stepDuelBot } from './duel-bots.js';
 
 const WINS = [2, 3];
 const TIMES = [45, 60, 90];
+const STEPS_PER_TICK = 2; // at most this many inputs of one fighter per server tick
 
 class DuelGame extends ArcadeGame {
   constructor(room, settings) {
@@ -26,6 +27,7 @@ class DuelGame extends ArcadeGame {
     this.roundLeft = this.roundS;
     this.history = new LagHistory({ frames: 16, capacity: 4 });
     this.seen = { x: 0, y: 0, z: 0, w: 0 };
+    this.pending = [0, 1].map(() => ({ a: null, v: null, h: null, dir: 1, dmg: 0, kind: 0 }));
     this.shots = [];
     this.shotId = 0;
     this._now = 0;
@@ -35,7 +37,10 @@ class DuelGame extends ArcadeGame {
 
   createEntity(player) {
     const fighter = player.isBot ? Math.floor(this.rng() * FIGHTERS.length) : player.slot % FIGHTERS.length;
-    return { s: createFighter(), fighter, picked: player.isBot, hp: FIGHTERS[fighter].hp, wins: 0, combo: 0, dealt: 0, lag: 0, bot: createDuelBot(player.botLevel) };
+    return {
+      s: createFighter(), fighter, picked: player.isBot, hp: FIGHTERS[fighter].hp, wins: 0, combo: 0, dealt: 0, lag: 0, n: 0, view: 0, stepped: false,
+      bot: createDuelBot(player.botLevel),
+    };
   }
 
   other(e) {
@@ -110,25 +115,56 @@ class DuelGame extends ArcadeGame {
   _step(e, ax, ay, buttons, view) {
     const o = this.other(e);
     stepFighter(e.s, FIGHTERS[e.fighter], ax, ay, buttons, o ? o.s.x : e.s.x + e.s.face);
-    this._afterStep(e, o, view);
+    e.view = view;
+    e.stepped = true;
+    this._moments(e);
   }
 
+  // Up to STEPS_PER_TICK rounds: every fighter with an input steps, then the
+  // hits of that round are collected and applied together (fair trades).
+  // A second input in one tick only when inputs piled up, so catching up after
+  // a hiccup can never swallow a whole startup at once.
   step(dt) {
     this.roundLeft -= dt;
     const now = this._now;
     for (const e of this.ents) {
-      if (e.player.isBot) {
-        const b = stepDuelBot(e, this, this.rng);
-        this._step(e, b.ax, b.ay, b.buttons, now);
-        continue;
+      if (!e.player.isBot) e.queue.beginTick();
+      e.n = 0;
+    }
+    for (let k = 0; k < STEPS_PER_TICK; k++) {
+      let any = false;
+      for (const e of this.ents) {
+        e.stepped = false;
+        if (e.player.isBot) {
+          if (k > 0) continue;
+          const b = stepDuelBot(e, this, this.rng);
+          this._step(e, b.ax, b.ay, b.buttons, now);
+        } else {
+          if (k > 0 && e.queue.count === 0) continue;
+          const inp = e.queue.next();
+          if (inp) {
+            e.n++;
+            this._step(e, inp.ax, inp.ay, inp.buttons, this.history.clampTime(aimToViewTime(inp.aim, now), now));
+          } else if (k === 0 && e.lag + 1 > DUEL.MAX_BEHIND) {
+            // No inputs for a while (lag, a hidden tab): the fighter carries on holding its block.
+            this._step(e, 0, 0, e.s.prev & BTN.Y, now);
+            e.lag--;
+          }
+        }
+        any = any || e.stepped;
       }
-      const n = this.eachInput(e, (inp) => this._step(e, inp.ax, inp.ay, inp.buttons, this.history.clampTime(aimToViewTime(inp.aim, now), now)));
-      e.lag = Math.max(0, e.lag + 1 - n);
-      // No inputs for a while (lag, a hidden tab): the fighter carries on holding what it held.
-      if (e.lag > DUEL.MAX_BEHIND) {
-        this._step(e, 0, 0, e.s.prev & BTN.Y, now);
-        e.lag--;
+      if (!any) break;
+      for (let i = 0; i < this.ents.length && i < 2; i++) {
+        const e = this.ents[i];
+        if (e.stepped) this._collect(i, e, this.other(e), e.view);
+        else this.pending[i].a = null;
       }
+      this._applyHits();
+    }
+    for (const e of this.ents) {
+      if (e.player.isBot) continue;
+      e.queue.endTick(e.n);
+      e.lag = Math.max(0, e.lag + 1 - e.n);
     }
     this._stepShots();
     this._push();

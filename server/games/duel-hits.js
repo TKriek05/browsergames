@@ -26,20 +26,28 @@ export function touches(x0, x1, y0, y1, x, y, h) {
 }
 
 export const hitMethods = {
-  // After every step of fighter e: its special's moments, then its attack.
-  _afterStep(e, o, view) {
+  // Right after a step of fighter e: its special's moments (a shot leaves, a bite heals).
+  _moments(e) {
     const s = e.s;
+    if (s.act !== ACT.SPEC) return;
     const F = FIGHTERS[e.fighter];
-    if (s.act === ACT.SPEC) {
-      const sp = F.special;
-      if (sp.kind === 'shot' && s.t === sp.s) this._spawnShot(e, sp.shot);
-      else if (sp.kind === 'heal' && s.t === sp.s) {
-        const before = e.hp;
-        e.hp = Math.min(F.hp, e.hp + sp.heal);
-        this.room.emit('heal', { s: e.player.slot, n: e.hp - before });
-      }
+    const sp = F.special;
+    if (sp.kind === 'shot' && s.t === sp.s) this._spawnShot(e, sp.shot);
+    else if (sp.kind === 'heal' && s.t === sp.s) {
+      const before = e.hp;
+      e.hp = Math.min(F.hp, e.hp + sp.heal);
+      this.room.emit('heal', { s: e.player.slot, n: e.hp - before });
     }
+  },
+
+  // After both fighters stepped: does e's attack touch o where e saw o?
+  // Fills pending hit slot i (applied together with the other one: trades are fair).
+  _collect(i, e, o, view) {
+    const p = this.pending[i];
+    p.a = null;
+    const s = e.s;
     if (!o || s.hit) return;
+    const F = FIGHTERS[e.fighter];
     let h = activeHit(F, s.act, s.t);
     if (!h) return;
     if (s.act === ACT.SPEC && F.special.kind === 'charge') h = s.ch >= F.special.max ? F.special.hitFull : h;
@@ -54,8 +62,23 @@ export const hitMethods = {
     if (!touches(x0, x1, s.y + h.y0, s.y + h.y1, seen.x, seen.y, seen.w)) return;
     // A claw only grabs who stands free: not in the air, not while hit or blocking a blow.
     if (h.unblock && F.special.kind === 'grab' && (o.s.y > 0 || o.s.vy > 0 || o.s.act === ACT.HURT || o.s.act === ACT.BSTUN || o.s.act === ACT.CBSTUN)) return;
-    const dmg = s.act === ACT.SPEC && F.special.kind === 'charge' ? chargeDamage(F.special, s.ch) : h.dmg;
-    this._hit(e, o, h, s.face, dmg, s.act === ACT.SPEC ? 2 : s.act === ACT.HP || s.act === ACT.CHP || s.act === ACT.JHP ? 1 : 0);
+    p.a = e;
+    p.v = o;
+    p.h = h;
+    p.dir = s.face;
+    p.dmg = s.act === ACT.SPEC && F.special.kind === 'charge' ? chargeDamage(F.special, s.ch) : h.dmg;
+    p.kind = s.act === ACT.SPEC ? 2 : s.act === ACT.HP || s.act === ACT.CHP || s.act === ACT.JHP ? 1 : 0;
+  },
+
+  // Apply every collected hit. All were judged on the same moment, so two
+  // blows that land together both count (a trade).
+  _applyHits() {
+    for (const p of this.pending) {
+      if (!p.a) continue;
+      const { a, v } = p;
+      p.a = p.v = null;
+      this._hit(a, v, p.h, p.dir, p.dmg, p.kind);
+    }
   },
 
   // Can v not be hit right now (lying, getting up, or a special's window)?
