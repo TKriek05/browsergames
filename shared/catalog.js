@@ -617,6 +617,24 @@ const entries = [
       { key: 'items', label: 'Power-ups', type: 'toggle', default: true },
     ],
   },
+  {
+    id: 'duel', title: 'Kermisknokkers',
+    tagline: 'Eén tegen één op het kermisplein. Tien knokkers, elk met een eigen streek. Sla de levensbalk leeg: wie twee rondes wint, wint.',
+    kind: 'realtime', phase: 9, available: true, bots: true,
+    controls: 'A/D of pijltjes lopen, S/↓ bukken, spatie of W/↑ springen. J lichte klap, K zware klap, L speciale streek, Shift blokkeren (gebukt: tegen lage klappen). H = lijst met alles',
+    settings: [
+      {
+        key: 'wins', label: 'Potje', type: 'select',
+        options: [{ value: 2, label: 'Beste van 3 rondes' }, { value: 3, label: 'Beste van 5 rondes' }],
+        default: 2,
+      },
+      {
+        key: 'time', label: 'Tijd per ronde', type: 'select',
+        options: [{ value: 45, label: '45 seconden' }, { value: 60, label: '1 minuut' }, { value: 90, label: '1,5 minuut' }],
+        default: 60,
+      },
+    ],
+  },
 ];
 
 // Fill in limits + defaults so consumers can rely on every field existing.
