@@ -66,7 +66,8 @@ export const padMethods = {
     if (pad.lastSeq >= 0 && !seq8Newer(scratch.seq, pad.lastSeq)) return true; // old or repeated
     pad.lastSeq = scratch.seq;
     this.lastActivity = Date.now();
-    if (player.connected && player.conn) {
+    // A laptop that lags behind skips this state; the next one (or the heartbeat) follows.
+    if (player.connected && player.conn && !player.conn.backlogged) {
       player.conn.sendRaw(encodePad(writer, BIN.PAD_OUT, scratch.seq, scratch.buttons, scratch.ax, scratch.ay));
     }
     return true;

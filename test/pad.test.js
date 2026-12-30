@@ -231,6 +231,17 @@ test('phone state reaches only the own laptop, in order', async () => {
     assert.ok(Math.abs(outs[0].ay + 0.5) < 0.01);
     assert.equal(padOuts(other).length, 0, 'never to another player');
     assert.equal(phone.binary.length, 0);
+
+    // A laptop that lags behind skips phone states until it has caught up.
+    const laptopConn = roomOf(server, laptop.code).findById(laptop.id).conn;
+    Object.defineProperty(laptopConn, 'backlogged', { value: true, configurable: true });
+    phone.ws.send(padBytes(7, 1));
+    await sleep(50);
+    assert.equal(padOuts(laptop).length, 0, 'skipped while backlogged');
+    delete laptopConn.backlogged;
+    phone.ws.send(padBytes(8, 2));
+    await until(() => laptop.binary.some((b) => b[0] === BIN.PAD_OUT));
+    assert.deepEqual(padOuts(laptop).map((o) => o.buttons), [2]);
     for (const c of [laptop, other, phone]) c.close();
   } finally {
     await server.close();
