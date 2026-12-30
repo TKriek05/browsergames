@@ -69,8 +69,8 @@ Daarnaast verschillen ze in snelheid, sprong, bereik, kracht en leven (90–110)
 
 `GAME_LIMITS.duel = { min: 2, max: 2 }`. Het kamermodel maakt van iedereen boven de 2 vanzelf een toeschouwer; een
 vrije plek vult de host met een bot. Een wachtrij-toernooi past niet in de huidige plekkenlogica (plekken wisselen
-tijdens een spel) en is voor later. In een party-lobby met meer mensen kijken de laatste binnenkomers mee (`_fitSeats`);
-wie er speelt kiest de host met de gewone rolknoppen.
+tijdens een spel) en is voor later. In een party-lobby met meer mensen kijken de laatste binnenkomers mee (`_fitSeats`).
+Met de rolknop (`C2S.ROLE`) kiest iedereen alleen zijn eigen rol: wie wil kijken maakt een plek vrij.
 
 ## Wire-formaat
 
@@ -79,10 +79,10 @@ snapshot-body; oude clients kennen de game niet en laden via de cache-buster de 
 
 - Input: de gewone `INPUT` (knoppen, stick, `aim` = kijktijd).
 - Karakter kiezen: JSON-actie `{ pick, ok? }` in het eerste aftellen (zoals Rammelrand).
-- Snapshot-body (20 Hz):
-  `u8 phase, f32 left, u8 round, u8 n × [u8 slot, u8 flags, u16 ack, u8 fighter, u8 wins, u8 hp,
-  i16 x, y, vx, vy (×256, exact), u8 act|face, u8 t, u8 stun, u8 prev, u8 hb, u8 hbt, u8 hit, u8 ch, u8 sl, u16 cd,
-  u8 combo]`, daarna `u8 m × [u8 id, u8 slot, u8 kind, i16 x, y, vx, vy]` projectielen. Ongeveer 70 bytes.
+- Snapshot-body (20 Hz), zoals in `server/games/duel.js` (`snapshot`):
+  `u8 phase, f32 left, u8 round, u8 target, f32 clock, u8 n × [u8 slot, u8 flags, u16 ack, u8 fighter, u8 wins, u8 hp,
+  u8 combo, i16 x, y, vx, vy (×256, exact), u8 act | face << 7, u8 t, u8 stun, u8 prev, u8 hb, u8 hbt, u8 hit, u8 ch,
+  u8 sl, u16 cd, u8 once]`, daarna `u8 m × [u8 id, u8 slot, u8 kind, i16 x, y, vx, vy (×256)]` projectielen.
 
 ## Eerste versie: wel
 
@@ -106,29 +106,42 @@ Gebouwd zoals hierboven, met deze keuzes onderweg:
   grijpen); liggen en opstaan zijn onraakbaar.
 - `PROTOCOL_VERSION` is niet verhoogd: geen bestaand bericht is veranderd.
 
+Na de review:
+
+- **Eerlijk ruilen:** per stapronde stappen eerst beide vechters, dan worden alle treffers samen toegepast. Twee klappen
+  op dezelfde tick raken allebei, ongeacht wie speler 1 is.
+- **Geen eindeloze hoekcombo:** staat de verdediger tegen het hek, dan schuift de aanvaller terug.
+- **Inhalen begrensd:** hoogstens 2 inputs per vechter per tick (de tweede alleen bij een achterstand), zodat inhalen na
+  een hapering nooit een hele opstarttijd laat verdwijnen.
+- **Duwen** zit bewust niet in de voorspelling (de server verdeelt de overlap; tegen de ander aan lopen geeft een kleine,
+  gladgestreken correctie). Al het andere eigen bewegen is exact voorspeld; een test speelt een Predictor mee.
+- Bots handelen alleen op wat ze een reactietijd geleden zagen (ook projectielen en de laadstand) en vergeten dat bij
+  een nieuwe ronde. Glijden stopt onder 3/256 per tick.
+
 ### Balans
 
 `node tools/duel-balance.js --games 10 --level <niveau>` (bots tegen elkaar, elk paar 10× per kant = 180 potjes per
-knokker). Winstpercentages na het bijstellen:
+knokker). Winstpercentages na de review (eerlijk ruilen, hoekduw, bots met consequente reactietijd):
 
 | Knokker | makkelijk | normaal | moeilijk |
 | --- | --- | --- | --- |
-| Ringo Ringwerper | 45 % | 49 % | 44 % |
-| Kees Kanonskogel | 52 % | 59 % | 55 % |
-| Zwier Zweefmolen | 53 % | 44 % | 49 % |
-| Madame Mirella | 47 % | 43 % | 55 % |
-| Gerrit Grijper | 62 % | 54 % | 56 % |
-| Suus Suikerspin | 47 % | 53 % | 48 % |
-| Goos Goochelaar | 43 % | 40 % | 48 % |
-| Oma Oliebol | 49 % | 54 % | 51 % |
-| Vonk Vuurpijl | 39 % | 46 % | 47 % |
-| Henk Hamer | 63 % | 57 % | 47 % |
+| Ringo Ringwerper | 53 % | 51 % | 41 % |
+| Kees Kanonskogel | 48 % | 62 % | 60 % |
+| Zwier Zweefmolen | 49 % | 51 % | 62 % |
+| Madame Mirella | 42 % | 39 % | 48 % |
+| Gerrit Grijper | 62 % | 56 % | 52 % |
+| Suus Suikerspin | 48 % | 59 % | 54 % |
+| Goos Goochelaar | 35 % | 46 % | 48 % |
+| Oma Oliebol | 49 % | 47 % | 49 % |
+| Vonk Vuurpijl | 46 % | 42 % | 45 % |
+| Henk Hamer | 68 % | 47 % | 41 % |
 
 Wat er onderweg is bijgesteld: Gerrit (eerst 94 %: greep trager, korter, minder schade, langere afkoeltijd, geen greep
 op wie geraakt wordt of blokt), Mirella (eerst 86 %: korter venster, minder schade), Kees (stormloop korter), Henk
 (sneller opladen), projectielen iets sterker, en de bots leerden een greep te ontwijken in plaats van te blokken, niet in
 een glazen bol te slaan en als schutter afstand te houden. Bots zijn geen mensen: de echte toets is spelen.
-`test/duel-balance.test.js` keurt alles buiten 30–70 % af (hard en normaal, vaste seeds).
+`test/duel-balance.test.js` keurt alles buiten 30–70 % af (hard en normaal, 5 potjes per paar en kant, vaste seed).
+Henk tegen makkelijke bots (68 %) zit dicht bij de grens: makkelijke bots blokken zijn volle hamer slecht.
 
 ### Beelden
 
