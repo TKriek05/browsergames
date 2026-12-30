@@ -15,6 +15,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `node tools/tumble-courses.js [--seeds N] [--only id] [--where]` – Tuimelrace: slagingspercentage van de bots per baan
 - `node tools/tumble-browsercheck.js [--courses a,b]` – Playwright: Tuimelrace, camera en first person (desktop + touch)
 - `node tools/duel-browsercheck.js [--shots docs/img]` – Playwright: Kermisknokkers met een desktop- en een telefoonpagina
+- `node tools/stats-browsercheck.js` – Playwright: vangt de Umami-events op met een nep-Umami en toont ze
 - Browsercheck: Playwright staat globaal; start de server en open twee pages (zie README "Testen").
 
 ## Harde regels
@@ -85,14 +86,18 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   `data-website-id`, `data-auto-track`, `data-do-not-track`, `data-exclude-search` en `data-exclude-hash` (de URL bevat
   `?room=<code>`: die mag nooit mee). Alleen die ene Umami-origin komt in `script-src` en `connect-src`. De HTML-ETag
   en cache-sleutel hangen ook van de Umami-config af.
-- Events alleen via `public/js/core/stats.js` (`track`, `gameStarted`, `gameEnded`, `partyMode`, aangeroepen in
-  `hub.js`): `game_start { game, players, bots, mode }`, `game_end { game, players, duur, afgemaakt }`,
-  `party_mode { mode }`. Een vaste lijst velden per event, alleen korte id's, kleine getallen en `ja`/`nee`. Alleen de
-  host meldt een spel (één keer per potje).
-  `party_mode` telt per paginalading: één keer per kamer en bij elke wijziging, dus opnieuw als de host herlaadt.
-  Doet niets zonder `window.umami` en gooit nooit.
-- **Nooit** namen, kamercodes, sessietokens, chat, instellingen of spelinhoud meesturen. Nieuw event of veld = eerst in
-  `EVENTS` in `stats.js` en in `test/stats.test.js`.
+- Events alleen via `public/js/core/stats.js` (aangeroepen in `hub.js`). Lijst van events en velden, en hoe je ze in Umami
+  bekijkt: `docs/statistieken.md`. `payload()` controleert elk veld tegen `EVENTS`: een waarde uit een vaste lijst
+  (catalogus-id, foutcode), een klein geheel getal of `ja`/`nee`; al het andere valt weg. Doet niets zonder
+  `window.umami` en gooit nooit.
+- Alles over de kamer meldt **alleen de host** (`roomChanged`, `gameStarted`, `gameEnded`), zodat niets dubbel telt. `lobby`,
+  `party_mode` en `game_gekozen` wachten tot ze `SETTLE_MS` stilstaan of het spel start (volgorde funnel: lobby → start →
+  einde). Per paginalading: herlaadt de host, dan tellen lobby en modus opnieuw. `reconnect`, `fout` en `apparaat` meldt elke
+  speler over zijn eigen pagina.
+- Het aantal gekoppelde telefoons is `phones` in `publicState()`: alleen een getal, niet van wie.
+- **Nooit** namen, kamercodes, sessietokens, chat of spelinhoud meesturen; van de instellingen alleen `kaart` en `variant`. Nieuw
+  event of veld = eerst in `EVENTS` in `stats.js`, in `test/stats.test.js` en in `docs/statistieken.md`.
+- Controle: `node tools/stats-browsercheck.js` (nep-Umami, host + gast + telefoon).
 
 ## Telefoon als controller
 

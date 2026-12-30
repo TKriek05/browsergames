@@ -83,6 +83,21 @@ test('a phone pairs with a one-time token and gets only its own summary', async 
   }
 });
 
+test('the room state only tells how many phones are paired', async () => {
+  const server = await startTestServer();
+  try {
+    const laptop = await createRoom(server, 'Speler', 'kartrace');
+    const phone = await pair(server, laptop);
+    const paired = await laptop.waitFor((m) => m.t === 'room' && m.room.phones === 1);
+    assert.ok(!paired.room.players.some((p) => 'pad' in p), 'not whose phone it is');
+    phone.send('padLeave');
+    await laptop.waitFor((m) => m.t === 'room' && m.room.phones === 0);
+    laptop.close();
+  } finally {
+    await server.close();
+  }
+});
+
 test('after a refresh the previous token works briefly; pairing closes the other one', async () => {
   const server = await startTestServer();
   try {
