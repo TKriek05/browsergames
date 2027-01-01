@@ -1,0 +1,309 @@
+{
+  "game": "goose",
+  "titel": "Ganzenbord",
+  "datum": "2027-01-01T20:38:09.676Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 6,
+    "bots": 0
+  },
+  "instellingen": {},
+  "fasen": {
+    "pagina geladen": 0.8,
+    "kamer": 1.1,
+    "iedereen binnen": 1.4,
+    "lobby klaar": 2.8,
+    "laadtijd ronde 1": 0.3,
+    "spel geladen": 3.4,
+    "aan het spelen": 3.4,
+    "spel afgelopen": 10.9,
+    "uitslag bekeken": 12.1,
+    "tweede ronde": 12.3
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "374×308",
+      "canvasDeel": 0.35,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 65,
+      "draaiHint": false
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "380×314",
+      "canvasDeel": 0.36,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 65,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "canvas": "374×308",
+      "canvasDeel": 0.35,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 67,
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "canvas": "380×314",
+      "canvasDeel": 0.36,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 67,
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "status-buiten-beeld",
+      "wat": "beurt of uitslag",
+      "detail": "0 px zichtbaar",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "status-buiten-beeld",
+      "wat": "beurt of uitslag",
+      "detail": "0 px zichtbaar",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "64 van 65 teksten kleiner dan 9 px",
+      "detail": "\"START\" 5.3 px, \"1\" 5.7 px, \"2\" 5.7 px, \"3\" 5.7 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "64 van 65 teksten kleiner dan 9 px",
+      "detail": "\"START\" 5.4 px, \"1\" 5.8 px, \"2\" 5.8 px, \"3\" 5.8 px",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "pas-na-scrollen",
+      "wat": "button.btn \"Nog een potje\"",
+      "detail": "24 van 44 px zichtbaar",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "66 van 67 teksten kleiner dan 9 px",
+      "detail": "\"START\" 5.3 px, \"1\" 5.7 px, \"2\" 5.7 px, \"3\" 5.7 px",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "pas-na-scrollen",
+      "wat": "button.btn \"Nog een potje\"",
+      "detail": "0 van 44 px zichtbaar",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "66 van 67 teksten kleiner dan 9 px",
+      "detail": "\"START\" 5.4 px, \"1\" 5.8 px, \"2\" 5.8 px, \"3\" 5.8 px",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "pas-na-scrollen",
+      "wat": "1 knoppen in het zijpaneel",
+      "detail": "button.btn \"Terug naar lobby\"",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "pas-na-scrollen",
+      "wat": "1 knoppen in het zijpaneel",
+      "detail": "button.btn \"Terug naar lobby\"",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "YUJW",
+  "orientatie": "staand",
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 48,
+      "zetten": 3,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 48,
+      "zetten": 6,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 48,
+      "zetten": 5,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 50,
+      "zetten": 6,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler5",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 49,
+      "zetten": 6,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler6",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 50,
+      "zetten": 6,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 90,
+    "tickGemMs": 0.161,
+    "tickMaxMs": 1.48,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T20:38:10.588Z INFO  room created {\"room\":\"YUJW\",\"game\":\"archery\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T20:38:12.898Z INFO  game start {\"room\":\"YUJW\",\"game\":\"goose\",\"players\":6,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 12.3
+}

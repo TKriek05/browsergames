@@ -1,0 +1,225 @@
+{
+  "game": "kladder",
+  "titel": "Kladderkoning",
+  "datum": "2027-01-01T21:01:47.759Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 6,
+    "bots": 0
+  },
+  "instellingen": {
+    "duration": 90,
+    "map": "atelier",
+    "powerups": true
+  },
+  "fasen": {
+    "pagina geladen": 1.3,
+    "kamer": 1.5,
+    "iedereen binnen": 2,
+    "lobby klaar": 3.6,
+    "laadtijd ronde 1": 0.3,
+    "spel geladen": 4.2,
+    "aan het spelen": 7.1,
+    "spel afgelopen": 102.8,
+    "uitslag bekeken": 104.1,
+    "laadtijd ronde 2": 0.3,
+    "tweede ronde": 106.9
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 1,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 12,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 1,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 12,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Stop\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Verlaat\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "11 van 12 teksten kleiner dan 9 px",
+      "detail": "\"DUW\" 5.2 px, \"Speler1\" 5.5 px, \"Speler2\" 5.5 px, \"Speler3\" 5.5 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "11 van 12 teksten kleiner dan 9 px",
+      "detail": "\"DUW\" 8.0 px, \"Speler1\" 8.5 px, \"Speler2\" 8.5 px, \"Speler3\" 8.5 px",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "NJWS",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler2 · 24.1% · 5",
+    "2 · Speler1 · 18.1% · 3",
+    "3 · Speler4 · 17.8% · 0",
+    "4 · Speler3 · 14.7% · 1",
+    "5 · Speler5 · 14.6% · 0",
+    "6 · Speler6 · 9.1% · 2"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 59.7,
+      "langsteFrameMs": 50,
+      "stappen": 137,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 33,
+      "stappen": 146,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 59,
+      "langsteFrameMs": 50,
+      "stappen": 138,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 59.5,
+      "langsteFrameMs": 50,
+      "stappen": 144,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler5",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 58.9,
+      "langsteFrameMs": 67,
+      "stappen": 138,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler6",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 59.5,
+      "langsteFrameMs": 67,
+      "stappen": 146,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 2985,
+    "tickGemMs": 0.158,
+    "tickMaxMs": 3.29,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T21:01:49.178Z INFO  room created {\"room\":\"NJWS\",\"game\":\"rocks\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T21:01:51.729Z INFO  game start {\"room\":\"NJWS\",\"game\":\"kladder\",\"players\":6,\"party\":\"free\"}",
+      "2027-01-01T21:02:42.872Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.128,\"maxMs\":0.325}",
+      "2027-01-01T21:03:29.794Z INFO  game end {\"room\":\"NJWS\",\"game\":\"kladder\",\"reason\":\"finished\"}",
+      "2027-01-01T21:03:32.603Z INFO  game start {\"room\":\"NJWS\",\"game\":\"kladder\",\"players\":6,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 106.9
+}

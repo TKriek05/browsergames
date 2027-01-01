@@ -1,0 +1,273 @@
+{
+  "game": "brawl",
+  "titel": "Rammelrand",
+  "datum": "2027-01-01T21:20:05.373Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 6,
+    "bots": 0
+  },
+  "instellingen": {
+    "stage": "wissel",
+    "mode": "tijd",
+    "course": "huiskamer",
+    "round": "levens2",
+    "lives": 3,
+    "duration": 120,
+    "teams": false,
+    "items": true
+  },
+  "fasen": {
+    "pagina geladen": 0.8,
+    "kamer": 1,
+    "iedereen binnen": 1.3,
+    "lobby klaar": 3,
+    "laadtijd ronde 1": 0.6,
+    "spel geladen": 3.8,
+    "aan het spelen": 12.5,
+    "spel afgelopen": 137.5,
+    "uitslag bekeken": 138.8,
+    "laadtijd ronde 2": 0.6,
+    "tweede ronde": 146.8
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 6,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 19,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 6,
+      "knoppenOverVeld": 0.06,
+      "canvasTeksten": 17,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Stop\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Verlaat\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "horizontale-overflow",
+      "wat": "pagina",
+      "detail": "125 px breder dan het scherm",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "buiten-beeld",
+      "wat": "16 elementen door de te brede pagina",
+      "detail": "button.btn \"Start spel\", h2.bon__spel \"Rammelrand\", th.getal \"Eraf geslagen\", th.getal \"Gevallen\", td.getal \"6\", td.getal \"10\", …",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <p class=\"muted small kamerkaart__link\">…</p> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler2, Speler4, Speler6",
+      "fase": "hele spel",
+      "aantal": 3
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "15 van 19 teksten kleiner dan 9 px",
+      "detail": "\"Speler2\" 5.0 px, \"Speler4\" 5.0 px, \"Speler5\" 5.0 px, \"Speler3\" 5.0 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "6 van 17 teksten kleiner dan 9 px",
+      "detail": "\"Speler2\" 7.7 px, \"Speler5\" 7.7 px, \"Speler3\" 7.7 px, \"Speler6\" 7.7 px",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "YCED",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler4 · Fluitketel · -4 · 6 · 10",
+    "2 · Speler3 · Gieter · -5 · 5 · 10",
+    "3 · Speler6 · Wekker · -6 · 5 · 11",
+    "4 · Speler1 · Kabouter · -10 · 4 · 14",
+    "5 · Speler2 · Schaar · -16 · 1 · 17",
+    "6 · Speler5 · Bezem · -16 · 0 · 16"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 10.7,
+      "langsteFrameMs": 450,
+      "stappen": 67,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 2
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 10.8,
+      "langsteFrameMs": 317,
+      "stappen": 69,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <p class=\"muted small kamerkaart__link\">…</p> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 2
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 58.4,
+      "langsteFrameMs": 217,
+      "stappen": 183,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 58.5,
+      "langsteFrameMs": 150,
+      "stappen": 182,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <p class=\"muted small kamerkaart__link\">…</p> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler5",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 58.5,
+      "langsteFrameMs": 250,
+      "stappen": 184,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler6",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 58.5,
+      "langsteFrameMs": 183,
+      "stappen": 186,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <p class=\"muted small kamerkaart__link\">…</p> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 4061,
+    "tickGemMs": 0.213,
+    "tickMaxMs": 2.96,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T21:20:06.287Z INFO  room created {\"room\":\"YCED\",\"game\":\"minigolf\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T21:20:08.668Z INFO  game start {\"room\":\"YCED\",\"game\":\"brawl\",\"players\":6,\"party\":\"free\"}",
+      "2027-01-01T21:20:42.873Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.221,\"maxMs\":0.392}",
+      "2027-01-01T21:21:42.873Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.192,\"maxMs\":0.317}",
+      "2027-01-01T21:22:05.524Z INFO  room closed {\"room\":\"FDPD\",\"reason\":\"inactive\"}",
+      "2027-01-01T21:22:21.765Z INFO  game end {\"room\":\"YCED\",\"game\":\"brawl\",\"reason\":\"finished\"}",
+      "2027-01-01T21:22:29.411Z INFO  game start {\"room\":\"YCED\",\"game\":\"brawl\",\"players\":6,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 147.2
+}

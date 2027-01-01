@@ -1,0 +1,233 @@
+{
+  "game": "duckshoot",
+  "titel": "Kwek Kwek Knal",
+  "datum": "2027-01-01T20:38:56.427Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 6,
+    "bots": 0
+  },
+  "instellingen": {
+    "mode": "versus",
+    "rounds": 3
+  },
+  "fasen": {
+    "pagina geladen": 0.8,
+    "kamer": 0.9,
+    "iedereen binnen": 1.3,
+    "lobby klaar": 2.7,
+    "laadtijd ronde 1": 0.3,
+    "spel geladen": 3.2,
+    "aan het spelen": 6.1,
+    "spel afgelopen": 127.7,
+    "uitslag bekeken": 129.1,
+    "laadtijd ronde 2": 0.3,
+    "tweede ronde": 136.4
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 0,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 0,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "horizontale-overflow",
+      "wat": "pagina",
+      "detail": "42 px breder dan het scherm",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "buiten-beeld",
+      "wat": "9 elementen door de te brede pagina",
+      "detail": "button.btn \"Start spel\", h2.bon__spel \"Kwek Kwek Knal\", th.getal \"Trefzekerheid\", td.getal \"3%\", td.getal \"3%\", td.getal \"2%\", …",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=TGNJ</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler2, Speler4, Speler6",
+      "fase": "hele spel",
+      "aantal": 3
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "TGNJ",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler1 · 500 · 4 · 3%",
+    "2 · Speler4 · 350 · 4 · 3%",
+    "3 · Speler3 · 350 · 3 · 2%",
+    "4 · Speler6 · 150 · 3 · 2%",
+    "5 · Speler5 · 150 · 3 · 2%",
+    "6 · Speler2 · 0 · 0 · 0%"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 59.9,
+      "langsteFrameMs": 67,
+      "stappen": 224,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 232,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=TGNJ</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 60,
+      "langsteFrameMs": 33,
+      "stappen": 226,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 33,
+      "stappen": 230,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=TGNJ</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler5",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 60,
+      "langsteFrameMs": 50,
+      "stappen": 243,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler6",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 33,
+      "stappen": 234,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=TGNJ</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 0
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 3721,
+    "tickGemMs": 0.349,
+    "tickMaxMs": 5.26,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T20:38:57.301Z INFO  room created {\"room\":\"TGNJ\",\"game\":\"duckshoot\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T20:38:59.462Z INFO  game start {\"room\":\"TGNJ\",\"game\":\"duckshoot\",\"players\":6,\"party\":\"free\"}",
+      "2027-01-01T20:39:42.865Z INFO  tick stats {\"rooms\":4,\"avgMs\":0.361,\"maxMs\":1.569}",
+      "2027-01-01T20:40:10.008Z INFO  room closed {\"room\":\"CBYR\",\"reason\":\"inactive\"}",
+      "2027-01-01T20:40:23.013Z INFO  room closed {\"room\":\"YUJW\",\"reason\":\"inactive\"}",
+      "2027-01-01T20:40:42.865Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.413,\"maxMs\":1.679}",
+      "2027-01-01T20:40:57.024Z INFO  room closed {\"room\":\"GFTY\",\"reason\":\"inactive\"}",
+      "2027-01-01T20:41:03.163Z INFO  game end {\"room\":\"TGNJ\",\"game\":\"duckshoot\",\"reason\":\"finished\"}",
+      "2027-01-01T20:41:10.740Z INFO  game start {\"room\":\"TGNJ\",\"game\":\"duckshoot\",\"players\":6,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 136.4
+}

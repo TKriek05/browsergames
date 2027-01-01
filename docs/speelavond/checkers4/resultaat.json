@@ -1,0 +1,297 @@
+{
+  "game": "checkers4",
+  "titel": "Dammen voor 4",
+  "datum": "2027-01-01T20:31:31.025Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 4,
+    "bots": 0
+  },
+  "instellingen": {},
+  "fasen": {
+    "pagina geladen": 0.5,
+    "kamer": 0.7,
+    "iedereen binnen": 1,
+    "lobby klaar": 2.5,
+    "laadtijd ronde 1": 0.3,
+    "spel geladen": 3,
+    "aan het spelen": 3,
+    "spel afgelopen": 245.9,
+    "uitslag bekeken": 247.1,
+    "tweede ronde": 247.4
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "374×374",
+      "canvasDeel": 0.42,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 0,
+      "draaiHint": false
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "314×314",
+      "canvasDeel": 0.3,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 0,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "canvas": "374×374",
+      "canvasDeel": 0.42,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 0,
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "canvas": "314×314",
+      "canvasDeel": 0.3,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 0,
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "status-buiten-beeld",
+      "wat": "beurt of uitslag",
+      "detail": "0 px zichtbaar",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "status-buiten-beeld",
+      "wat": "beurt of uitslag",
+      "detail": "0 px zichtbaar",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "status-buiten-beeld",
+      "wat": "beurt of uitslag",
+      "detail": "0 px zichtbaar",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "status-buiten-beeld",
+      "wat": "beurt of uitslag",
+      "detail": "0 px zichtbaar",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "pas-na-scrollen",
+      "wat": "button.btn \"Nog een potje\"",
+      "detail": "0 van 44 px zichtbaar",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "pas-na-scrollen",
+      "wat": "button.btn \"Nog een potje\"",
+      "detail": "0 van 44 px zichtbaar",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "1 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.icon-btn \"Verwijder Speler2 uit de kamer\"",
+      "fase": "lobby",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "pas-na-scrollen",
+      "wat": "1 knoppen in het zijpaneel",
+      "detail": "button.btn \"↶ Zet terugnemen\"",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "pas-na-scrollen",
+      "wat": "1 knoppen in het zijpaneel",
+      "detail": "button.btn \"↶ Zet terugnemen\"",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "pas-na-scrollen",
+      "wat": "1 knoppen in het zijpaneel",
+      "detail": "button.btn \"Terug naar lobby\"",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "pas-na-scrollen",
+      "wat": "1 knoppen in het zijpaneel",
+      "detail": "button.btn \"Terug naar lobby\"",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "RFZC",
+  "orientatie": "staand",
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 1625,
+      "zetten": 26,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 33,
+      "stappen": 1435,
+      "zetten": 41,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 1585,
+      "zetten": 27,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 1399,
+      "zetten": 41,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 2409,
+    "tickGemMs": 0.029,
+    "tickMaxMs": 1.32,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T20:31:31.683Z INFO  room created {\"room\":\"RFZC\",\"game\":\"breakout\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T20:31:33.884Z INFO  game start {\"room\":\"RFZC\",\"game\":\"checkers4\",\"players\":4,\"party\":\"free\"}",
+      "2027-01-01T20:31:42.862Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.062,\"maxMs\":0.422}",
+      "2027-01-01T20:32:42.863Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.037,\"maxMs\":0.292}",
+      "2027-01-01T20:33:30.944Z INFO  room closed {\"room\":\"DEDM\",\"reason\":\"inactive\"}",
+      "2027-01-01T20:33:42.863Z INFO  tick stats {\"rooms\":1,\"avgMs\":0.007,\"maxMs\":0.008}",
+      "2027-01-01T20:34:42.863Z INFO  tick stats {\"rooms\":1,\"avgMs\":0.007,\"maxMs\":0.023}"
+    ]
+  },
+  "duurS": 247.4
+}

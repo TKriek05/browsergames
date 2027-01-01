@@ -1,0 +1,277 @@
+{
+  "game": "dogfight",
+  "titel": "Luchtgevecht",
+  "datum": "2027-01-01T21:17:44.359Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 6,
+    "bots": 0
+  },
+  "instellingen": {
+    "mode": "tijd",
+    "duration": 120,
+    "islands": "normaal"
+  },
+  "fasen": {
+    "pagina geladen": 0.9,
+    "kamer": 1.1,
+    "iedereen binnen": 1.4,
+    "lobby klaar": 2.8,
+    "laadtijd ronde 1": 1.1,
+    "spel geladen": 4.4,
+    "aan het spelen": 6.8,
+    "spel afgelopen": 130.8,
+    "uitslag bekeken": 132.1,
+    "laadtijd ronde 2": 0.9,
+    "tweede ronde": 140.5
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 3,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 16,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 3,
+      "knoppenOverVeld": 0.023,
+      "canvasTeksten": 17,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Stop\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Verlaat\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "horizontale-overflow",
+      "wat": "pagina",
+      "detail": "19 px breder dan het scherm",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "buiten-beeld",
+      "wat": "9 elementen door de te brede pagina",
+      "detail": "button.btn \"Start spel\", h2.bon__spel \"Luchtgevecht\", th.getal \"Neergestort\", td.getal \"0\", td.getal \"0\", td.getal \"0\", …",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=FDPD</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler2, Speler4, Speler6",
+      "fase": "hele spel",
+      "aantal": 3
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "15 van 16 teksten kleiner dan 9 px",
+      "detail": "\"HOOGTE\" 5.2 px, \"Speler1\" 6.9 px, \"0\" 6.9 px, \"Speler2\" 6.9 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "1 van 17 teksten kleiner dan 9 px",
+      "detail": "\"HOOGTE\" 8.0 px",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "1 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\"",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "FDPD",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler1 · 0 · 0",
+    "2 · Speler3 · 0 · 0",
+    "3 · Speler5 · 0 · 0",
+    "4 · Speler4 · 0 · 1",
+    "5 · Speler6 · 0 · 1",
+    "6 · Speler2 · 0 · 4"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 7.9,
+      "langsteFrameMs": 717,
+      "stappen": 46,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 2
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 7.9,
+      "langsteFrameMs": 550,
+      "stappen": 49,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=FDPD</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 2
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 49.2,
+      "langsteFrameMs": 417,
+      "stappen": 168,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 49.6,
+      "langsteFrameMs": 350,
+      "stappen": 175,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=FDPD</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler5",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 49.3,
+      "langsteFrameMs": 283,
+      "stappen": 170,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler6",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 49.7,
+      "langsteFrameMs": 367,
+      "stappen": 170,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=FDPD</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 3879,
+    "tickGemMs": 0.171,
+    "tickMaxMs": 2.51,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T21:17:45.386Z INFO  room created {\"room\":\"FDPD\",\"game\":\"archery\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T21:17:47.737Z INFO  game start {\"room\":\"FDPD\",\"game\":\"dogfight\",\"players\":6,\"party\":\"free\"}",
+      "2027-01-01T21:18:42.873Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.127,\"maxMs\":0.212}",
+      "2027-01-01T21:19:42.873Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.144,\"maxMs\":0.272}",
+      "2027-01-01T21:19:44.503Z INFO  room closed {\"room\":\"ZQGQ\",\"reason\":\"inactive\"}",
+      "2027-01-01T21:19:54.337Z INFO  game end {\"room\":\"FDPD\",\"game\":\"dogfight\",\"reason\":\"finished\"}",
+      "2027-01-01T21:20:01.646Z INFO  game start {\"room\":\"FDPD\",\"game\":\"dogfight\",\"players\":6,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 140.8
+}

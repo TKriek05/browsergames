@@ -1,0 +1,191 @@
+{
+  "game": "crypt",
+  "titel": "Krochtkruipers",
+  "datum": "2027-01-01T21:24:41.603Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 2,
+    "bots": 0
+  },
+  "instellingen": {
+    "length": "kort",
+    "level": "makkelijk"
+  },
+  "fasen": {
+    "pagina geladen": 0.3,
+    "kamer": 0.5,
+    "iedereen binnen": 0.6,
+    "lobby klaar": 2.1,
+    "laadtijd ronde 1": 0.2,
+    "spel geladen": 2.5,
+    "aan het spelen": 14.6,
+    "spel afgelopen": 60.5,
+    "uitslag bekeken": 61.7,
+    "laadtijd ronde 2": 0.2,
+    "tweede ronde": 67.6
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 56,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 56,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "horizontale-overflow",
+      "wat": "pagina",
+      "detail": "249 px breder dan het scherm",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "buiten-beeld",
+      "wat": "12 elementen door de te brede pagina",
+      "detail": "button.btn \"Start spel\", h2.bon__spel \"Krochtkruipers\", th.getal \"Verslagen\", th.getal \"Genezen\", th.getal \"Opgeraapt\", td.getal \"11\", …",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <div class=\"lobby__links\">…</div> intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler2",
+      "fase": "hele spel",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "54 van 56 teksten kleiner dan 9 px",
+      "detail": "\"Twee knekels vechten\" 4.7 px, \"Je knekels ontploffe\" 4.7 px, \"Grote knal waar hij \" 4.7 px, \"Bevriest alles om je\" 4.7 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "45 van 56 teksten kleiner dan 9 px",
+      "detail": "\"Twee knekels vechten\" 7.2 px, \"Je knekels ontploffe\" 7.2 px, \"Grote knal waar hij \" 7.2 px, \"Bevriest alles om je\" 7.2 px",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "1 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.icon-btn \"Verwijder Speler2 uit de kamer\"",
+      "fase": "lobby",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "WVED",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler1 · Schemerling · 233 · 11 · 2 · 0",
+    "1 · Speler2 · Schemerling · 132 · 10 · 2 · 0"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 60,
+      "langsteFrameMs": 33,
+      "stappen": 66,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 69,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <div class=\"lobby__links\">…</div> intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 0
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 1746,
+    "tickGemMs": 0.161,
+    "tickMaxMs": 3.67,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T21:24:42.052Z INFO  room created {\"room\":\"WVED\",\"game\":\"invaders\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T21:24:42.874Z INFO  tick stats {\"rooms\":2,\"avgMs\":0,\"maxMs\":0}",
+      "2027-01-01T21:24:43.919Z INFO  game start {\"room\":\"WVED\",\"game\":\"crypt\",\"players\":2,\"party\":\"free\"}",
+      "2027-01-01T21:25:41.386Z INFO  game end {\"room\":\"WVED\",\"game\":\"crypt\",\"reason\":\"finished\"}",
+      "2027-01-01T21:25:42.875Z INFO  tick stats {\"rooms\":2,\"avgMs\":0,\"maxMs\":0}",
+      "2027-01-01T21:25:48.449Z INFO  game start {\"room\":\"WVED\",\"game\":\"crypt\",\"players\":2,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 67.6
+}

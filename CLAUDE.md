@@ -21,6 +21,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `node tools/crypt-balance.js [--games N] [--bots hard] [--level zwaar] [--matrix]` – Krochtkruipers-balans: hoe vaak elke klasse de run haalt (twee bots, headless)
 - `node tools/crypt-browsercheck.js [--shots docs/img]` – Playwright: Krochtkruipers met een desktop- en een telefoonpagina
 - `node tools/stats-browsercheck.js` – Playwright: vangt de Umami-events op met een nep-Umami en toont ze
+- `node tools/speelavond.js --game <id>[,<id>…] | --all` – Playwright: speelavondtest, tot zes telefoons spelen een game uit (staand en liggend); uitvoer en meting in `docs/speelavond/` (zie README en RAPPORT daar)
 - Browsercheck: Playwright staat globaal; start de server en open twee pages (zie README "Testen").
 
 ## Harde regels
