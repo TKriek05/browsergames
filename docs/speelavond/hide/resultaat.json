@@ -1,0 +1,322 @@
+{
+  "game": "hide",
+  "titel": "Verstoppertje",
+  "datum": "2027-01-01T21:07:04.292Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 6,
+    "bots": 0
+  },
+  "instellingen": {
+    "map": "huis",
+    "time": 90,
+    "hide": 15,
+    "cycles": 1
+  },
+  "fasen": {
+    "pagina geladen": 0.7,
+    "kamer": 0.9,
+    "iedereen binnen": 1.2,
+    "lobby klaar": 2.7,
+    "laadtijd ronde 1": 0.5,
+    "spel geladen": 3.4,
+    "aan het spelen": 15.4,
+    "spel afgelopen": 630.7,
+    "uitslag bekeken": 632.1,
+    "laadtijd ronde 2": 0.4,
+    "tweede ronde": 639.8
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 3,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 14,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 3,
+      "knoppenOverVeld": 0.045,
+      "canvasTeksten": 14,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Stop\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Verlaat\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "horizontale-overflow",
+      "wat": "pagina",
+      "detail": "52 px breder dan het scherm",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "buiten-beeld",
+      "wat": "9 elementen door de te brede pagina",
+      "detail": "button.btn \"Start spel\", h2.bon__spel \"Verstoppertje\", th.getal \"Overleefd\", td.getal \"5\", td.getal \"5\", td.getal \"5\", …",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <svg focusable=\"false\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" class=\"icon icon--16\">…</svg> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler2",
+      "fase": "hele spel",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <button disabled class=\"btn\" type=\"button\" data-key=\"local-add\" aria-describedby=\"local-reason\">…</button> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler4",
+      "fase": "hele spel",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=ZQGQ</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler6",
+      "fase": "hele spel",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-afgekapt",
+      "wat": "canvastekst \"Speler3\"",
+      "detail": "-105,374 30×7, veld 0,337 390×219",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-afgekapt",
+      "wat": "canvastekst \"Speler4\"",
+      "detail": "-432,303 30×7, veld 0,337 390×219",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "13 van 14 teksten kleiner dan 9 px",
+      "detail": "\"jij\" 6.9 px, \"Speler3\" 6.9 px, \"Speler4\" 6.9 px, \"Speler2\" 6.9 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-afgekapt",
+      "wat": "canvastekst \"Speler3\"",
+      "detail": "-41,109 46×11, veld 122,52 600×338",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-afgekapt",
+      "wat": "canvastekst \"Speler4\"",
+      "detail": "-542,0 46×11, veld 122,52 600×338",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "ZQGQ",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler3 · 83 · 2 · 5",
+    "2 · Speler4 · 74 · 0 · 5",
+    "3 · Speler5 · 70 · 0 · 5",
+    "4 · Speler1 · 63 · 1 · 4",
+    "5 · Speler2 · 57 · 0 · 4",
+    "5 · Speler6 · 57 · 0 · 4"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 10.8,
+      "langsteFrameMs": 300,
+      "stappen": 240,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 3
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 10.3,
+      "langsteFrameMs": 267,
+      "stappen": 239,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <svg focusable=\"false\" aria-hidden=\"true\" viewBox=\"0 0 24 24\" class=\"icon icon--16\">…</svg> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 57.4,
+      "langsteFrameMs": 217,
+      "stappen": 752,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 57.4,
+      "langsteFrameMs": 133,
+      "stappen": 740,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <button disabled class=\"btn\" type=\"button\" data-key=\"local-add\" aria-describedby=\"local-reason\">…</button> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler5",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 57.5,
+      "langsteFrameMs": 183,
+      "stappen": 747,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler6",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 57.4,
+      "langsteFrameMs": 150,
+      "stappen": 740,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=ZQGQ</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 18724,
+    "tickGemMs": 0.204,
+    "tickMaxMs": 4.73,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T21:07:05.132Z INFO  room created {\"room\":\"ZQGQ\",\"game\":\"kartrace\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T21:07:07.304Z INFO  game start {\"room\":\"ZQGQ\",\"game\":\"hide\",\"players\":6,\"party\":\"free\"}",
+      "2027-01-01T21:07:18.348Z INFO  room closed {\"room\":\"DYBA\",\"reason\":\"inactive\"}",
+      "2027-01-01T21:07:42.871Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.153,\"maxMs\":0.257}",
+      "2027-01-01T21:08:42.872Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.144,\"maxMs\":0.281}",
+      "2027-01-01T21:09:04.353Z INFO  room closed {\"room\":\"DJHC\",\"reason\":\"inactive\"}",
+      "2027-01-01T21:09:42.872Z INFO  tick stats {\"rooms\":1,\"avgMs\":0.153,\"maxMs\":0.331}",
+      "2027-01-01T21:10:42.872Z INFO  tick stats {\"rooms\":1,\"avgMs\":0.147,\"maxMs\":0.423}",
+      "2027-01-01T21:11:42.872Z INFO  tick stats {\"rooms\":1,\"avgMs\":0.49,\"maxMs\":3.23}",
+      "2027-01-01T21:12:42.873Z INFO  tick stats {\"rooms\":1,\"avgMs\":0.203,\"maxMs\":0.896}",
+      "2027-01-01T21:13:42.872Z INFO  tick stats {\"rooms\":1,\"avgMs\":0.17,\"maxMs\":0.516}",
+      "2027-01-01T21:14:42.873Z INFO  tick stats {\"rooms\":1,\"avgMs\":0.19,\"maxMs\":0.968}",
+      "2027-01-01T21:15:42.873Z INFO  tick stats {\"rooms\":1,\"avgMs\":0.268,\"maxMs\":1.417}",
+      "2027-01-01T21:16:42.872Z INFO  tick stats {\"rooms\":1,\"avgMs\":0.249,\"maxMs\":1.187}",
+      "2027-01-01T21:17:33.969Z INFO  game end {\"room\":\"ZQGQ\",\"game\":\"hide\",\"reason\":\"finished\"}",
+      "2027-01-01T21:17:41.575Z INFO  game start {\"room\":\"ZQGQ\",\"game\":\"hide\",\"players\":6,\"party\":\"free\"}",
+      "2027-01-01T21:17:42.873Z INFO  tick stats {\"rooms\":1,\"avgMs\":0.191,\"maxMs\":0.55}"
+    ]
+  },
+  "duurS": 639.9
+}

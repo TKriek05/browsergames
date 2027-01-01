@@ -1,0 +1,264 @@
+{
+  "game": "bomber",
+  "titel": "Boemstad",
+  "datum": "2027-01-01T20:46:24.543Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 6,
+    "bots": 0
+  },
+  "instellingen": {
+    "map": "stad",
+    "wins": 1
+  },
+  "fasen": {
+    "pagina geladen": 0.8,
+    "kamer": 1,
+    "iedereen binnen": 1.3,
+    "lobby klaar": 2.8,
+    "laadtijd ronde 1": 0.6,
+    "spel geladen": 3.6,
+    "aan het spelen": 6.3,
+    "spel afgelopen": 16.3,
+    "uitslag bekeken": 17.7,
+    "laadtijd ronde 2": 0.5,
+    "tweede ronde": 25.2
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 1,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 14,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 1,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 14,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Stop\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Verlaat\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "horizontale-overflow",
+      "wat": "pagina",
+      "detail": "46 px breder dan het scherm",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "buiten-beeld",
+      "wat": "9 elementen door de te brede pagina",
+      "detail": "button.btn \"Start spel\", h2.bon__spel \"Boemstad\", th.getal \"Keer af\", td.getal \"0\", td.getal \"1\", td.getal \"1\", …",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <p class=\"muted small kamerkaart__link\">…</p> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler2, Speler6",
+      "fase": "hele spel",
+      "aantal": 2
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <div class=\"lobby__links\">…</div> intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler4",
+      "fase": "hele spel",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "13 van 14 teksten kleiner dan 9 px",
+      "detail": "\"Speler3\" 6.9 px, \"RONDE 1 · DORPSPLEIN\" 6.9 px, \"WINNEN BIJ 1\" 6.9 px, \"1\" 6.9 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "CAPY",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler3 · 1 · 0 · 0",
+    "2 · Speler1 · 0 · 0 · 1",
+    "3 · Speler2 · 0 · 0 · 1",
+    "4 · Speler6 · 0 · 0 · 1",
+    "5 · Speler4 · 0 · 0 · 1",
+    "6 · Speler5 · 0 · 0 · 1"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 28.2,
+      "langsteFrameMs": 367,
+      "stappen": 3,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 2
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 28.4,
+      "langsteFrameMs": 200,
+      "stappen": 6,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <p class=\"muted small kamerkaart__link\">…</p> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 2
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 59.4,
+      "langsteFrameMs": 183,
+      "stappen": 14,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 59.4,
+      "langsteFrameMs": 83,
+      "stappen": 15,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <div class=\"lobby__links\">…</div> intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler5",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 59.2,
+      "langsteFrameMs": 150,
+      "stappen": 14,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler6",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 59.2,
+      "langsteFrameMs": 133,
+      "stappen": 15,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <p class=\"muted small kamerkaart__link\">…</p> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 450,
+    "tickGemMs": 0.191,
+    "tickMaxMs": 1.49,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T20:46:25.451Z INFO  room created {\"room\":\"CAPY\",\"game\":\"invaders\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T20:46:27.631Z INFO  game start {\"room\":\"CAPY\",\"game\":\"bomber\",\"players\":6,\"party\":\"free\"}",
+      "2027-01-01T20:46:40.163Z INFO  game end {\"room\":\"CAPY\",\"game\":\"bomber\",\"reason\":\"finished\"}",
+      "2027-01-01T20:46:42.868Z INFO  tick stats {\"rooms\":5,\"avgMs\":0,\"maxMs\":0}",
+      "2027-01-01T20:46:47.393Z INFO  game start {\"room\":\"CAPY\",\"game\":\"bomber\",\"players\":6,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 25.4
+}

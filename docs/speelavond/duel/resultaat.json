@@ -1,0 +1,210 @@
+{
+  "game": "duel",
+  "titel": "Kermisknokkers",
+  "datum": "2027-01-01T21:22:32.871Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 2,
+    "bots": 0
+  },
+  "instellingen": {
+    "wins": 2,
+    "time": 45
+  },
+  "fasen": {
+    "pagina geladen": 0.5,
+    "kamer": 0.8,
+    "iedereen binnen": 1,
+    "lobby klaar": 2.6,
+    "laadtijd ronde 1": 0.2,
+    "spel geladen": 2.9,
+    "aan het spelen": 15,
+    "spel afgelopen": 121.3,
+    "uitslag bekeken": 122.7,
+    "laadtijd ronde 2": 0.2,
+    "tweede ronde": 128.6
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 5,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 6,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 5,
+      "knoppenOverVeld": 0.032,
+      "canvasTeksten": 7,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Stop\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Verlaat\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "horizontale-overflow",
+      "wat": "pagina",
+      "detail": "58 px breder dan het scherm",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "buiten-beeld",
+      "wat": "5 elementen door de te brede pagina",
+      "detail": "button.btn \"Start spel\", h2.bon__spel \"Kermisknokkers\", th.getal \"Schade gedaan\", td.getal \"92\", td.getal \"27\"",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <h2 id=\"players-title\" class=\"panel__title\">…</h2> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler2",
+      "fase": "hele spel",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "5 van 6 teksten kleiner dan 9 px",
+      "detail": "\"Ringo Ringwerper\" 5.5 px, \"Kees Kanonskogel\" 5.5 px, \"RONDE 1\" 5.5 px, \"Speler1\" 6.9 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "3 van 7 teksten kleiner dan 9 px",
+      "detail": "\"Ringo Ringwerper\" 8.5 px, \"Kees Kanonskogel\" 8.5 px, \"RONDE 1\" 8.5 px",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "1 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.icon-btn \"Verwijder Speler2 uit de kamer\"",
+      "fase": "lobby",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "YNBS",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler1 · 2 · Ringo Ringwerper · 92",
+    "2 · Speler2 · 0 · Kees Kanonskogel · 27"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 59.9,
+      "langsteFrameMs": 67,
+      "stappen": 177,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 163,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <h2 id=\"players-title\" class=\"panel__title\">…</h2> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 0
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 3532,
+    "tickGemMs": 0.163,
+    "tickMaxMs": 5.43,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T21:22:33.568Z INFO  room created {\"room\":\"YNBS\",\"game\":\"mines\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T21:22:35.591Z INFO  game start {\"room\":\"YNBS\",\"game\":\"duel\",\"players\":2,\"party\":\"free\"}",
+      "2027-01-01T21:22:42.873Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.102,\"maxMs\":0.152}",
+      "2027-01-01T21:23:42.874Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.127,\"maxMs\":0.179}",
+      "2027-01-01T21:24:32.557Z INFO  room closed {\"room\":\"YCED\",\"reason\":\"inactive\"}",
+      "2027-01-01T21:24:33.258Z INFO  game end {\"room\":\"YNBS\",\"game\":\"duel\",\"reason\":\"finished\"}",
+      "2027-01-01T21:24:40.652Z INFO  game start {\"room\":\"YNBS\",\"game\":\"duel\",\"players\":2,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 128.6
+}

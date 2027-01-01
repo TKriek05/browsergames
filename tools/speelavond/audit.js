@@ -105,6 +105,8 @@ export async function auditPage() {
     const full = el.getBoundingClientRect();
     if (Math.min(full.width, full.height) < SMALL_TARGET && el.type !== 'checkbox') tiny.push(`${label(el)} ${Math.round(full.width)}×${Math.round(full.height)}`);
     if (el.disabled) continue;
+    // Lets every tap through on purpose (the controls list flashing open).
+    if (el.closest('[inert]') || getComputedStyle(el).pointerEvents === 'none') continue;
     // What does a finger in the middle really hit?
     const x = (r.left + r.right) / 2;
     const y = (r.top + r.bottom) / 2;

@@ -1,0 +1,209 @@
+{
+  "game": "archery",
+  "titel": "Raak de Roos",
+  "datum": "2027-01-01T21:03:34.946Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 6,
+    "bots": 0
+  },
+  "instellingen": {
+    "ends": 3,
+    "wind": "normaal",
+    "moving": "laatste"
+  },
+  "fasen": {
+    "pagina geladen": 1.1,
+    "kamer": 1.3,
+    "iedereen binnen": 1.6,
+    "lobby klaar": 3.2,
+    "laadtijd ronde 1": 0.5,
+    "spel geladen": 4.1,
+    "aan het spelen": 6.8,
+    "spel afgelopen": 99.8,
+    "uitslag bekeken": 101.1,
+    "laadtijd ronde 2": 0.7,
+    "tweede ronde": 102.7
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 14,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 17,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "12 van 14 teksten kleiner dan 9 px",
+      "detail": "\"6\" 4.1 px, \"5\" 4.1 px, \"4\" 4.1 px, \"4,9 m/s\" 5.5 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "14 van 17 teksten kleiner dan 9 px",
+      "detail": "\"6\" 6.4 px, \"5\" 6.4 px, \"4\" 6.4 px, \"3\" 6.4 px",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "DYBA",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler5 · 29 · 0 · 0",
+    "2 · Speler2 · 22 · 0 · 0",
+    "3 · Speler4 · 22 · 0 · 0",
+    "4 · Speler3 · 20 · 0 · 0",
+    "5 · Speler1 · 18 · 0 · 0",
+    "6 · Speler6 · 18 · 0 · 0"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 8.7,
+      "langsteFrameMs": 600,
+      "stappen": 20,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 8.8,
+      "langsteFrameMs": 350,
+      "stappen": 22,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 3
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 59.4,
+      "langsteFrameMs": 283,
+      "stappen": 46,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 59.4,
+      "langsteFrameMs": 233,
+      "stappen": 48,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler5",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 59.4,
+      "langsteFrameMs": 217,
+      "stappen": 47,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler6",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 59.3,
+      "langsteFrameMs": 317,
+      "stappen": 47,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 940,
+    "tickGemMs": 0.027,
+    "tickMaxMs": 1.26,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T21:03:36.142Z INFO  room created {\"room\":\"DYBA\",\"game\":\"ghosts\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T21:03:38.641Z INFO  game start {\"room\":\"DYBA\",\"game\":\"archery\",\"players\":6,\"party\":\"free\"}",
+      "2027-01-01T21:03:42.872Z INFO  tick stats {\"rooms\":3,\"avgMs\":0.031,\"maxMs\":0.12}",
+      "2027-01-01T21:03:48.316Z INFO  room closed {\"room\":\"KUZH\",\"reason\":\"inactive\"}",
+      "2027-01-01T21:04:42.872Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.01,\"maxMs\":0.018}",
+      "2027-01-01T21:05:12.841Z INFO  game end {\"room\":\"DYBA\",\"game\":\"archery\",\"reason\":\"finished\"}",
+      "2027-01-01T21:05:16.815Z INFO  game start {\"room\":\"DYBA\",\"game\":\"archery\",\"players\":6,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 103.1
+}

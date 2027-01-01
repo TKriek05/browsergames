@@ -1,0 +1,227 @@
+{
+  "game": "fish",
+  "titel": "Hapvis",
+  "datum": "2027-01-01T20:59:31.771Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 6,
+    "bots": 0
+  },
+  "instellingen": {
+    "duration": 120,
+    "powerups": true
+  },
+  "fasen": {
+    "pagina geladen": 1.3,
+    "kamer": 1.6,
+    "iedereen binnen": 2,
+    "lobby klaar": 3.5,
+    "laadtijd ronde 1": 0.3,
+    "spel geladen": 4,
+    "aan het spelen": 7,
+    "spel afgelopen": 132,
+    "uitslag bekeken": 133.3,
+    "laadtijd ronde 2": 0.3,
+    "tweede ronde": 135.7
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 1,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 9,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 1,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 9,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Stop\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Verlaat\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "horizontale-overflow",
+      "wat": "pagina",
+      "detail": "11 px breder dan het scherm",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "8 van 9 teksten kleiner dan 9 px",
+      "detail": "\"Speler1 12\" 5.9 px, \"Speler1 2\" 5.9 px, \"Speler2 2\" 5.9 px, \"Speler4 2\" 5.9 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "KUZH",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler3 · 88 · 35 · 1",
+    "2 · Speler2 · 73 · 38 · 0",
+    "3 · Speler1 · 65 · 23 · 0",
+    "4 · Speler4 · 61 · 25 · 0",
+    "5 · Speler6 · 52 · 16 · 0",
+    "6 · Speler5 · 38 · 15 · 0"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 59.9,
+      "langsteFrameMs": 50,
+      "stappen": 187,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 191,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 59.9,
+      "langsteFrameMs": 33,
+      "stappen": 189,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 50,
+      "stappen": 190,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler5",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 59.9,
+      "langsteFrameMs": 50,
+      "stappen": 188,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler6",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 59.9,
+      "langsteFrameMs": 50,
+      "stappen": 182,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 3827,
+    "tickGemMs": 0.16,
+    "tickMaxMs": 3.34,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T20:59:33.174Z INFO  room created {\"room\":\"KUZH\",\"game\":\"minigolf\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T20:59:35.615Z INFO  game start {\"room\":\"KUZH\",\"game\":\"fish\",\"players\":6,\"party\":\"free\"}",
+      "2027-01-01T20:59:42.872Z INFO  tick stats {\"rooms\":3,\"avgMs\":0.146,\"maxMs\":0.34}",
+      "2027-01-01T21:00:13.292Z INFO  room closed {\"room\":\"XDMZ\",\"reason\":\"inactive\"}",
+      "2027-01-01T21:00:42.872Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.224,\"maxMs\":1.436}",
+      "2027-01-01T21:01:32.300Z INFO  room closed {\"room\":\"KASH\",\"reason\":\"inactive\"}",
+      "2027-01-01T21:01:42.682Z INFO  game end {\"room\":\"KUZH\",\"game\":\"fish\",\"reason\":\"finished\"}",
+      "2027-01-01T21:01:45.440Z INFO  game start {\"room\":\"KUZH\",\"game\":\"fish\",\"players\":6,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 135.8
+}

@@ -1,7 +1,7 @@
 # Plan: beter op de telefoon
 
-Status: **plan, nog niet gebouwd** (1 januari 2027, branch `ai/telefoon-plan`). Pas bouwen na een ja van Timon op de
-open vragen in §9.
+Status: **goedgekeurd** (alle aanbevelingen in §9 akkoord). Fase T0 (harnas naar `main`, nieuwe meting) is gebouwd op
+`ai/t0-harnas`; de meting staat in `docs/speelavond/RAPPORT.md`.
 
 Twee wensen van Timon:
 
@@ -28,7 +28,11 @@ Dit plan bouwt op `docs/plan-telefooncontroller.md` (PR #7 en #8), `docs/plan-sp
 - **Lobbyrechten** zitten op de server: `Room.handle(player, msg)` controleert `player.id === this.hostId` voor
   instellingen, bots, game wisselen, party-modus en start. `checkCanStart` staat gedeeld in `shared/lobbyrules.js`.
 
-### 1.2 De speelavondtest staat niet op `main`
+### 1.2 De speelavondtest op `main` (T0)
+
+**Sinds T0:** het harnas en de drie tests staan op `main`. Wat T1 en T2 nog moeten bouwen staat in die tests als `todo`
+(draait, meldt, laat `npm test` niet falen); de fase die het bouwt haalt de `todo` weg. Nieuwe meting: 38 van 38 games
+uitgespeeld, zie `docs/speelavond/RAPPORT.md`. De rest van deze paragraaf is de stand van vóór T0.
 
 `ai/sp-samen` heeft 32 commits met telefoonreparaties en een testharnas (`tools/speelavond.js`, `tools/speelavond/`,
 `test/phone-layout.test.js`, `test/artillery-panel.test.js`, `test/touch-hints.test.js`). De branch is afgetakt van
@@ -40,6 +44,21 @@ Gevolg: alles wat in de rapporten "opgelost" heet, is op `main` nog open, behalv
 spelbalk en de uitslag zijn nieuw, dus A1–A3 uit de rapporten moeten opnieuw gemeten worden).
 
 ### 1.3 Per game: speelbaar op de telefoon als scherm
+
+**Meting T0 (1 januari 2027, `docs/speelavond/RAPPORT.md`).** Alles speelt uit, maar er zijn vijf punten die de
+tabellen hieronder raken:
+
+1. **Uitslagbon te breed (staand)**: de lobby wordt 3–249 px te breed en *Ik ben klaar* is niet te raken, bij 14
+   actiegames (ergst: Krochtkruipers, Rammelrand, Tuimelrace). Oude A2, opnieuw in de nieuwe bon. → T2.
+2. **Touchlaag over *Stop* en *Verlaat* (staand)** bij alle 20 games met joystick. Nieuw. → T2.
+3. **Dubbeltik op het bord**: het bordcanvas heeft geen `touch-action`, de tweede tik van een zet valt weg (alle
+   bordspellen). → T1.
+4. **Beurt of uitslag onder de rand** bij Dammen voor 4, Onthoud ’m, Mijnenveger, Pesten, Knalkanon, Zeeslag (staand),
+   Ganzenbord en Erger je niet! (liggend). → T1/T2.
+5. De spelbalk past nu wel (A1 opgelost door PR #19).
+
+Per game is de tabel hieronder bijgewerkt waar de meting iets nieuws zegt; "staand" bij actiegames blijft **half**
+(veld 390 × 219 px, kleinste tekst 5–7 px).
 
 Bron: de speelavondrapporten van 23 december (`docs/speelavond/rapport-*.md` op `ai/sp-samen`), gemeten vóór de
 reparaties, dus de stand van `main` voor zover PR #3–#19 er niets aan veranderde. **Ja** = een hele avond mee te spelen,
@@ -55,7 +74,7 @@ is leeg. Daarom staat staand bij vrijwel elke actiegame op **half**.
 | --- | --- | --- | --- |
 | Boter-kaas-en-eieren | half | ja | Liggend zakt het paneel onder het bord; bord ± 200 × 140 px |
 | Vier op een rij | half | ja | Idem |
-| Dammen | half | ja | Idem; vaknummers 5 px |
+| Dammen | half | half | Idem; vaknummers 4–5 px; dubbeltik (T0) |
 | Dammen voor 4 | nee | nee | Bij 4 spelers staan beurt en *Nog een potje* onder de rand; vakken 21–25 px |
 | Reversi | half | ja | Bord liggend klein; randletters 6–8 px |
 | Schaken | half | ja | Idem |
@@ -90,17 +109,17 @@ is leeg. Daarom staat staand bij vrijwel elke actiegame op **half**.
 | Neon Tikkertje | ja | half | A7 |
 | Kwek Kwek Knal | half | half | Doortikken aan het eind raakt een knop in de lobby (A2) |
 | Tank Tumult | ja | half | A7 |
-| Turbo Kart GP | ja | half | Knoppen lagen liggend over het beeld; sinds `touch: 'arc'` anders, opnieuw meten |
+| Turbo Kart GP | ja | half | T0: liggend geen knoppen over het beeld meer (`touch: 'arc'`); staand *Stop* onder de touchlaag |
 | Spetterveld | half | half | Knoppen over de munitie, uitleg "R = HERLADEN" |
 | Pinguïnbotsen | ja | half | A7 |
 | Hapvis | ja | half | A7 |
 | Kladderkoning | ja | half | A7 |
-| Tuimelrace | half | half | Uitleg met toetsen; via touch nooit tot de finish getest; camera en first person (PR #13) opnieuw meten |
+| Tuimelrace | half | half | Uitleg met toetsen; T0: uitgespeeld met touch, maar uitslagbon staand 115 px te breed |
 | Verstoppertje | half | half | Uitleg "WASD = duwtje, Shift = wiebel", knoppen over het beeld |
-| Luchtgevecht | half | half | Knoppen over de radar, uitleg met Shift en E; opnieuw meten (`touch: 'arc'`) |
-| Rammelrand | opnieuw meten | half | In december blokkeerde een paneel *Ik ben klaar*; game en uitslag zijn sindsdien helemaal nieuw |
-| Kermisknokkers | opnieuw meten | opnieuw meten | Niet in de speelavondtest; `tools/duel-browsercheck.js` test één telefoonpagina |
-| Krochtkruipers | opnieuw meten | opnieuw meten | Niet in de speelavondtest; `tools/crypt-browsercheck.js` test één telefoonpagina |
+| Luchtgevecht | ja | half | T0: liggend geen knoppen over de HUD meer; uitleg met Shift en E |
+| Rammelrand | ja | nee | T0: liggend goed; staand is de uitslagbon 125 px te breed, *Ik ben klaar* niet te raken |
+| Kermisknokkers | ja | half | T0: namen 5,5 px staand, uitslagbon staand 58 px te breed, *Stop* onder de touchlaag |
+| Krochtkruipers | ja | nee | T0: liggend goed; staand is de uitslagbon 249 px te breed, *Ik ben klaar* niet te raken |
 
 **Nergens getest:** een echte telefoon. Alles hierboven is headless Chromium. Wat alleen Timon kan controleren staat in
 `RAPPORT.md` op `ai/sp-samen` (Safari met adresbalk, twee duimen tegelijk, lang drukken, vloeiendheid van 3D).
@@ -333,7 +352,7 @@ PR, laat de site werkend achter en krijgt `pr-review`. Inschatting in bouwersess
 
 | Fase | PR | Inhoud | Hangt af van | Inschatting |
 | --- | --- | --- | --- | --- |
-| **T0** | Harnas naar `main` | `tools/speelavond/` en de drie tests van `ai/sp-samen` naar `main`, aangepast aan de kraamlobby; Kermisknokkers en Krochtkruipers erbij; een nieuwe meting als `docs/speelavond/RAPPORT.md`. De tabel in §1.3 wordt daarmee bijgewerkt. | — | 1–2 |
+| **T0** ✅ | Harnas naar `main` | `tools/speelavond/` en de drie tests van `ai/sp-samen` naar `main`, aangepast aan de kraamlobby; Kermisknokkers en Krochtkruipers erbij; een nieuwe meting als `docs/speelavond/RAPPORT.md`. De tabel in §1.3 wordt daarmee bijgewerkt. | — | 1–2 |
 | **T1** | Reparaties bord, kaart en quiz | Paneel, liggend naast het bord, staande indelingen (Quizkoorts, Pesten, Ganzenbord, Onthoud ’m, Mijnenveger, Zeeslag), lang drukken, verspringend bord. Opnieuw toegepast op de nieuwe `board.css`. | T0 | 2–3 |
 | **T2** | Reparaties arcade en actie | Knalkanon-paneel en schuifbalkjes, namen, HUD-teksten, uitleg op touch, touchknoppen naast het veld (liggend), doortikken na het einde. | T0 | 2 |
 | **T3** | Zakspel-indeling | `phone-frame.js`, `meta.phone` voor elke game, tekstondergrens in `drawText`, 3D-canvas volgt de verhouding, tip + volledig scherm voor twin-stick. Per groep games een commit. | T2 | 4–6 |

@@ -1,0 +1,270 @@
+{
+  "game": "battleship",
+  "titel": "Zeeslag",
+  "datum": "2027-01-01T20:38:22.167Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 2,
+    "bots": 0
+  },
+  "instellingen": {
+    "touching": false,
+    "extraShot": true
+  },
+  "fasen": {
+    "pagina geladen": 0.3,
+    "kamer": 0.6,
+    "iedereen binnen": 0.7,
+    "lobby klaar": 2.2,
+    "laadtijd ronde 1": 0.2,
+    "spel geladen": 2.5,
+    "aan het spelen": 2.5,
+    "spel afgelopen": 32.7,
+    "uitslag bekeken": 33.9,
+    "tweede ronde": 34.1
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "281×396",
+      "canvasDeel": 0.34,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 21,
+      "draaiHint": false
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "223×314",
+      "canvasDeel": 0.21,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 21,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "canvas": "281×396",
+      "canvasDeel": 0.34,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 22,
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "canvas": "223×314",
+      "canvasDeel": 0.21,
+      "touchKnoppen": 0,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 22,
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "status-buiten-beeld",
+      "wat": "beurt of uitslag",
+      "detail": "0 px zichtbaar",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "dubbeltik",
+      "wat": "bordcanvas",
+      "detail": "touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "21 van 21 teksten kleiner dan 9 px",
+      "detail": "\"A\" 7.5 px, \"1\" 7.5 px, \"B\" 7.5 px, \"2\" 7.5 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "pas-na-scrollen",
+      "wat": "button.btn \"Klaar, ten strijde!\"",
+      "detail": "0 van 44 px zichtbaar",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "21 van 21 teksten kleiner dan 9 px",
+      "detail": "\"A\" 5.9 px, \"1\" 5.9 px, \"B\" 5.9 px, \"2\" 5.9 px",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "22 van 22 teksten kleiner dan 9 px",
+      "detail": "\"A\" 4.0 px, \"1\" 4.0 px, \"B\" 4.0 px, \"2\" 4.0 px",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "pas-na-scrollen",
+      "wat": "button.btn \"Nog een potje\"",
+      "detail": "0 van 44 px zichtbaar",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "22 van 22 teksten kleiner dan 9 px",
+      "detail": "\"A\" 3.1 px, \"1\" 3.1 px, \"B\" 3.1 px, \"2\" 3.1 px",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "1 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.icon-btn \"Verwijder Speler2 uit de kamer\"",
+      "fase": "lobby",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "pas-na-scrollen",
+      "wat": "2 knoppen in het zijpaneel",
+      "detail": "button.btn \"✓ Vliegdekschip (5)\", button.btn \"✓ Slagschip (4)\"",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "pas-na-scrollen",
+      "wat": "7 knoppen in het zijpaneel",
+      "detail": "button.btn \"✓ Slagschip (4)\", button.btn \"✓ Kruiser (3)\", button.btn \"✓ Onderzeeër (3)\", button.btn \"✓ Torpedobootjager (2)\", button.btn \"Draai (R): liggend\", button.btn \"Willekeurig\", …",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "pas-na-scrollen",
+      "wat": "1 knoppen in het zijpaneel",
+      "detail": "button.btn \"Terug naar lobby\"",
+      "fase": "uitslag",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "GFTY",
+  "orientatie": "staand",
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 221,
+      "zetten": 71,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 60,
+      "langsteFrameMs": 17,
+      "stappen": 209,
+      "zetten": 77,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 308,
+    "tickGemMs": 0.192,
+    "tickMaxMs": 5.52,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T20:38:22.614Z INFO  room created {\"room\":\"GFTY\",\"game\":\"mines\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T20:38:24.548Z INFO  game start {\"room\":\"GFTY\",\"game\":\"battleship\",\"players\":2,\"party\":\"free\"}",
+      "2027-01-01T20:38:42.865Z INFO  tick stats {\"rooms\":3,\"avgMs\":0.149,\"maxMs\":0.382}"
+    ]
+  },
+  "duurS": 34.1
+}

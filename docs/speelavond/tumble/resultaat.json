@@ -1,0 +1,275 @@
+{
+  "game": "tumble",
+  "titel": "Tuimelrace",
+  "datum": "2027-01-01T21:05:18.258Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 6,
+    "bots": 0
+  },
+  "instellingen": {
+    "course": "fabriek",
+    "limit": 90
+  },
+  "fasen": {
+    "pagina geladen": 1.2,
+    "kamer": 1.4,
+    "iedereen binnen": 1.9,
+    "lobby klaar": 3.6,
+    "laadtijd ronde 1": 0.7,
+    "spel geladen": 4.5,
+    "aan het spelen": 7.2,
+    "spel afgelopen": 96.5,
+    "uitslag bekeken": 97.9,
+    "laadtijd ronde 2": 0.5,
+    "tweede ronde": 105.7
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 4,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 15,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 4,
+      "knoppenOverVeld": 0.04,
+      "canvasTeksten": 15,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Stop\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Verlaat\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "horizontale-overflow",
+      "wat": "pagina",
+      "detail": "115 px breder dan het scherm",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "buiten-beeld",
+      "wat": "16 elementen door de te brede pagina",
+      "detail": "button.btn \"Start spel\", h2.bon__spel \"Tuimelrace\", th.getal \"Geduwd\", th.getal \"Gevallen\", td.getal \"1\", td.getal \"6\", …",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <button type=\"button\" data-key=\"pad\" aria-pressed=\"false\" class=\"btn btn--small btn--pad\" title=\"Je eigen telefoon als controller\">…</button> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler2, Speler6",
+      "fase": "hele spel",
+      "aantal": 2
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <div class=\"lobby__links\">…</div> intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler4",
+      "fase": "hele spel",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "12 van 15 teksten kleiner dan 9 px",
+      "detail": "\"Speler2\" 5.5 px, \"Speler6\" 5.5 px, \"Speler3\" 5.5 px, \"Speler4\" 5.5 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "8 van 15 teksten kleiner dan 9 px",
+      "detail": "\"Speler2\" 8.5 px, \"Speler6\" 8.5 px, \"Speler3\" 8.5 px, \"Speler4\" 8.5 px",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "DJHC",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler6 · 10 · 1/1 · 1 · 6",
+    "2 · Speler1 · 0 · 0/1 · 0 · 8",
+    "3 · Speler2 · 0 · 0/1 · 1 · 6",
+    "4 · Speler3 · 0 · 0/1 · 2 · 14",
+    "5 · Speler4 · 0 · 0/1 · 1 · 13",
+    "6 · Speler5 · 0 · 0/1 · 4 · 13"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 12.8,
+      "langsteFrameMs": 333,
+      "stappen": 49,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 2
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 12.9,
+      "langsteFrameMs": 417,
+      "stappen": 55,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <button type=\"button\" data-key=\"pad\" aria-pressed=\"false\" class=\"btn btn--small btn--pad\" title=\"Je eigen telefoon als controller\">…</button> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 2
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 59.6,
+      "langsteFrameMs": 117,
+      "stappen": 133,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 59.6,
+      "langsteFrameMs": 167,
+      "stappen": 132,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <div class=\"lobby__links\">…</div> intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler5",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 59.6,
+      "langsteFrameMs": 100,
+      "stappen": 131,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler6",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 59.6,
+      "langsteFrameMs": 150,
+      "stappen": 134,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <button type=\"button\" data-key=\"pad\" aria-pressed=\"false\" class=\"btn btn--small btn--pad\" title=\"Je eigen telefoon als controller\">…</button> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 2793,
+    "tickGemMs": 0.189,
+    "tickMaxMs": 2.88,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T21:05:19.586Z INFO  room created {\"room\":\"DJHC\",\"game\":\"invaders\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T21:05:22.201Z INFO  game start {\"room\":\"DJHC\",\"game\":\"tumble\",\"players\":6,\"party\":\"free\"}",
+      "2027-01-01T21:05:35.330Z INFO  room closed {\"room\":\"NJWS\",\"reason\":\"inactive\"}",
+      "2027-01-01T21:05:42.872Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.177,\"maxMs\":0.393}",
+      "2027-01-01T21:06:42.872Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.153,\"maxMs\":0.291}",
+      "2027-01-01T21:06:53.668Z INFO  game end {\"room\":\"DJHC\",\"game\":\"tumble\",\"reason\":\"finished\"}",
+      "2027-01-01T21:07:01.327Z INFO  game start {\"room\":\"DJHC\",\"game\":\"tumble\",\"players\":6,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 105.9
+}

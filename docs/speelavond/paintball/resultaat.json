@@ -1,0 +1,296 @@
+{
+  "game": "paintball",
+  "titel": "Spetterveld",
+  "datum": "2027-01-01T20:52:55.142Z",
+  "status": "ok",
+  "blocker": null,
+  "spelers": {
+    "echt": 6,
+    "bots": 0
+  },
+  "instellingen": {
+    "duration": 120,
+    "arena": "bouw",
+    "powerups": true
+  },
+  "fasen": {
+    "pagina geladen": 1.4,
+    "kamer": 1.7,
+    "iedereen binnen": 2.1,
+    "lobby klaar": 3.7,
+    "laadtijd ronde 1": 0.8,
+    "spel geladen": 4.8,
+    "aan het spelen": 7.3,
+    "spel afgelopen": 132,
+    "uitslag bekeken": 133.3,
+    "laadtijd ronde 2": 0.7,
+    "tweede ronde": 141.4
+  },
+  "metingen": {
+    "lobby-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "lobby-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    },
+    "spel-staand": {
+      "scherm": "390×844",
+      "canvas": "390×219",
+      "canvasDeel": 0.26,
+      "touchKnoppen": 4,
+      "knoppenOverVeld": 0,
+      "canvasTeksten": 11,
+      "draaiHint": true
+    },
+    "spel-liggend": {
+      "scherm": "844×390",
+      "canvas": "600×338",
+      "canvasDeel": 0.62,
+      "touchKnoppen": 4,
+      "knoppenOverVeld": 0.04,
+      "canvasTeksten": 10,
+      "draaiHint": false
+    },
+    "uitslag-staand": {
+      "scherm": "390×844",
+      "draaiHint": false
+    },
+    "uitslag-liggend": {
+      "scherm": "844×390",
+      "draaiHint": false
+    }
+  },
+  "bevindingen": [
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Stop\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "knop-bedekt",
+      "wat": "button.hud__btn \"Verlaat\"",
+      "detail": "onder div.touch__zone",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "horizontale-overflow",
+      "wat": "pagina",
+      "detail": "35 px breder dan het scherm",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "buiten-beeld",
+      "wat": "9 elementen door de te brede pagina",
+      "detail": "button.btn \"Start spel\", h2.bon__spel \"Spetterveld\", th.getal \"Raak\", td.getal \"2%\", td.getal \"0%\", td.getal \"0%\", …",
+      "fase": "uitslag",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=KBJK</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler2",
+      "fase": "hele spel",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <p class=\"muted small kamerkaart__link\">…</p> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler4",
+      "fase": "hele spel",
+      "aantal": 1
+    },
+    {
+      "ernst": "fout",
+      "soort": "tik-mislukt",
+      "wat": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <p id=\"local-reason\" class=\"muted small\">De kamer is vol.</p> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)",
+      "detail": "Speler6",
+      "fase": "hele spel",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-afgekapt",
+      "wat": "canvastekst \"Speler4\"",
+      "detail": "-77,427 30×7, veld 0,337 390×219",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-klein",
+      "wat": "9 van 11 teksten kleiner dan 9 px",
+      "detail": "\"Speler4\" 6.9 px, \"Speler6\" 6.9 px, \"Speler1  0\" 6.9 px, \"Speler2  0\" 6.9 px",
+      "fase": "spelen",
+      "orientatie": "staand",
+      "aantal": 1
+    },
+    {
+      "ernst": "waarschuwing",
+      "soort": "canvastekst-afgekapt",
+      "wat": "canvastekst \"Speler3\"",
+      "detail": "-106,215 46×11, veld 122,52 600×338",
+      "fase": "spelen",
+      "orientatie": "liggend",
+      "aantal": 1
+    },
+    {
+      "ernst": "info",
+      "soort": "onder-vaste-balk",
+      "wat": "3 knoppen onder een vaste balk (vrij na scrollen)",
+      "detail": "button.btn \"Kopieer link\", button.btn \"QR-code\", button.btn \"Telefoon als controller\"",
+      "fase": "lobby",
+      "orientatie": "liggend",
+      "aantal": 1
+    }
+  ],
+  "schermafbeeldingen": [
+    "lobby-staand.jpg",
+    "lobby-liggend.jpg",
+    "spel-staand.jpg",
+    "spel-liggend.jpg",
+    "uitslag-staand.jpg",
+    "uitslag-liggend.jpg"
+  ],
+  "kamercode": "KBJK",
+  "orientatie": "liggend (oneven spelers), staand (even spelers): de client vraagt om te draaien",
+  "uitslag": [
+    "1 · Speler5 · 0 · 0 · 2%",
+    "2 · Speler1 · 0 · 0 · 0%",
+    "3 · Speler2 · 0 · 0 · 0%",
+    "4 · Speler4 · 0 · 0 · 0%",
+    "5 · Speler6 · 0 · 0 · 0%",
+    "6 · Speler3 · 0 · 0 · 0%"
+  ],
+  "clients": [
+    {
+      "naam": "Speler1",
+      "tekent3D": true,
+      "orientatie": "liggend",
+      "fps": 9.5,
+      "langsteFrameMs": 567,
+      "stappen": 36,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 2
+    },
+    {
+      "naam": "Speler2",
+      "tekent3D": true,
+      "orientatie": "staand",
+      "fps": 9.6,
+      "langsteFrameMs": 367,
+      "stappen": 40,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <span class=\"kamerkaart__url\">127.0.0.1:45001/?room=KBJK</span> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 2
+    },
+    {
+      "naam": "Speler3",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 55.6,
+      "langsteFrameMs": 200,
+      "stappen": 147,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 1
+    },
+    {
+      "naam": "Speler4",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 55.6,
+      "langsteFrameMs": 200,
+      "stappen": 142,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <p class=\"muted small kamerkaart__link\">…</p> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 2
+    },
+    {
+      "naam": "Speler5",
+      "tekent3D": false,
+      "orientatie": "liggend",
+      "fps": 55.5,
+      "langsteFrameMs": 233,
+      "stappen": 152,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [],
+      "genegeerd": 0
+    },
+    {
+      "naam": "Speler6",
+      "tekent3D": false,
+      "orientatie": "staand",
+      "fps": 55.5,
+      "langsteFrameMs": 167,
+      "stappen": 143,
+      "zetten": 0,
+      "tikkenZonderZet": 0,
+      "bedieningsfouten": [],
+      "meldingen": [
+        {
+          "soort": "tik-mislukt",
+          "tekst": "Ik ben klaar: een tik kwam niet aan (locator.tap: Timeout 5000ms exceeded. · - done scrolling · - <p id=\"local-reason\" class=\"muted small\">De kamer is vol.</p> from <div class=\"lobby__links\">…</div> subtree intercepts pointer events · - retrying tap action · - waiting 500ms)"
+        }
+      ],
+      "genegeerd": 1
+    }
+  ],
+  "server": {
+    "gestopt": null,
+    "ticks": 3862,
+    "tickGemMs": 0.175,
+    "tickMaxMs": 2.22,
+    "stderr": [],
+    "stdout": [
+      "2027-01-01T20:52:56.236Z INFO  room closed {\"room\":\"CAFR\",\"reason\":\"inactive\"}",
+      "2027-01-01T20:52:56.649Z INFO  room created {\"room\":\"KBJK\",\"game\":\"breakout\",\"party\":\"free\",\"ip\":\"cf10e2667e\"}",
+      "2027-01-01T20:52:59.196Z INFO  game start {\"room\":\"KBJK\",\"game\":\"paintball\",\"players\":6,\"party\":\"free\"}",
+      "2027-01-01T20:53:06.242Z INFO  room closed {\"room\":\"JEXT\",\"reason\":\"inactive\"}",
+      "2027-01-01T20:53:42.868Z INFO  tick stats {\"rooms\":3,\"avgMs\":0.155,\"maxMs\":0.278}",
+      "2027-01-01T20:54:30.253Z INFO  room closed {\"room\":\"EFHN\",\"reason\":\"inactive\"}",
+      "2027-01-01T20:54:42.868Z INFO  tick stats {\"rooms\":2,\"avgMs\":0.158,\"maxMs\":0.296}",
+      "2027-01-01T20:54:55.256Z INFO  room closed {\"room\":\"SBRY\",\"reason\":\"inactive\"}",
+      "2027-01-01T20:55:06.263Z INFO  game end {\"room\":\"KBJK\",\"game\":\"paintball\",\"reason\":\"finished\"}",
+      "2027-01-01T20:55:13.674Z INFO  game start {\"room\":\"KBJK\",\"game\":\"paintball\",\"players\":6,\"party\":\"free\"}"
+    ]
+  },
+  "duurS": 141.6
+}
