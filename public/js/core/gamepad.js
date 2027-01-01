@@ -12,9 +12,16 @@
 //   see nothing, and a button that is still held afterwards only counts again
 //   once it was let go (closing a menu with A must not fire).
 //
+// - setRemote(): the paired phone as a remote control in the lobby (kruis,
+//   OK, Terug, Menu). It is one more controller, with its own index
+//   (REMOTE_INDEX), so the menus need nothing new; it is never a real pad
+//   (no settings, no vibration) and drops out after PAD_STALE_MS of silence.
+//
 // The Gamepad API needs a secure context: https or localhost (`supported`).
 import { local } from './storage.js';
 import { PAD_BUTTONS, DEFAULT_GAMEPAD, padKind, padLabel, PAD_KIND_NAMES } from '../../../shared/gamepads.js';
+import { BTN } from '../../../shared/messages.js';
+import { PAD_STALE_MS } from '../../../shared/constants.js';
 
 export const DEADZONES = Object.freeze({ small: 0.1, normal: 0.18, large: 0.3 });
 export const LOOK_SENS = Object.freeze({ low: 0.6, normal: 1, high: 1.5 });
@@ -22,6 +29,8 @@ const FULL = 0.95; // a worn stick does not reach 1: this counts as fully out
 const TRIGGER_ON = 0.35; // an analogue trigger counts as pressed from here
 const IDLE_MS = 20000; // no vibration this long after the last use
 const DEFAULTS = Object.freeze({ dead: 'normal', sens: 'normal', rumble: true });
+export const REMOTE_INDEX = -2; // the phone remote (real pads count from 0)
+const REMOTE_DIR = 0.5; // a remote axis this far out = that direction of the cross
 const DPAD = (1 << PAD_BUTTONS.Up) | (1 << PAD_BUTTONS.Down) | (1 << PAD_BUTTONS.Left) | (1 << PAD_BUTTONS.Right);
 
 export const RUMBLE = Object.freeze({
@@ -67,8 +76,47 @@ export class Gamepads {
     this._centred = new Set(); // non-standard pads whose right stick was seen at rest
     this._sinks = new Set();
     this._listeners = new Set();
-    this._known = '';
+    this._known = '|';
     this._v = { x: 0, y: 0 };
+    this._remote = null; // the phone remote as a fake Gamepad, see setRemote()
+    this._remoteAt = 0;
+  }
+
+  // Is the controller in use the phone remote (not a real controller)?
+  get remote() {
+    return this.index === REMOTE_INDEX;
+  }
+
+  // The paired phone in the lobby: its buttons (BTN bits) and cross (ax/ay,
+  // -1..1) as one more controller with the standard mapping.
+  setRemote(buttons, ax, ay) {
+    if (!this._remote) {
+      this._remote = {
+        index: REMOTE_INDEX, id: 'Telefoon', mapping: 'standard', connected: true, remote: true,
+        axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+      };
+    }
+    const b = this._remote.buttons;
+    const set = (name, on) => {
+      b[PAD_BUTTONS[name]].pressed = on;
+      b[PAD_BUTTONS[name]].value = on ? 1 : 0;
+    };
+    set('A', (buttons & BTN.A) !== 0);
+    set('B', (buttons & BTN.B) !== 0);
+    set('Start', (buttons & BTN.START) !== 0);
+    set('Left', ax < -REMOTE_DIR);
+    set('Right', ax > REMOTE_DIR);
+    set('Up', ay < -REMOTE_DIR);
+    set('Down', ay > REMOTE_DIR);
+    this._remoteAt = performance.now();
+    this.poll();
+  }
+
+  // The phone stopped being a remote (a game starts, the phone went away).
+  clearRemote() {
+    if (!this._remote) return;
+    this._remote = null;
+    this.poll();
   }
 
   // The browser has the API here (it is hidden outside https/localhost).
@@ -84,7 +132,7 @@ export class Gamepads {
   }
 
   get name() {
-    return PAD_KIND_NAMES[this.kind];
+    return this.remote ? 'Telefoon' : PAD_KIND_NAMES[this.kind];
   }
 
   // Is the player using the controller right now (not mouse or keys)?
@@ -98,25 +146,28 @@ export class Gamepads {
     let newest = null;
     let chosen = null;
     let current = null;
-    let ids = '';
-    if (this.supported) {
-      for (const p of navigator.getGamepads()) {
-        if (!p || p.connected === false || (this.accept && !this.accept(p.index))) continue;
-        const held = heldMask(p);
-        const went = held & ~(this._last.get(p.index) ?? held); // held on connect: no press
-        this._last.set(p.index, held);
-        ids += `${p.index}:${p.id}|`;
-        first ??= p;
-        if (went) newest = p;
-        if (p.index === this.chosen) chosen = p;
-        if (p.index === this.index) current = p;
-        if (went) for (const s of this._sinks) s.pending.set(p.index, (s.pending.get(p.index) ?? 0) | went);
-      }
+    let ids = '|';
+    if (this._remote && performance.now() - this._remoteAt > PAD_STALE_MS) this._remote = null; // the phone went quiet
+    const real = this.supported ? navigator.getGamepads() : [];
+    for (let i = 0; i <= real.length; i++) {
+      const p = i < real.length ? real[i] : this._remote; // the phone remote last
+      if (!p || p.connected === false || (this.accept && !this.accept(p.index))) continue;
+      const held = heldMask(p);
+      const went = held & ~(this._last.get(p.index) ?? held); // held on connect: no press
+      this._last.set(p.index, held);
+      ids += `${p.index}:${p.id}|`;
+      first ??= p;
+      if (went) newest = p;
+      if (p.index === this.chosen) chosen = p;
+      if (p.index === this.index) current = p;
+      if (went) for (const s of this._sinks) s.pending.set(p.index, (s.pending.get(p.index) ?? 0) | went);
     }
-    const pad = chosen ?? newest ?? current ?? first;
+    // The phone remote takes over with a press and keeps it until a real
+    // controller presses something (also the one the player chose).
+    const pad = newest?.remote || (current?.remote && !newest) ? newest ?? current : chosen ?? newest ?? current ?? first;
     const changed = ids !== this._known || (pad?.index ?? -1) !== this.index;
     if ((pad?.index ?? -1) !== this.index) this._block = 0;
-    if (ids !== this._known) for (const i of [...this._last.keys()]) if (!ids.includes(`${i}:`)) this._last.delete(i);
+    if (ids !== this._known) for (const i of [...this._last.keys()]) if (!ids.includes(`|${i}:`)) this._last.delete(i);
     this._known = ids;
     this.connected = !!pad;
     this.index = pad?.index ?? -1;
@@ -131,7 +182,7 @@ export class Gamepads {
       s.tapped |= p & ~this._block;
     }
     if (changed) {
-      if (pad) this.kind = padKind(pad.id);
+      if (pad) this.kind = pad.remote ? 'generic' : padKind(pad.id);
       for (const fn of [...this._listeners]) fn(this);
     }
     return this;
@@ -206,7 +257,7 @@ export class Gamepads {
   // using the controller, switched it off or asked for reduced motion.
   rumble(kind) {
     const effect = RUMBLE[kind];
-    if (!effect || !this.settings.rumble || !this.usedWithin(IDLE_MS)) return false;
+    if (!effect || this.remote || !this.settings.rumble || !this.usedWithin(IDLE_MS)) return false;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
     const pad = this.list().find((p) => p.index === this.index);
     const motor = pad?.vibrationActuator;

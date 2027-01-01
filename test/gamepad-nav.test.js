@@ -43,7 +43,7 @@ function setup(options = {}) {
   globalThis.requestAnimationFrame = (f) => frames.push(f);
   globalThis.cancelAnimationFrame = () => {};
   const root = document.createElement('main');
-  const add = (tag, y, type) => {
+  const add = (tag, y, type, { offLimits = false } = {}) => {
     const el = document.createElement(tag);
     if (type) el.type = type;
     el.options = [];
@@ -53,7 +53,7 @@ function setup(options = {}) {
     el.getBoundingClientRect = () => ({ left: 0, top: y, width: 100, height: 40 });
     el.getClientRects = () => [1];
     el.scrollIntoView = () => {};
-    el.closest = () => null;
+    el.closest = (sel) => (offLimits && sel === '[data-pad="no"]' ? el : null);
     el.matches = () => false;
     root.append(el);
     return el;
@@ -66,13 +66,14 @@ function setup(options = {}) {
   document.body.dataset.view = 'lobby';
   const sink = { tapped: 0 };
   const pads = {
-    connected: true, raw: 0, lx: 0, ly: 0, rx: 0, ry: 0, name: 'x', kind: 'xbox', captured: false,
+    connected: true, remote: false, raw: 0, lx: 0, ly: 0, rx: 0, ry: 0, name: 'x', kind: 'xbox', captured: false,
     sink: () => sink, dropSink() {}, poll() {}, onChange: () => () => {}, usedWithin: () => false,
     capture(on) { pads.captured = on; },
   };
   const calls = [];
   const host = { padScope: () => null, padSystem: () => false, onGamepad: (went) => calls.push(went) };
-  const nav = createGamepadNav({ host, overlay: { hidden: true }, pads, ...options });
+  const focused = [];
+  const nav = createGamepadNav({ host, overlay: { hidden: true }, pads, onFocus: (el, remote) => focused.push([el, remote]), ...options });
   let now = 0;
   const frame = () => frames.splice(0).forEach((f) => f((now += 16)));
   const tap = (name) => {
@@ -81,7 +82,7 @@ function setup(options = {}) {
     pads.raw = 0;
     frame();
   };
-  return { add, tap, frame, pads, sink, calls, done() {
+  return { add, tap, frame, pads, sink, calls, focused, done() {
     nav.destroy();
     [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = old;
     dom.restore();
@@ -174,5 +175,31 @@ test('the nav of a splitscreen pane: only its game, silent while a menu is open'
   t.calls.length = 0;
   t.tap('A');
   assert.deepEqual([b.clicks, t.calls.length, t.pads.captured], [0, 0, true]);
+  t.done();
+});
+
+test('phone remote: never reaches [data-pad="no"] (kick, leave, pairing), a real controller does', () => {
+  const t = setup();
+  const a = t.add('button', 0);
+  const kick = t.add('button', 60, null, { offLimits: true });
+  const c = t.add('button', 120);
+  a.focus();
+  t.pads.remote = true;
+  t.frame();
+  t.tap('Down');
+  assert.equal(document.activeElement, c, 'skips the button out of reach');
+  assert.deepEqual(t.focused.at(-1), [c, true]);
+  // The focus was left on it by the mouse: OK from the phone does not press it.
+  kick.focus();
+  t.tap('A');
+  assert.equal(kick.clicks, 0);
+  assert.notEqual(document.activeElement, kick);
+  // A real controller in the same place does reach it.
+  t.pads.remote = false;
+  a.focus();
+  t.tap('Down');
+  assert.equal(document.activeElement, kick);
+  t.tap('A');
+  assert.equal(kick.clicks, 1);
   t.done();
 });

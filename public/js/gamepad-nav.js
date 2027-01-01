@@ -8,6 +8,11 @@
 // keyboard can do works, with the same focus ring. A text field you are
 // typing in is never left by a stick (only by a press on the d-pad), and a
 // <select> is changed with A, up/down, A (B = never mind).
+//
+// The paired phone can be the controller too, as a remote in the lobby
+// (gamepads.remote). It presses buttons of this screen, so it never reaches
+// an element inside [data-pad="no"]: kick, leave, pairing, names (the same
+// list the virtual pointer of the phone skips).
 import { gamepads } from './core/gamepad.js';
 import { PAD_BUTTONS, padLabel } from '../../shared/gamepads.js';
 import { h, toast } from './core/ui.js';
@@ -99,18 +104,23 @@ const WAIT = Object.freeze({ key: 'wacht', roots: [], scroller: null }); // a pa
 const isText = (el) => !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable || (el.tagName === 'INPUT' && TEXT_TYPES.has(el.type)));
 const isValue = (el) => el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type === 'range');
 
+// Out of reach of the phone (kick, leave, pairing, names).
+export const offLimits = (el) => !!el.closest?.('[data-pad="no"]');
+
 function rectOf(el) {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 }
 
-export function focusables(roots) {
+// phone: the phone remote drives, so skip [data-pad="no"].
+export function focusables(roots, phone = false) {
   const out = [];
   for (const root of roots) {
     if (!root) continue;
     for (const el of root.querySelectorAll(FOCUSABLE)) {
       if (el.disabled || el.type === 'hidden' || el.classList.contains('skip-link')) continue;
       if (el.closest('[hidden], [inert]') || !el.getClientRects().length) continue;
+      if (phone && offLimits(el)) continue;
       out.push(el);
     }
   }
@@ -124,7 +134,8 @@ export function focusables(roots) {
 // the controllers of that player as pads. It only drives that pane: the board
 // and its side panel. Dialogs and the menu belong to the nav of the page;
 // while one is open (or blocked()) this player's controller does nothing.
-export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, busy = null, pane = null }) {
+// onFocus(el, remote): the nav moved the focus (remote: by the phone).
+export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, busy = null, pane = null, onFocus = null }) {
   const sink = pads.sink();
   const repeater = createRepeater();
   let raf = 0;
@@ -161,6 +172,7 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, b
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     lastRect = rectOf(el);
+    onFocus?.(el, pads.remote);
   }
 
   function defaultTarget(list) {
@@ -171,7 +183,7 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, b
   function move(s, dx, dy, stick) {
     const active = document.activeElement;
     if (isText(active) && active !== padFocus && stick) return; // typing: a drifting stick changes nothing
-    const list = focusables(s.roots);
+    const list = focusables(s.roots, pads.remote);
     if (!list.length) return;
     const inside = active && active !== document.body && s.roots.some((r) => r?.contains(active));
     const from = inside ? rectOf(active) : lastRect;
@@ -225,7 +237,7 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, b
 
   function confirm(s) {
     const active = document.activeElement;
-    const list = focusables(s.roots);
+    const list = focusables(s.roots, pads.remote);
     if (!list.includes(active)) return focus(defaultTarget(list));
     if (isValue(active)) return startEdit(active);
     if (isText(active)) {
@@ -242,11 +254,12 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, b
     if (s.back) return s.back();
     const root = s.view ?? s.roots[0];
     const click = root?.querySelector('[data-back="click"]');
-    if (click) {
+    if (click && !(pads.remote && offLimits(click))) {
       click.click();
       return focus(document.querySelector(`[data-key="${CSS.escape(click.dataset.key ?? '')}"]`));
     }
-    focus(root?.querySelector('[data-back="focus"]') ?? focusables([root])[0]);
+    const spot = root?.querySelector('[data-back="focus"]');
+    focus(spot && !(pads.remote && offLimits(spot)) ? spot : focusables([root], pads.remote)[0]);
   }
 
   function frame(now) {
@@ -275,7 +288,7 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, b
       lastRect = null;
       if (edit) endEdit(false);
       // Another screen while you play with the controller: start at its main button.
-      if (s && pads.usedWithin(4000) && !isText(document.activeElement)) focus(defaultTarget(focusables(s.roots)));
+      if (s && pads.usedWithin(4000) && !isText(document.activeElement)) focus(defaultTarget(focusables(s.roots, pads.remote)));
     }
     if (s === WAIT) return;
     if (document.body.dataset.view === 'game' && !s?.key.match(/^(dialog|overlay)$/) && host.padSystem(went)) return;
@@ -293,7 +306,7 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, b
     if (went & B('A')) confirm(s);
     else if (went & B('B')) back(s);
     else if (went & B('Start')) {
-      const main = defaultTarget(focusables(s.roots));
+      const main = defaultTarget(focusables(s.roots, pads.remote));
       if (main && main === document.activeElement) confirm(s);
       else focus(main);
     } else if (went & B('Select')) s.view?.querySelector('.ctl-block')?.scrollIntoView({ block: 'center' });
@@ -313,15 +326,18 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, b
     pads.capture(false);
   }
 
+  let wasRemote = false;
   const off = pads.onChange(() => {
     if (pads.connected) start();
+    if (pads.connected) wasRemote = pads.remote;
     if (pads.connected === seen) return;
     seen = pads.connected;
     if (pane) return; // the nav of the page says it
-    if (seen) toast(`${pads.name} verbonden. ${padLabel('A', pads.kind).text} = kiezen, ${padLabel('B', pads.kind).text} = terug.`, { type: 'ok' });
+    if (seen && pads.remote) toast('Telefoon als afstandsbediening: kruis = kiezen, OK = drukken, Terug = terug.', { type: 'ok' });
+    else if (seen) toast(`${pads.name} verbonden. ${padLabel('A', pads.kind).text} = kiezen, ${padLabel('B', pads.kind).text} = terug.`, { type: 'ok' });
     else {
       delete document.body.dataset.input;
-      toast('Controller weg.');
+      if (!wasRemote) toast('Controller weg.');
     }
   });
   const poll = () => pads.poll();
@@ -353,7 +369,7 @@ export const SENS_LABELS = { low: 'Langzaam', normal: 'Normaal', high: 'Snel' };
 
 // Lobby: the connected controller with its settings, or null.
 export function gamepadBlock(pads = gamepads) {
-  if (!pads.connected) return null;
+  if (!pads.connected || pads.remote) return null; // the phone remote has no settings
   const select = (key, label, options, value, onchange) => h('div', { class: 'field' },
     h('label', { for: `gp-${key}` }, label),
     h('select', { id: `gp-${key}`, class: 'select', 'data-key': `gp-${key}`, onchange: (e) => onchange(e.target.value) },

@@ -120,7 +120,7 @@ export class Lobby {
         h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'color', onclick: () => this.send(C2S.COLOR) }, 'Andere kleur'),
         h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'rename', onclick: () => this._rename() }, 'Naam wijzigen'),
       ] : null,
-      h('button', { class: 'btn btn--small btn--ghost', type: 'button', 'data-key': 'leave', 'data-back': 'focus', onclick: () => this.onLeave() }, icon('terug', 'icon--16'), 'Verlaat kamer')));
+      h('button', { class: 'btn btn--small btn--ghost', type: 'button', 'data-key': 'leave', 'data-back': 'focus', 'data-pad': 'no', onclick: () => this.onLeave() }, icon('terug', 'icon--16'), 'Verlaat kamer')));
     playersPanel.append(h('div', { class: 'reactions', role: 'group', 'aria-label': 'Snelle reacties' },
       ...REACTIONS.map((text, i) => h('button', {
         class: 'reactions__btn', type: 'button', 'data-key': `react-${i}`, 'aria-label': `Reageer: ${text}`,
@@ -221,7 +221,7 @@ export class Lobby {
         onclick: () => { this.showQr = !this.showQr; this.render(); },
       }, icon('qr', 'icon--16'), this.showQr ? 'Verberg QR' : 'QR-code'),
       h('button', {
-        class: 'btn btn--small btn--pad', type: 'button', 'data-key': 'pad', 'aria-pressed': String(this.pad.isOpen || this.session.pad.paired),
+        class: 'btn btn--small btn--pad', type: 'button', 'data-key': 'pad', 'data-pad': 'no', 'aria-pressed': String(this.pad.isOpen || this.session.pad.paired),
         title: 'Je eigen telefoon als controller',
         onclick: () => (this.pad.isOpen ? this.pad.close() : this.pad.open()),
       }, icon('telefoon', 'icon--16'), this.session.pad.paired ? 'Telefoon gekoppeld' : 'Telefoon als controller'),
@@ -272,7 +272,7 @@ export class Lobby {
       );
     } else if (isHost && !isMe && !here && !p.bot) {
       tools.append(h('button', {
-        class: 'icon-btn', type: 'button', 'data-key': `kick-${p.id}`, 'aria-label': `Verwijder ${p.name} uit de kamer`, title: 'Uit de kamer zetten',
+        class: 'icon-btn', type: 'button', 'data-key': `kick-${p.id}`, 'data-pad': 'no', 'aria-label': `Verwijder ${p.name} uit de kamer`, title: 'Uit de kamer zetten',
         onclick: async () => {
           const ok = await dialog({
             title: `${p.name} verwijderen?`,
@@ -358,7 +358,7 @@ export class Lobby {
 
   async _rename() {
     const me = this.session.myPlayer;
-    const input = h('input', { class: 'input', value: me?.name ?? '', maxlength: String(NAME_MAX_LENGTH), 'aria-label': 'Nieuwe bijnaam', autocomplete: 'nickname' });
+    const input = h('input', { class: 'input', value: me?.name ?? '', maxlength: String(NAME_MAX_LENGTH), 'aria-label': 'Nieuwe bijnaam', autocomplete: 'nickname', 'data-pad': 'no' });
     const ok = await dialog({
       title: 'Naam wijzigen',
       body: input,

@@ -143,7 +143,8 @@ class PadLink {
     if (this.isOpen && !paired) {
       body.push(h('button', { class: 'btn btn--small', type: 'button', 'data-key': `pad-hide-${this.id}`, onclick: () => { this.close(); onHide?.(); } }, 'Verberg'));
     }
-    return h('section', { class: 'padlink papier', 'aria-labelledby': this.titleId },
+    // Pairing is never done by a phone (the remote skips it, gamepad-nav.js).
+    return h('section', { class: 'padlink papier', 'aria-labelledby': this.titleId, 'data-pad': 'no' },
       h('h3', { id: this.titleId, class: 'padlink__title' }, icon('telefoon'), this.who ? `Telefoon van ${this.who}` : 'Telefoon als controller'),
       ...body);
   }

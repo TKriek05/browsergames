@@ -29,7 +29,8 @@ export function localBlock(party) {
   const secret = game?.split === false && party.guests.length
     ? h('p', { class: 'padlink__warn' }, 'Dit spel heeft geheime informatie: met meer spelers op één scherm kan het niet starten. Zet de extra spelers op ‘Kijk mee’ of kies een ander spel.')
     : null;
-  return h('section', { class: 'panel local', 'aria-labelledby': 'local-title' },
+  // Out of reach of the phone remote until phase M5 (docs/plan-telefoon-beter.md).
+  return h('section', { class: 'panel local', 'aria-labelledby': 'local-title', 'data-pad': 'no' },
     h('h2', { id: 'local-title', class: 'panel__title' }, icon('spelers'), 'Spelers op dit scherm'),
     h('p', { class: 'muted small' }, party.guests.length
       ? 'Elke speler krijgt een eigen vak op dit scherm en bestuurt met een eigen telefoon of controller. Het toetsenbord blijft van jou.'
@@ -117,7 +118,7 @@ function guestRow(party, g, n) {
 }
 
 async function rename(party, g) {
-  const input = h('input', { class: 'input', value: g.myPlayer?.name ?? '', maxlength: String(NAME_MAX_LENGTH), 'aria-label': 'Nieuwe naam', autocomplete: 'off' });
+  const input = h('input', { class: 'input', value: g.myPlayer?.name ?? '', maxlength: String(NAME_MAX_LENGTH), 'aria-label': 'Nieuwe naam', autocomplete: 'off', 'data-pad': 'no' });
   const ok = await dialog({
     title: 'Naam wijzigen',
     body: input,
