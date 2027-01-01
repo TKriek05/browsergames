@@ -31,6 +31,8 @@ export const ICONS = {
   lot: [rect(3, 3, 18, 18, 3), p('M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01')],
   stem: [p('M4 12l5 5L20 6'), rect(2, 2, 20, 20, 3)],
   beker: [p('M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z'), p('M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4')],
+  tv: [rect(3, 4, 18, 13, 2), p('M8 21h8M12 17v4')],
+  pijl: [p('M6 15l6-6 6 6')],
 };
 
 // <svg class="icon"> with the shapes of one icon. Always decorative: the
