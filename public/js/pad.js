@@ -11,6 +11,7 @@ import { h, clear, confirmDialog, prefersReducedMotion } from './core/ui.js';
 import { session as store, local } from './core/storage.js';
 import { createPadControls, PAD_SPEEDS } from './pad-controls.js';
 import { createPadSender } from './pad-sender.js';
+import { createPadRemote } from './pad-remote.js';
 import { PAD_SIZES } from './pad-layout.js';
 import { icon } from './core/icons.js';
 import { dotText } from './core/dots.js';
@@ -96,7 +97,18 @@ net.on('rtt', (rtt) => {
 
 function setInfo(msg) {
   const next = { game: msg.game, phase: msg.phase, name: msg.name, color: msg.color };
-  const same = info && info.game === next.game && info.phase === next.phase;
+  const remote = root.querySelector('.remote') !== null;
+  // The remote screen names the player and wears its colour: draw it again.
+  const look = !remote || (info.name === next.name && info.color === next.color);
+  // Another game picked in the lobby: only the "next game" line changes, the
+  // remote (and a finger on it, and the settings) stay.
+  if (remote && look && info.phase === 'lobby' && next.phase === 'lobby' && info.game !== next.game) {
+    info = next;
+    const line = root.querySelector('.pad__next');
+    if (line) line.textContent = nextText(getGame(next.game));
+    return;
+  }
+  const same = info && info.game === next.game && info.phase === next.phase && look;
   info = next;
   if (same && controls) return renderHead(); // keep the stick and buttons as they are
   closeSettings(); // another game or phase: the help would be about the wrong thing
@@ -125,6 +137,20 @@ function destroyControls() {
   controls = null;
 }
 
+const nextText = (game) => (game ? ` · Volgend spel: ${game.title}` : '');
+
+// Lobby: the phone is a remote control for the screen (pad-remote.js).
+function remoteScreen(game) {
+  const ticket = h('p', { class: 'pad__regel' },
+    h('strong', {}, `Gekoppeld met ${info?.name ?? ''}`),
+    h('span', { class: 'pad__next' }, nextText(game)));
+  const help = h('p', { class: 'small pad__uitleg pad__regel' }, 'Kijk naar het scherm. Met het kruis kies je, OK drukt op de knop. Zodra het spel begint, verschijnen hier je spelknoppen.');
+  const area = h('div', { class: 'pad__area pad__area--remote', 'data-color': String(info.color) });
+  root.append(ticket, area, help);
+  sender.start();
+  controls = createPadRemote(area, sender, { hand: settings.hand, onPress: buzz });
+}
+
 function renderHead() {
   const head = root.querySelector('.pad__head');
   if (head) head.replaceWith(buildHead());
@@ -139,7 +165,7 @@ function buildHead() {
       game && info?.phase === 'playing' ? h('span', { class: 'pad__game' }, game.title) : null),
     h('span', { class: 'pad__rtt', title: 'Verbinding', 'aria-hidden': 'true' }),
     h('span', { class: 'pad__spacer' }),
-    info?.phase === 'playing' ? h('button', { class: 'btn btn--small', type: 'button', 'aria-label': 'Instellingen en uitleg', title: 'Instellingen en uitleg', onclick: openSettings }, icon('instellingen')) : null,
+    info && info.phase !== 'watching' ? h('button', { class: 'btn btn--small', type: 'button', 'aria-label': 'Instellingen en uitleg', title: 'Instellingen en uitleg', onclick: openSettings }, icon('instellingen')) : null,
     document.fullscreenEnabled ? h('button', { class: 'btn btn--small', type: 'button', 'aria-label': 'Volledig scherm', title: 'Volledig scherm', onclick: fullscreen }, icon('volscherm')) : null,
     h('button', { class: 'btn btn--small', type: 'button', onclick: askStop }, 'Stoppen'));
 }
@@ -163,7 +189,7 @@ function render() {
     root.append(pairedTicket(game, 'Je kijkt mee: kijk naar het scherm', 'Doe je het volgende potje mee, dan verschijnen hier je knoppen.'));
   } else if (info.phase !== 'playing') {
     screen = 'lobby';
-    root.append(pairedTicket(game, 'In de lobby: kijk naar het scherm', 'Zodra het spel begint, verschijnen hier je knoppen. Deze telefoon is alleen knoppen: je ziet het spel op het scherm.'));
+    remoteScreen(game);
   } else if (!pad) {
     screen = 'screen-only';
     root.append(pairedTicket(game, 'Dit spel speel je op het scherm', ''));
@@ -174,7 +200,7 @@ function render() {
     sender.start();
     controls = createPadControls(area, pad, sender, { hand: settings.hand, size: settings.size, speed: settings.speed, onPress: buzz });
   }
-  if (screen !== 'pad') sender.stop();
+  if (screen !== 'pad' && screen !== 'lobby') sender.stop();
   root.dataset.screen = screen;
 }
 
@@ -216,23 +242,25 @@ function choice(name, value, options, onPick) {
     }, label)));
 }
 
+const REMOTE_TEXT = 'In de lobby is je telefoon een afstandsbediening: het kruis verplaatst de keuze op het scherm, OK drukt op de knop, Terug gaat terug en Menu springt naar de hoofdknop. Spelers weghalen, de kamer verlaten en koppelen kan alleen op het scherm zelf.';
+
 function openSettings() {
-  const pad = info ? phonePad(info.game) : null;
+  const pad = info?.phase === 'playing' ? phonePad(info.game) : null;
   closeSettings();
   const dialog = h('dialog', { class: 'pad__settings papier', 'aria-label': 'Instellingen en uitleg' },
     h('h2', {}, 'Instellingen'),
     choice('Hand', settings.hand, [['right', 'Rechtshandig'], ['left', 'Linkshandig']], (v) => { settings.hand = v; }),
     choice('Knoppen', settings.size, [['S', 'Klein'], ['M', 'Normaal'], ['L', 'Groot']], (v) => { settings.size = v; }),
     choice('Pijltje en kijken', settings.speed, [['S', 'Rustig'], ['M', 'Normaal'], ['L', 'Snel']], (v) => { settings.speed = v; }),
-    pad ? h('p', { class: 'muted small' }, MODE_TEXT[pad.mode]) : null,
-    explain(info?.game, pad),
+    pad ? h('p', { class: 'muted small' }, MODE_TEXT[pad.mode]) : h('p', { class: 'muted small' }, REMOTE_TEXT),
+    pad ? explain(info?.game, pad) : null, // in the lobby the phone is a remote, not the next game's controls
     h('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, 'Klaar'));
   dialog.addEventListener('close', () => {
     saveSettings();
     dialog.remove();
     if (settingsDialog === dialog) settingsDialog = null;
     if (ended) return;
-    if (root.dataset.screen === 'pad') render(); // re-place the buttons
+    if (root.dataset.screen === 'pad' || root.dataset.screen === 'lobby') render(); // re-place the buttons
   });
   document.body.append(dialog);
   settingsDialog = dialog;
@@ -315,7 +343,7 @@ window.addEventListener('pointerdown', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     requestWakeLock();
-    if (root.dataset.screen === 'pad') sender.start();
+    if (root.dataset.screen === 'pad' || root.dataset.screen === 'lobby') sender.start();
   } else {
     sender.stop(); // never leave a button held while the phone is away
   }

@@ -345,7 +345,7 @@ export class GameHost {
       if (await confirmDialog('Terug naar de lobby?', 'Het spel stopt voor iedereen.', 'Stop spel')) this.session.send('toLobby');
     };
     const leave = async () => {
-      if (await confirmDialog('Kamer verlaten?', 'Je plek wordt overgenomen door een bot of vrijgegeven.', 'Verlaat')) this.onLeave();
+      if (await confirmDialog('Kamer verlaten?', 'Je plek wordt overgenomen door een bot of vrijgegeven.', 'Verlaat', { pad: false })) this.onLeave();
     };
     if (this.session.isHost) hud.append(h('button', { class: 'hud__btn hud__btn--text', type: 'button', onclick: toLobby }, 'Stop'));
     hud.append(h('button', { class: 'hud__btn hud__btn--text', type: 'button', onclick: leave }, 'Verlaat'));

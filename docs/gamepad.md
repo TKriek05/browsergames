@@ -130,7 +130,9 @@ na aansluiten speel je verder.
 1. **Trillen op de telefoon bij een treffer.** Vraagt een nieuw bericht naar de telefoon, dus een hogere `PROTOCOL_VERSION`.
    iPhones ondersteunen trillen in de browser niet.
 2. **Bordspellen met een D-pad op de telefoon** naast het trackpad: één tik is één vak. De cursor in `board/kit.js` kan dat al.
-3. **Lobby bedienen met de telefoon** (Klaar, game kiezen), via dezelfde navigatie als de echte controller.
+3. ~~**Lobby bedienen met de telefoon**~~ Gebouwd als afstandsbediening (fase M1 in `docs/plan-telefoon-beter.md`): de
+   telefoon is in de lobby een extra controller (`gamepads.setRemote`) voor dezelfde navigatie. Een eigen menu op de telefoon
+   volgt in fase M2.
 4. **Joystick op een vaste plek** als instelling, voor wie de zwevende stick kwijtraakt.
 
 ## Alleen met echte apparaten te controleren

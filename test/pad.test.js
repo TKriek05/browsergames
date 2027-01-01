@@ -315,6 +315,24 @@ test('phone state reaches only the own laptop, in order', async () => {
   }
 });
 
+test('a phone heartbeat does not keep an idle room alive, a press does', async () => {
+  const server = await startTestServer();
+  try {
+    const laptop = await createRoom(server, 'Speler'); // party lobby: the phone is a remote
+    const phone = await pair(server, laptop);
+    const room = roomOf(server, laptop.code);
+    room.lastActivity = 1;
+    phone.ws.send(padBytes(1, 0)); // heartbeat: nothing held
+    await until(() => laptop.binary.some((b) => b[0] === BIN.PAD_OUT));
+    assert.equal(room.lastActivity, 1);
+    phone.ws.send(padBytes(2, 0, 1, 0)); // the cross: right
+    await until(() => room.lastActivity > 1);
+    for (const c of [laptop, phone]) c.close();
+  } finally {
+    await server.close();
+  }
+});
+
 test('phone drops: zero state, then resume within the grace period', async () => {
   const server = await startTestServer();
   try {

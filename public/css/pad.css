@@ -121,3 +121,60 @@ body.pad-page { min-height: 0; }
 @media (orientation: portrait) {
   .pad__rotate { display: block; }
 }
+
+/* Remote control in the lobby (pad-remote.js): cross, Menu, Terug and the
+   red OK in the thumb corner. Portrait: cross above, buttons in a row below;
+   landscape: cross left, buttons right. Left-handed mirrors. Targets ≥ 56 px
+   (OK ≥ 72), 12 px apart, as pad-layout.js. */
+.pad__regel { margin: var(--s-2) 0 0; font-size: var(--t-14); color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; }
+.pad__regel strong { color: var(--fg); }
+.pad__area--remote { display: flex; }
+.remote {
+  flex: 1; display: grid; gap: var(--s-6); align-content: center; justify-items: center;
+  grid-template-rows: auto auto; padding: var(--s-2) 0;
+}
+.remote__kruis {
+  display: grid; grid-template-columns: repeat(3, 76px); grid-template-rows: repeat(3, 76px); gap: 12px;
+  grid-template-areas: ". up ." "left mid right" ". down .";
+}
+.remote__pijl, .remote__knop {
+  display: grid; place-items: center; touch-action: none; font: inherit; font-weight: 800; color: var(--inkt);
+  background: var(--papier); border: 3px solid var(--papier-2); box-shadow: 0 4px 0 var(--papier-2);
+  transition: transform 60ms, box-shadow 60ms;
+}
+.remote__pijl { border-radius: 14px; }
+.remote__pijl .icon { width: 36px; height: 36px; }
+.remote__pijl[data-dir="up"] { grid-area: up; }
+.remote__pijl[data-dir="left"] { grid-area: left; }
+.remote__pijl[data-dir="left"] .icon { rotate: -90deg; }
+.remote__pijl[data-dir="right"] { grid-area: right; }
+.remote__pijl[data-dir="right"] .icon { rotate: 90deg; }
+.remote__pijl[data-dir="down"] { grid-area: down; }
+.remote__pijl[data-dir="down"] .icon { rotate: 180deg; }
+.remote__midden { grid-area: mid; place-self: center; width: 28px; height: 28px; border-radius: 50%; border: 3px dotted var(--groen-400); }
+.remote__knoppen {
+  display: grid; grid-template-columns: 64px 64px 96px; grid-template-rows: 96px; gap: 12px; align-items: end;
+  grid-template-areas: "menu terug ok";
+}
+.remote__knop { border-radius: 50%; min-width: 64px; min-height: 64px; font-size: var(--t-14); }
+.remote__menu { grid-area: menu; }
+.remote__terug { grid-area: terug; }
+.remote__ok {
+  grid-area: ok; width: 96px; height: 96px; font-size: var(--t-28);
+  background: var(--rood); border-color: var(--rood-diep); box-shadow: 0 4px 0 var(--rood-diep); color: var(--wit);
+}
+.remote[data-hand="left"] .remote__knoppen { grid-template-columns: 96px 64px 64px; grid-template-areas: "ok terug menu"; }
+.remote__pijl.is-down, .remote__knop.is-down { transform: translateY(3px) scale(0.96); box-shadow: 0 1px 0 var(--papier-2); background: var(--pc, var(--papier-2)); }
+.remote__ok.is-down { background: var(--rood-diep); box-shadow: 0 1px 0 var(--rood-diep); color: var(--wit); }
+@media (orientation: landscape) {
+  .remote { grid-template-columns: 1fr 1fr; grid-template-rows: auto; align-items: center; }
+  .remote__kruis { grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); justify-self: start; margin-left: var(--s-4); }
+  .remote__knoppen { justify-self: end; margin-right: var(--s-4); grid-template-columns: 64px 96px; grid-template-rows: 64px 96px; grid-template-areas: "menu terug" ". ok"; }
+  .remote[data-hand="left"] .remote__kruis { order: 2; justify-self: end; margin: 0 var(--s-4) 0 0; }
+  .remote[data-hand="left"] .remote__knoppen { justify-self: start; margin: 0 0 0 var(--s-4); grid-template-columns: 96px 64px; grid-template-areas: "terug menu" "ok ."; }
+  .remote .remote__terug { justify-self: start; }
+  .pad__area--remote ~ .pad__uitleg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .remote__pijl, .remote__knop { transition: none; }
+}

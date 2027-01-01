@@ -44,7 +44,7 @@ function keysOf(row, kind) {
 // (it only names on-screen buttons that are not there). With a controller
 // connected its group comes first; a touch screen without one leaves it out.
 function ordered(groups, touch) {
-  const pad = gamepads.connected;
+  const pad = gamepads.connected && !gamepads.remote; // the phone as remote is no controller
   const shown = groups.filter((g) => (g.device === 'touch' ? touch : g.device === 'pad' ? pad || !touch : true));
   const first = pad ? 'pad' : touch ? 'touch' : null;
   return first ? [...shown.filter((g) => g.device === first), ...shown.filter((g) => g.device !== first)] : shown;

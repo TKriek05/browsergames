@@ -255,7 +255,7 @@ export class SplitHost {
     };
     const leave = async () => {
       const many = this.party.guests.length > 0;
-      if (await confirmDialog('Kamer verlaten?', many ? 'Iedereen op dit scherm verlaat de kamer. Bots nemen jullie plekken over.' : 'Je plek wordt overgenomen door een bot of vrijgegeven.', 'Verlaat')) this.onLeave();
+      if (await confirmDialog('Kamer verlaten?', many ? 'Iedereen op dit scherm verlaat de kamer. Bots nemen jullie plekken over.' : 'Je plek wordt overgenomen door een bot of vrijgegeven.', 'Verlaat', { pad: false })) this.onLeave();
     };
     if (main.isHost) hud.append(h('button', { class: 'hud__btn hud__btn--text', type: 'button', onclick: toLobby }, 'Stop'));
     hud.append(h('button', { class: 'hud__btn hud__btn--text', type: 'button', onclick: leave }, 'Verlaat'));

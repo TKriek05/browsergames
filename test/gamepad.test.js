@@ -219,3 +219,65 @@ test('settings from storage are checked', () => {
   s.set('gamepad', { dead: 'constructor', sens: 7, rumble: 'yes' });
   assert.deepEqual(new Gamepads({ store: s }).settings, { dead: 'normal', sens: 'normal', rumble: true });
 });
+
+// --- The phone as remote control in the lobby (setRemote) ----------------------
+import { PAD_STALE_MS } from '../shared/constants.js';
+import { REMOTE_INDEX } from '../public/js/core/gamepad.js';
+
+function withClock(fn) {
+  const real = performance.now;
+  let t = 1000;
+  performance.now = () => t;
+  try {
+    fn((ms) => { t += ms; });
+  } finally {
+    performance.now = real;
+  }
+}
+
+test('phone remote: one more controller; cross = d-pad, OK/Terug/Menu = A/B/Start', () => withClock((wait) => {
+  const pads = make();
+  const sink = pads.sink();
+  const changes = [];
+  pads.onChange((p) => changes.push([p.connected, p.remote]));
+  pads.setRemote(BTN.A, 0, 0); // held when it arrives: no press (the nav would focus and click at once)
+  assert.deepEqual([pads.connected, pads.remote, pads.index, pads.name], [true, true, REMOTE_INDEX, 'Telefoon']);
+  assert.equal(sink.tapped, 0);
+  assert.deepEqual(pads.list(), [], 'never in the list of real controllers (settings, vibration)');
+  pads.setRemote(0, 1, 0);
+  assert.equal(pads.raw, 1 << PAD_BUTTONS.Right);
+  sink.tapped = 0;
+  pads.setRemote(BTN.A | BTN.B | BTN.START, 0, -1);
+  assert.equal(sink.tapped, (1 << PAD_BUTTONS.A) | (1 << PAD_BUTTONS.B) | (1 << PAD_BUTTONS.Start) | (1 << PAD_BUTTONS.Up));
+  assert.equal(pads.rumble('hit'), false);
+  // Silence: the phone is gone after PAD_STALE_MS, nothing stays held.
+  wait(PAD_STALE_MS + 1);
+  pads.poll();
+  assert.deepEqual([pads.connected, pads.raw], [false, 0]);
+  pads.setRemote(0, 0, 0);
+  pads.clearRemote();
+  assert.equal(pads.connected, false);
+  assert.deepEqual(changes, [[true, true], [false, false], [true, true], [false, false]]);
+}));
+
+test('phone remote and a real controller: whoever pressed last drives, also past a chosen controller', () => withClock(() => {
+  plugged = [fake(0)];
+  const pads = make();
+  pads.poll();
+  pads.choose(0);
+  pads.setRemote(0, 0, 0);
+  assert.equal(pads.index, 0, 'a silent phone takes nothing over');
+  pads.setRemote(BTN.A, 0, 0);
+  assert.equal(pads.remote, true);
+  pads.setRemote(0, 0, 0);
+  assert.equal(pads.remote, true, 'stays');
+  plugged[0].down('B');
+  pads.poll();
+  assert.deepEqual([pads.index, pads.remote], [0, false]);
+}));
+
+test('a splitscreen instance (accept) never sees the phone remote', () => withClock(() => {
+  const pads = new Gamepads({ store: store(), accept: (i) => i === 0 });
+  pads.setRemote(BTN.A, 1, 0);
+  assert.equal(pads.connected, false);
+}));

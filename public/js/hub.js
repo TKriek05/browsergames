@@ -3,6 +3,7 @@
 import { ROOM_CODE_PATTERN, ROOM_CODE_ALPHABET, NAME_MAX_LENGTH } from '../../shared/constants.js';
 import { ERR, ERROR_TEXT, CLOSE } from '../../shared/messages.js';
 import { getGame } from '../../shared/catalog.js';
+import { PAD_MODE } from '../../shared/binary.js';
 import { sanitizeName } from '../../shared/names.js';
 import { Session } from './core/session.js';
 import { GameHost, loadGameModule } from './core/gamehost.js';
@@ -20,6 +21,14 @@ import { createGamepadNav } from './gamepad-nav.js';
 import { LocalParty } from './local-party.js';
 import { SplitHost } from './split-host.js';
 import { GameStage } from './game-stage.js';
+import { padLinkFor } from './pad-link.js';
+import { newRoomChoice, NEW_ROOM_LABEL } from './error-actions.js';
+import { initTv, isTv, setTv, setTvRoom, isTvRoom, markFocus, hideChip } from './tv-mode.js';
+
+const TV_NAME = 'Tv'; // the player of "Speel op dit scherm" (renamed later from the phone)
+const REMOTE_SETTLE_MS = 800; // after a game: the phone may still send game input this long
+const REMOTE_QUIET_MS = 600; // ... and counts as remote only after this long without a press
+const START_GATE_MS = 5000; // no remote while a started game loads
 
 const session = new Session();
 const party = new LocalParty(session); // splitscreen: the other players on this screen
@@ -47,6 +56,8 @@ const stage = new GameStage({
 const overlay = $('#conn-overlay');
 let current = 'hub';
 let lastGameId = null;
+let remoteFrom = 0; // phone input counts as remote control from this time on
+let tvCreating = false; // "Speel op dit scherm" is making its room
 // What the statistics call a close code (another tab took over: no error).
 const CLOSE_ERRORS = { [CLOSE.VERSION]: ERR.VERSION_MISMATCH, [CLOSE.KICKED]: ERR.KICKED, [CLOSE.REPLACED]: 'ANDER_TABBLAD' };
 
@@ -55,6 +66,11 @@ const CLOSE_ERRORS = { [CLOSE.VERSION]: ERR.VERSION_MISMATCH, [CLOSE.KICKED]: ER
 // ---------------------------------------------------------------------------
 function show(name, { focus = true } = {}) {
   for (const [key, el] of Object.entries(views)) el.hidden = key !== name;
+  if (name === 'game' || (current === 'game' && name !== 'game')) {
+    gamepads.clearRemote(); // in a game the phone is a controller, not a remote
+    remoteFrom = performance.now() + REMOTE_SETTLE_MS;
+  }
+  if (name !== 'lobby') hideChip();
   current = name;
   document.body.dataset.view = name;
   if (name !== 'game') stage.unmount();
@@ -90,8 +106,11 @@ function showMessage({ title, text, actions = [] }) {
 function errorMessage(code, { gameId = lastGameId } = {}) {
   const game = getGame(gameId);
   const actions = [];
-  if (game?.available) actions.push({ label: 'Maak nieuwe kamer', primary: true, run: () => createRoom(game.id) });
-  else actions.push({ label: 'Maak nieuwe kamer', primary: true, run: () => goHub('games') });
+  // A tv (still in tv mode here: goHub ends it) gets a new tv room with its
+  // pairing code; a plain room could not be paired without a keyboard.
+  const choice = newRoomChoice({ tv: isTv(), gameAvailable: !!game?.available });
+  const runs = { tv: () => playOnScreen(), game: () => createRoom(game.id), hub: () => goHub('games') };
+  actions.push({ label: NEW_ROOM_LABEL[choice], primary: true, run: runs[choice] });
   actions.push({ label: 'Naar de arcade', run: () => goHub() });
   const titles = {
     [ERR.ROOM_NOT_FOUND]: 'Kamer niet gevonden',
@@ -106,6 +125,8 @@ function errorMessage(code, { gameId = lastGameId } = {}) {
 }
 
 function goHub(focusSection) {
+  setTv(false); // tv mode belongs to a room on this screen (left, closed, kicked)
+  setTvRoom(null);
   setUrl(null);
   hideOverlay();
   show('hub');
@@ -188,6 +209,28 @@ function handleRequestError(err, gameId) {
   });
 }
 
+// "Speel op dit scherm": a party room for a tv without keyboard. The phone
+// that scans its pairing code becomes the remote control (and the host).
+async function playOnScreen() {
+  if (tvCreating) return; // a second OK while the first is connecting
+  lastGameId = null;
+  sfx.play('click');
+  tvCreating = true; // 'joined' marks the room (tv mode only once it exists)
+  try {
+    await session.create(null, TV_NAME, false, 'free');
+  } catch (err) {
+    handleRequestError(err, null);
+  } finally {
+    tvCreating = false;
+  }
+}
+
+// In the room of "Speel op dit scherm" the phone is the way in (the tv has no
+// keyboard): without a paired phone its pairing code is open.
+function tvPairing() {
+  if (isTvRoom(session.room?.code) && !session.pad.paired) padLinkFor(session).open();
+}
+
 function leaveRoom() {
   session.leave(); // local guests leave with us (server and LocalParty)
   stage.unmount();
@@ -199,13 +242,47 @@ session.on('joined', (room) => {
   lastGameId = room.game;
   setUrl(room.code);
   loadGameModule(room.game).catch(() => {}); // prefetch while in the lobby
+  if (tvCreating) {
+    setTvRoom(room.code);
+    setTv(true);
+  }
+  tvPairing();
   if (current !== 'game') {
     show('lobby');
     lobby.render();
   }
 });
 
+// The paired phone outside a game: a remote control for this screen (cross,
+// OK, Terug, Menu). Only the phone of the player of this page: a splitscreen
+// guest's phone has its own session and never clicks on this screen.
+session.on('pad', (p) => {
+  if (current === 'game' || session.room?.state !== 'lobby') return; // a game runs (or is loading)
+  const busy = p.buttons || p.ax || p.ay;
+  const now = performance.now();
+  if (now < remoteFrom) {
+    // Still tapping the fire button as the game ends (OK sits in the same
+    // corner): the remote waits until the phone has been quiet for a while.
+    if (busy) remoteFrom = Math.max(remoteFrom, now + REMOTE_QUIET_MS);
+    return;
+  }
+  if (p.mode === PAD_MODE.CANCEL && !gamepads.remote) return; // a release (phone gone, laptop reloaded) makes no remote
+  if (!isTv() && (p.ax || p.ay) && current === 'lobby') setTv(true); // steering from the sofa
+  gamepads.setRemote(p.buttons, p.ax, p.ay);
+});
+session.on('padState', ({ paired, connected, prev }) => {
+  if (!connected) gamepads.clearRemote();
+  // The tv has no keyboard: once its phone is unpaired (Stoppen, away too
+  // long), show the pairing code again.
+  if (!paired && prev?.paired && current === 'lobby') tvPairing();
+});
+
 session.on('start', (msg) => {
+  // The phone shows game buttons from now on, while the game module may still
+  // be loading: those presses must not click in the lobby. show('game') sets
+  // the gate again; the cap only matters when the game never mounts.
+  gamepads.clearRemote();
+  remoteFrom = performance.now() + START_GATE_MS;
   stats.gameStarted(session, msg);
   stage.start(msg);
 });
@@ -215,6 +292,7 @@ session.on('room', ({ room, prev }) => {
   if (room.state === 'lobby') loadGameModule(room.game).catch(() => {}); // the host may have picked another game
   if (room.state === 'lobby' && current === 'game') {
     show('lobby');
+    tvPairing(); // the phone may have gone during the game
     lobby.render();
   }
 });
@@ -225,6 +303,7 @@ session.on('end', (msg) => {
   if (winner) sfx.play(winner.id === session.me ? 'win' : 'lose');
   if (msg.reason === 'aborted') toast('De host heeft het spel gestopt.');
   show('lobby');
+  tvPairing(); // the phone may have gone during the game
   lobby.render();
 });
 
@@ -359,6 +438,13 @@ function renderHub() {
 
   $('#join-stamp').append(dotText('Kamer', { vertical: true }));
 
+  // "Speel op dit scherm": only for a screen without touch (a tv, a laptop).
+  if (!isTouchDevice()) {
+    $('#tv-start').prepend(icon('tv'));
+    $('#tv-start').addEventListener('click', () => playOnScreen());
+    $('#hub-tv').hidden = false;
+  }
+
   renderRack({ createRoom });
 
   const mute = $('#mute');
@@ -406,6 +492,7 @@ function showInvite(code) {
 // Boot
 // ---------------------------------------------------------------------------
 drawLogo();
+initTv(new URLSearchParams(location.search));
 renderHub();
 stats.pageLoaded();
 createGamepadNav({
@@ -417,6 +504,7 @@ createGamepadNav({
   overlay,
   sfx,
   busy: () => !!party.waitingPad,
+  onFocus: (el, remote) => (remote && current === 'lobby' ? markFocus(el, session.myPlayer) : hideChip()),
 });
 
 const params = new URLSearchParams(location.search);
@@ -433,4 +521,6 @@ if (roomParam) {
   }
 } else {
   show('hub', { focus: false });
+  // Only on a tv (?tv): one OK starts. On a desktop Space would make a room.
+  if (isTv() && !$('#hub-tv').hidden) $('#tv-start').focus({ preventScroll: true });
 }
