@@ -8,8 +8,10 @@ import { h } from './core/ui.js';
 import { initial } from './lobby-bits.js';
 
 const KEY = 'tv';
+const ROOM_KEY = 'tvRoom';
 let chip = null;
 let chipFor = null;
+let chipPlayer = null;
 
 export function isTv() {
   return document.body.classList.contains('tv');
@@ -20,6 +22,16 @@ export function setTv(on = true) {
   if (on) store.set(KEY, true);
   else store.remove(KEY);
   if (!on) hideChip();
+}
+
+// The room made by "Speel op dit scherm" in this tab: only there the pairing
+// block opens by itself (never as a guest in someone else's room).
+export function setTvRoom(code) {
+  if (code) store.set(ROOM_KEY, code);
+  else store.remove(ROOM_KEY);
+}
+export function isTvRoom(code) {
+  return !!code && store.get(ROOM_KEY, null) === code;
 }
 
 // At boot: ?tv in the address (then out of it again), or still on in this tab.
@@ -41,11 +53,24 @@ export function markFocus(el, player) {
   chip.dataset.color = String(player.color ?? 0);
   place(el);
   chip.hidden = false;
+  chipPlayer = player;
   if (chipFor !== el) {
-    chipFor?.removeEventListener('blur', hideChip);
+    chipFor?.removeEventListener('blur', onBlur);
     chipFor = el;
-    el.addEventListener('blur', hideChip, { once: true });
+    el.addEventListener('blur', onBlur, { once: true });
   }
+}
+
+// The focus left the element. A re-render of the lobby puts it back on the new
+// copy (same data-key, see preserveFocus): the chip goes along; else it hides.
+function onBlur(e) {
+  const key = e.target.getAttribute?.('data-key');
+  const player = chipPlayer;
+  setTimeout(() => {
+    const now = document.activeElement;
+    if (key && player && now?.getAttribute?.('data-key') === key) markFocus(now, player);
+    else if (chipFor === e.target) hideChip();
+  }, 0);
 }
 
 function place(el) {

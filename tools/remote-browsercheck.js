@@ -11,7 +11,8 @@
 //   - OK presses the focused button (a bot joins), Terug closes a dialog, a
 //     kick dialog opened at the screen cannot be confirmed from the phone,
 //     Menu jumps to the start button and OK starts the game
-//   - the phone switches to its game buttons, back in the lobby to the remote
+//   - the phone switches to its game buttons, back in the lobby to the remote;
+//     tapping on right after the game starts nothing
 //   - no console errors or warnings on any page
 // Starts its own server in this process.
 //
@@ -264,6 +265,19 @@ async function run(browser, base, app, problems) {
   room.endGame(null, 'aborted'); // as "Terug naar de lobby" of the host
   await phone.waitForSelector('.pad[data-screen="lobby"] .remote', { timeout: 8000 }).catch(() => fail('back in the lobby: no remote on the phone'));
   console.log('- terug in de lobby: afstandsbediening weer in beeld');
+  // Still tapping the fire button (same corner as OK) as the game ends: nothing
+  // starts; after a quiet moment the remote works again.
+  await tv.waitForSelector('.lobby');
+  for (let i = 0; i < 5; i++) await press('.remote__ok');
+  await sleep(300);
+  if (room.state !== 'lobby') fail('tapping on after the game started a new one');
+  await sleep(700);
+  const before = (await focusOf(tv)).key;
+  await press('.remote__ok');
+  await press('.remote__pijl[data-dir="down"]');
+  await until(async () => (await focusOf(tv)).key !== before, 'the remote works again after a quiet moment');
+  if (room.state !== 'lobby') fail('the first OK after the pause did more than focus');
+  console.log('- doortikken na een potje: niets gestart, daarna werkt de afstandsbediening weer');
 
   // --- Mobile hub: no "Speel op dit scherm" -----------------------------------------
   const mobile = await phoneCtx.newPage();

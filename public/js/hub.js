@@ -3,6 +3,7 @@
 import { ROOM_CODE_PATTERN, ROOM_CODE_ALPHABET, NAME_MAX_LENGTH } from '../../shared/constants.js';
 import { ERR, ERROR_TEXT, CLOSE } from '../../shared/messages.js';
 import { getGame } from '../../shared/catalog.js';
+import { PAD_MODE } from '../../shared/binary.js';
 import { sanitizeName } from '../../shared/names.js';
 import { Session } from './core/session.js';
 import { GameHost, loadGameModule } from './core/gamehost.js';
@@ -21,10 +22,11 @@ import { LocalParty } from './local-party.js';
 import { SplitHost } from './split-host.js';
 import { GameStage } from './game-stage.js';
 import { padLinkFor } from './pad-link.js';
-import { initTv, isTv, setTv, markFocus, hideChip } from './tv-mode.js';
+import { initTv, isTv, setTv, setTvRoom, isTvRoom, markFocus, hideChip } from './tv-mode.js';
 
 const TV_NAME = 'Tv'; // the player of "Speel op dit scherm" (renamed later from the phone)
-const REMOTE_SETTLE_MS = 500; // after a game: the phone may still send game input this long
+const REMOTE_SETTLE_MS = 800; // after a game: the phone may still send game input this long
+const REMOTE_QUIET_MS = 600; // ... and counts as remote only after this long without a press
 const START_GATE_MS = 5000; // no remote while a started game loads
 
 const session = new Session();
@@ -54,6 +56,7 @@ const overlay = $('#conn-overlay');
 let current = 'hub';
 let lastGameId = null;
 let remoteFrom = 0; // phone input counts as remote control from this time on
+let tvCreating = false; // "Speel op dit scherm" is making its room
 // What the statistics call a close code (another tab took over: no error).
 const CLOSE_ERRORS = { [CLOSE.VERSION]: ERR.VERSION_MISMATCH, [CLOSE.KICKED]: ERR.KICKED, [CLOSE.REPLACED]: 'ANDER_TABBLAD' };
 
@@ -203,17 +206,21 @@ function handleRequestError(err, gameId) {
 // "Speel op dit scherm": a party room for a tv without keyboard. The phone
 // that scans its pairing code becomes the remote control (and the host).
 async function playOnScreen() {
-  setTv(true);
   lastGameId = null;
   sfx.play('click');
+  tvCreating = true; // 'joined' marks the room (tv mode only once it exists)
   try {
     await session.create(null, TV_NAME, false, 'free');
   } catch (err) {
     handleRequestError(err, null);
+  } finally {
+    tvCreating = false;
   }
 }
 
 function leaveRoom() {
+  setTv(false); // tv mode belongs to a room on this screen
+  setTvRoom(null);
   session.leave(); // local guests leave with us (server and LocalParty)
   stage.unmount();
   goHub();
@@ -224,7 +231,12 @@ session.on('joined', (room) => {
   lastGameId = room.game;
   setUrl(room.code);
   loadGameModule(room.game).catch(() => {}); // prefetch while in the lobby
-  if (isTv() && !session.pad.paired && !room.players.find((p) => p.id === session.me)?.group) padLinkFor(session).open(); // the phone is the way in
+  if (tvCreating) {
+    setTvRoom(room.code);
+    setTv(true);
+  }
+  // In the room of "Speel op dit scherm" the phone is the way in.
+  if (isTvRoom(room.code) && !session.pad.paired) padLinkFor(session).open();
   if (current !== 'game') {
     show('lobby');
     lobby.render();
@@ -235,7 +247,16 @@ session.on('joined', (room) => {
 // OK, Terug, Menu). Only the phone of the player of this page: a splitscreen
 // guest's phone has its own session and never clicks on this screen.
 session.on('pad', (p) => {
-  if (current === 'game' || performance.now() < remoteFrom) return;
+  if (current === 'game') return;
+  const busy = p.buttons || p.ax || p.ay;
+  const now = performance.now();
+  if (now < remoteFrom) {
+    // Still tapping the fire button as the game ends (OK sits in the same
+    // corner): the remote waits until the phone has been quiet for a while.
+    if (busy) remoteFrom = Math.max(remoteFrom, now + REMOTE_QUIET_MS);
+    return;
+  }
+  if (p.mode === PAD_MODE.CANCEL && !gamepads.remote) return; // a release (phone gone, laptop reloaded) makes no remote
   if (!isTv() && (p.ax || p.ay) && current === 'lobby') setTv(true); // steering from the sofa
   gamepads.setRemote(p.buttons, p.ax, p.ay);
 });

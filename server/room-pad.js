@@ -86,7 +86,9 @@ export const padMethods = {
     if (!pad || pad.conn !== conn) return true;
     if (pad.lastSeq >= 0 && !seq8Newer(scratch.seq, pad.lastSeq)) return true; // old or repeated
     pad.lastSeq = scratch.seq;
-    this.lastActivity = Date.now();
+    // Only a press or a move keeps the room alive: a phone lying on the table
+    // sends its heartbeat forever (also in the lobby, as a remote).
+    if (scratch.buttons || scratch.ax || scratch.ay || scratch.rx || scratch.ry) this.lastActivity = Date.now();
     if (!player.connected || !player.conn) return true;
     // A laptop that lags behind gets nothing now; what it missed is kept,
     // merged, for the next packet: movement added up, every pressed button

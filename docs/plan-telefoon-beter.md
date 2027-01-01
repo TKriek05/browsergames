@@ -424,9 +424,11 @@ Wat er staat, en waar het afwijkt van §3:
   `list()` (geen instellingenblok, nooit trillen) en splitscreen-vakken (`accept`) zien hem niet. Wie het laatst drukt
   (telefoon of echte controller) stuurt, ook als er een controller gekozen is.
 - **Alleen buiten een spel en alleen de eigen telefoon** (`hub.js`): de laptop geeft `PAD_OUT` alleen aan de
-  afstandsbediening als het spelscherm niet open is, en pas 500 ms na een spel (de telefoon kan dan nog spelinvoer sturen).
-  Zodra de START binnenkomt is de afstandsbediening al uit, ook als de game-module nog laadt (de telefoon toont dan al
-  spelknoppen). Het eerste pakket na zo'n pauze telt als druk, zodat een snelle tik meteen na een spel niet wegvalt.
+  afstandsbediening als het spelscherm niet open is. Na een spel pas na 800 ms, en pas als de telefoon 600 ms niets heeft
+  ingedrukt: wie na het laatste fluitsignaal nog op de vuurknop tikt (*OK* zit in dezelfde duimhoek), start niet per ongeluk
+  een nieuw potje of zet zich niet op *Klaar*. Zodra de START binnenkomt is de afstandsbediening al uit, ook als de
+  game-module nog laadt (de telefoon toont dan al spelknoppen). Een "alles los"-pakket (`CANCEL`, telefoon weg) maakt
+  geen afstandsbediening aan.
   De telefoon van een splitscreen-gast hoort bij een eigen sessie en klikt nooit op dit scherm: een gast is nooit host.
 - **`data-pad="no"`**: naast de lijst in §3.4 ook het logo in de bovenbalk (verlaat de pagina), het hele koppelblok en het
   hele splitscreen-blok (tot M5). *Naam wijzigen* is wel bereikbaar, maar het naamveld in de dialoog niet (de telefoon heeft
@@ -437,7 +439,8 @@ Wat er staat, en waar het afwijkt van §3:
   (splitscreen). *Stop toernooi* en *Begin opnieuw* kan de telefoon wel bevestigen: dat is een hostactie van dezelfde
   speler, geen verwijdering of koppeling.
 - **Tv-modus** (`public/js/tv-mode.js`, `css/tv.css`): `body.tv` bij `?tv`, na *Speel op dit scherm* of zodra de telefoon in
-  de lobby een richting stuurt; onthouden per tabblad (sessionStorage). Focusring 6 px met 4 px afstand, knop 4 % groter
+  de lobby een richting stuurt; onthouden per tabblad (sessionStorage), uit bij het verlaten van de kamer. Het koppelblok
+  opent alleen vanzelf in de kamer die *Speel op dit scherm* maakte, nooit als gast in een andere kamer. Focusring 6 px met 4 px afstand, knop 4 % groter
   (niet bij reduced motion), buiten het spel een basis van 20 px. De fiche van de speler staat linksboven bij de focus en
   schuift mee met scrollen. **Niet gebouwd** uit §3.3: het spelrek in 3 kolommen en de startbalk vast onderaan; dat past
   beter bij M2, als de tv vooral meekijkt.
@@ -446,6 +449,9 @@ Wat er staat, en waar het afwijkt van §3:
   met het kruis is het spelrek sneller dan de kiezer in een dialoog.
 - **Melding** op de laptop zodra de telefoon afstandsbediening wordt: "kruis = kiezen, OK = drukken, Terug = terug",
   één keer per paginalading (niet na elk spel opnieuw).
+- **Server:** alleen een telefoonpakket met een knop of richting houdt een kamer actief (`lastActivity`); de hartslag van een
+  telefoon die op tafel ligt niet, zodat een verlaten tv-kamer gewoon opgeruimd wordt. De besturingslijst telt de
+  afstandsbediening niet als controller.
 - **Bekende beperkingen:** de telefoon van een splitscreen-gast toont in de lobby ook de afstandsbediening, maar die doet
   niets (het scherm luistert alleen naar de hoofdspeler); de telefoon weet niet dat hij bij een gast hoort (hoort bij M5).
   Na een spel toont de telefoon de afstandsbediening zodra de kamer in de lobby is, ook als het scherm nog de uitslag toont;

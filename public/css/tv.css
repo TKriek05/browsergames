@@ -12,9 +12,10 @@ body.tv[data-input="gamepad"] :focus:not(h1, h2, .game-canvas) {
 body.tv[data-input="gamepad"] :is(button, a, summary, .card__open):focus:not(.game-canvas) {
   transform: scale(1.04);
   transition: transform var(--t-fast) var(--ease);
-  position: relative;
   z-index: 1;
 }
+/* Lift it above its neighbours, but leave elements that are already placed. */
+body.tv[data-input="gamepad"] :where(button, a, summary, .card__open):focus:not(.game-canvas, .pad-overlay__close, .touch__btn) { position: relative; }
 body.tv[data-input="gamepad"] :is(button, a, input, select) { scroll-margin: 160px 0; }
 
 /* The fiche of the player whose phone moved the focus, at its top left. */
