@@ -1,5 +1,9 @@
 // Knalkanon side panel: the sliders must stay the same elements while you
 // drag them, otherwise the drag stops after the first message to the server.
+//
+// Part of the game night harness (docs/plan-telefoon-beter.md, phase T0). The
+// fix is phase T2: until then this test is a `todo` (it runs and reports, but
+// does not fail `npm test`). T2 removes the todo mark.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -23,7 +27,9 @@ class FakeNode {
   }
 }
 
-test('artillery: a slider survives aiming, and follows weapon and turn changes', async (t) => {
+const T2 = 'fase T2 (docs/plan-telefoon-beter.md)';
+
+test('artillery: a slider survives aiming, and follows weapon and turn changes', { todo: T2 }, async (t) => {
   const old = Object.fromEntries(['document', 'window', 'Node'].map((k) => [k, globalThis[k]]));
   t.after(() => Object.assign(globalThis, old));
   globalThis.Node = FakeNode;

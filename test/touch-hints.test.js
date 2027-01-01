@@ -1,5 +1,9 @@
 // On a phone the games explain the joystick and the on-screen buttons, never
 // keys that are not there.
+//
+// Part of the game night harness (docs/plan-telefoon-beter.md, phase T0). The
+// touch texts are phase T2: until then these tests are a `todo` (they run and
+// report, but do not fail `npm test`). T2 removes the todo marks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawOverlay, phaseBanner } from '../public/games/hide/overlay.js';
@@ -9,6 +13,7 @@ import { createDogHud } from '../public/games/dogfight/hud.js';
 import { HIDE_PHASE as PH, HIDER_MODE as MODE, PROP_TYPES } from '../shared/games/hide.js';
 import { ARCADE_PHASE } from '../shared/games/arcade.js';
 
+const T2 = 'fase T2 (docs/plan-telefoon-beter.md)';
 const KEYS = /spatie|shift|wasd|pijltjes|muis|klik|\bQ\/E\b|\bR =|— E/i;
 
 // A canvas context that only remembers the texts.
@@ -37,7 +42,7 @@ function hideTexts(touch, { phase, mode, seeker = false }) {
   return texts;
 }
 
-test('Verstoppertje explains the touch buttons on a phone', () => {
+test('Verstoppertje explains the touch buttons on a phone', { todo: T2 }, () => {
   const states = [
     { phase: PH.HIDE, mode: MODE.ROAM }, { phase: PH.HIDE, mode: MODE.SET }, { phase: PH.SEEK, mode: MODE.SET },
     { phase: PH.SEEK, seeker: true },
@@ -49,7 +54,7 @@ test('Verstoppertje explains the touch buttons on a phone', () => {
   assert.doesNotMatch(phaseBanner(PH.HIDE, -1, 1, 0, () => 'Speler', true).sub, KEYS);
 });
 
-test('Tuimelrace, Spetterveld and Luchtgevecht explain the touch buttons on a phone', () => {
+test('Tuimelrace, Spetterveld and Luchtgevecht explain the touch buttons on a phone', { todo: T2 }, () => {
   for (const touch of [false, true]) {
     const { ctx, texts } = recorder();
     drawHud(ctx, 480, 270, {

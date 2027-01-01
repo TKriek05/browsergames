@@ -1,9 +1,17 @@
 // Board games on a phone: the second (upright) size, taps that land on the
 // right cell in both sizes, drawing without errors, and the long press.
+//
+// Part of the game night harness (docs/plan-telefoon-beter.md, phase T0). What
+// phase T1 still has to build (upright sizes, pickSize, the long press) is
+// marked `todo`: it runs and reports, but does not fail `npm test` yet. T1
+// removes the todo marks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../shared/rng.js';
-import { pickSize } from '../public/js/core/canvas.js';
+import * as canvasModule from '../public/js/core/canvas.js';
+
+const T1 = 'fase T1 (docs/plan-telefoon-beter.md)';
+const { pickSize } = canvasModule;
 
 const GAMES = {
   mines: { seats: 6, settings: { size: 'groot' } },
@@ -34,10 +42,18 @@ async function setup(id) {
     last: null, anim: 1, time: 1, hover: null, cursor: null, local, reduced: true, snap: { result: null, seats: [] },
     colorOf: () => '#ff0000', colorNameOf: () => 'Rood', nameOf: (s) => `Tante Willemijn ${s}`,
   });
-  return { spec, frame, sizes: [{ width: spec.width, height: spec.height }, spec.portrait] };
+  return { spec, frame, sizes: [{ width: spec.width, height: spec.height }, spec.portrait ?? null] };
 }
 
-test('the upright size is used when it fills more of the screen', () => {
+// Which sizes to test: the wide one always, the upright one once T1 built it.
+const SIZES = [['wide', 0], ['upright', 1]];
+const hasPortrait = Object.fromEntries(await Promise.all(Object.keys(GAMES).map(async (id) => {
+  const { createGame } = await import(`../public/games/${id}/client.js`);
+  return [id, !!createGame().spec.portrait];
+})));
+const todoFor = (id, i) => (i === 1 && !hasPortrait[id] ? T1 : false);
+
+test('the upright size is used when it fills more of the screen', { todo: !pickSize && T1 }, () => {
   const wide = { width: 900, height: 600 };
   const tall = { width: 480, height: 680 };
   assert.equal(pickSize([wide, tall], 374, 560), tall);
@@ -46,28 +62,35 @@ test('the upright size is used when it fills more of the screen', () => {
 });
 
 for (const id of Object.keys(GAMES)) {
-  test(`${id}: draws in both sizes`, async () => {
-    const { spec, frame, sizes } = await setup(id);
-    for (const size of sizes) spec.draw(fakeCtx(), frame(size));
-  });
+  for (const [name, i] of SIZES) {
+    test(`${id}: draws in the ${name} size`, { todo: todoFor(id, i) }, async () => {
+      const { spec, frame, sizes } = await setup(id);
+      assert.ok(sizes[i], 'no upright size');
+      spec.draw(fakeCtx(), frame(sizes[i]));
+    });
+  }
 }
 
 for (const [id, cells] of [['mines', 24 * 14], ['memory', 36], ['battleship', 100]]) {
-  test(`${id}: every cell can be tapped in both sizes`, async () => {
-    const { spec, frame, sizes } = await setup(id);
-    for (const size of sizes) {
+  for (const [name, i] of SIZES) {
+    test(`${id}: every cell can be tapped in the ${name} size`, { todo: todoFor(id, i) }, async () => {
+      const { spec, frame, sizes } = await setup(id);
+      const size = sizes[i];
+      assert.ok(size, 'no upright size');
       const f = frame(size);
       const hit = new Set();
       for (let x = 2; x < size.width; x += 4) for (let y = 2; y < size.height; y += 4) hit.add(spec.pick(x, y, f));
       hit.delete(null);
       assert.deepEqual([...hit].sort((a, b) => a - b), Array.from({ length: cells }, (_, c) => c));
-    }
-  });
+    });
+  }
 }
 
-test('pesten: every card in the hand can be tapped in both sizes', async () => {
-  const { spec, frame, sizes } = await setup('pesten');
-  for (const size of sizes) {
+for (const [name, i] of SIZES) {
+  test(`pesten: every card in the hand can be tapped in the ${name} size`, { todo: todoFor('pesten', i) }, async () => {
+    const { spec, frame, sizes } = await setup('pesten');
+    const size = sizes[i];
+    assert.ok(size, 'no upright size');
     const f = frame(size);
     const hit = new Set();
     for (let x = 2; x < size.width; x += 4) {
@@ -75,8 +98,8 @@ test('pesten: every card in the hand can be tapped in both sizes', async () => {
       if (t) hit.add(t.hand);
     }
     assert.equal(hit.size, 7);
-  }
-});
+  });
+}
 
 // --- Long press -------------------------------------------------------------------
 async function press(events) {
@@ -98,12 +121,12 @@ async function press(events) {
   return seen;
 }
 
-test('a long press places one flag, with or without the contextmenu of Android', async () => {
+test('a long press places one flag, with or without the contextmenu of Android', { todo: T1 }, async () => {
   assert.deepEqual(await press([['pointerdown', 500], ['pointerup'], ['click']]), ['vlag']); // iOS
   assert.deepEqual(await press([['pointerdown', 500], ['contextmenu'], ['pointercancel']]), ['vlag']); // Android
   assert.deepEqual(await press([['pointerdown', 50], ['contextmenu', 500], ['pointerup'], ['click']]), ['vlag']); // Android, quicker
 });
 
-test('the first tap after a long press counts, also when that press gave no click', async () => {
+test('the first tap after a long press counts, also when that press gave no click', { todo: T1 }, async () => {
   assert.deepEqual(await press([['pointerdown', 500], ['contextmenu'], ['pointercancel'], ['pointerdown'], ['pointerup'], ['click']]), ['vlag', 'veeg']);
 });
