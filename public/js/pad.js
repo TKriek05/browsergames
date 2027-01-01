@@ -97,9 +97,18 @@ net.on('rtt', (rtt) => {
 
 function setInfo(msg) {
   const next = { game: msg.game, phase: msg.phase, name: msg.name, color: msg.color };
-  const same = info && info.game === next.game && info.phase === next.phase
-    // The remote screen names the player and wears its colour: draw it again.
-    && (root.querySelector('.remote') === null || (info.name === next.name && info.color === next.color));
+  const remote = root.querySelector('.remote') !== null;
+  // The remote screen names the player and wears its colour: draw it again.
+  const look = !remote || (info.name === next.name && info.color === next.color);
+  // Another game picked in the lobby: only the "next game" line changes, the
+  // remote (and a finger on it, and the settings) stay.
+  if (remote && look && info.phase === 'lobby' && next.phase === 'lobby' && info.game !== next.game) {
+    info = next;
+    const line = root.querySelector('.pad__next');
+    if (line) line.textContent = nextText(getGame(next.game));
+    return;
+  }
+  const same = info && info.game === next.game && info.phase === next.phase && look;
   info = next;
   if (same && controls) return renderHead(); // keep the stick and buttons as they are
   closeSettings(); // another game or phase: the help would be about the wrong thing
@@ -128,11 +137,13 @@ function destroyControls() {
   controls = null;
 }
 
+const nextText = (game) => (game ? ` · Volgend spel: ${game.title}` : '');
+
 // Lobby: the phone is a remote control for the screen (pad-remote.js).
 function remoteScreen(game) {
   const ticket = h('p', { class: 'pad__regel' },
     h('strong', {}, `Gekoppeld met ${info?.name ?? ''}`),
-    game ? ` · Volgend spel: ${game.title}` : '');
+    h('span', { class: 'pad__next' }, nextText(game)));
   const help = h('p', { class: 'small pad__uitleg pad__regel' }, 'Kijk naar het scherm. Met het kruis kies je, OK drukt op de knop. Zodra het spel begint, verschijnen hier je spelknoppen.');
   const area = h('div', { class: 'pad__area pad__area--remote', 'data-color': String(info.color) });
   root.append(ticket, area, help);
@@ -242,7 +253,7 @@ function openSettings() {
     choice('Knoppen', settings.size, [['S', 'Klein'], ['M', 'Normaal'], ['L', 'Groot']], (v) => { settings.size = v; }),
     choice('Pijltje en kijken', settings.speed, [['S', 'Rustig'], ['M', 'Normaal'], ['L', 'Snel']], (v) => { settings.speed = v; }),
     pad ? h('p', { class: 'muted small' }, MODE_TEXT[pad.mode]) : h('p', { class: 'muted small' }, REMOTE_TEXT),
-    explain(info?.game, pad),
+    pad ? explain(info?.game, pad) : null, // in the lobby the phone is a remote, not the next game's controls
     h('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, 'Klaar'));
   dialog.addEventListener('close', () => {
     saveSettings();

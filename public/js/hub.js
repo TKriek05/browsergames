@@ -221,6 +221,12 @@ async function playOnScreen() {
   }
 }
 
+// In the room of "Speel op dit scherm" the phone is the way in (the tv has no
+// keyboard): without a paired phone its pairing code is open.
+function tvPairing() {
+  if (isTvRoom(session.room?.code) && !session.pad.paired) padLinkFor(session).open();
+}
+
 function leaveRoom() {
   session.leave(); // local guests leave with us (server and LocalParty)
   stage.unmount();
@@ -236,8 +242,7 @@ session.on('joined', (room) => {
     setTvRoom(room.code);
     setTv(true);
   }
-  // In the room of "Speel op dit scherm" the phone is the way in.
-  if (isTvRoom(room.code) && !session.pad.paired) padLinkFor(session).open();
+  tvPairing();
   if (current !== 'game') {
     show('lobby');
     lobby.render();
@@ -265,7 +270,7 @@ session.on('padState', ({ paired, connected, prev }) => {
   if (!connected) gamepads.clearRemote();
   // The tv has no keyboard: once its phone is unpaired (Stoppen, away too
   // long), show the pairing code again.
-  if (!paired && prev?.paired && isTvRoom(session.room?.code) && current === 'lobby') padLinkFor(session).open();
+  if (!paired && prev?.paired && current === 'lobby') tvPairing();
 });
 
 session.on('start', (msg) => {
@@ -283,6 +288,7 @@ session.on('room', ({ room, prev }) => {
   if (room.state === 'lobby') loadGameModule(room.game).catch(() => {}); // the host may have picked another game
   if (room.state === 'lobby' && current === 'game') {
     show('lobby');
+    tvPairing(); // the phone may have gone during the game
     lobby.render();
   }
 });
@@ -293,6 +299,7 @@ session.on('end', (msg) => {
   if (winner) sfx.play(winner.id === session.me ? 'win' : 'lose');
   if (msg.reason === 'aborted') toast('De host heeft het spel gestopt.');
   show('lobby');
+  tvPairing(); // the phone may have gone during the game
   lobby.render();
 });
 

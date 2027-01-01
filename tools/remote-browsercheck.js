@@ -291,6 +291,24 @@ async function run(browser, base, app, problems) {
   await tv.waitForSelector('canvas.qr--pad', { timeout: 8000 }).catch(() => fail('after "Stoppen" the tv shows no pairing code'));
   console.log('- telefoon gestopt: koppelcode weer op de tv');
 
+  // --- The phone goes during a game: back in the lobby the code is there again -------
+  const phone2 = await phoneCtx.newPage();
+  watchConsole(phone2, 'telefoon 2', problems);
+  await sleep(300); // the open block has asked for a new token (captured in 'token')
+  await phone2.goto(`${base}/pad#${token}`);
+  await phone2.waitForSelector('.pad[data-screen="lobby"] .remote');
+  await tv.waitForSelector('canvas.qr--pad', { state: 'detached', timeout: 8000 });
+  if (await guest.isVisible('[data-key="ready"][aria-pressed="false"]')) await guest.click('[data-key="ready"]');
+  await sleep(300);
+  room.start();
+  if (room.state !== 'playing') fail('the second game did not start');
+  await phone2.waitForSelector('.pad[data-screen="pad"], .pad[data-screen="screen-only"]', { timeout: 8000 });
+  await phone2.click('button:text-is("Stoppen")');
+  await phone2.click('dialog[open] button:text-is("Stoppen")');
+  room.endGame(null, 'aborted');
+  await tv.waitForSelector('canvas.qr--pad', { timeout: 8000 }).catch(() => fail('after a phone left during a game the tv shows no pairing code'));
+  console.log('- telefoon weg tijdens een spel: koppelcode terug in de lobby');
+
   // --- Mobile hub: no "Speel op dit scherm" -----------------------------------------
   const mobile = await phoneCtx.newPage();
   watchConsole(mobile, 'mobiel', problems);
