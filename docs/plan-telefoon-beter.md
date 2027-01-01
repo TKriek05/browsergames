@@ -445,7 +445,9 @@ Wat er staat, en waar het afwijkt van §3:
   kamer dicht, gekickt). Het koppelblok
   opent alleen vanzelf in de kamer die *Speel op dit scherm* maakte, nooit als gast in een andere kamer. Raakt de telefoon daar
   ontkoppeld (*Stoppen*, te lang weg, ook tijdens een spel), dan komt de koppelcode in de lobby terug: de tv heeft geen
-  toetsenbord. Een andere game kiezen werkt op de telefoon alleen de regel *Volgend spel* bij; de afstandsbediening blijft staan. Focusring 6 px met 4 px afstand, knop 4 % groter
+  toetsenbord. Een andere game kiezen werkt op de telefoon alleen de regel *Volgend spel* bij; de afstandsbediening blijft staan.
+  Gaat de kamer dicht of wordt de tv eruit gezet, dan biedt de foutmelding *Nieuwe kamer op dit scherm* (weer een tv-kamer
+  met koppelcode) in plaats van een gewone kamer (`public/js/error-actions.js`). Focusring 6 px met 4 px afstand, knop 4 % groter
   (niet bij reduced motion), buiten het spel een basis van 20 px. De fiche van de speler staat linksboven bij de focus en
   schuift mee met scrollen. **Niet gebouwd** uit §3.3: het spelrek in 3 kolommen en de startbalk vast onderaan; dat past
   beter bij M2, als de tv vooral meekijkt.

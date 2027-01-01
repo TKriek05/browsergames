@@ -22,6 +22,7 @@ import { LocalParty } from './local-party.js';
 import { SplitHost } from './split-host.js';
 import { GameStage } from './game-stage.js';
 import { padLinkFor } from './pad-link.js';
+import { newRoomChoice, NEW_ROOM_LABEL } from './error-actions.js';
 import { initTv, isTv, setTv, setTvRoom, isTvRoom, markFocus, hideChip } from './tv-mode.js';
 
 const TV_NAME = 'Tv'; // the player of "Speel op dit scherm" (renamed later from the phone)
@@ -105,8 +106,11 @@ function showMessage({ title, text, actions = [] }) {
 function errorMessage(code, { gameId = lastGameId } = {}) {
   const game = getGame(gameId);
   const actions = [];
-  if (game?.available) actions.push({ label: 'Maak nieuwe kamer', primary: true, run: () => createRoom(game.id) });
-  else actions.push({ label: 'Maak nieuwe kamer', primary: true, run: () => goHub('games') });
+  // A tv (still in tv mode here: goHub ends it) gets a new tv room with its
+  // pairing code; a plain room could not be paired without a keyboard.
+  const choice = newRoomChoice({ tv: isTv(), gameAvailable: !!game?.available });
+  const runs = { tv: () => playOnScreen(), game: () => createRoom(game.id), hub: () => goHub('games') };
+  actions.push({ label: NEW_ROOM_LABEL[choice], primary: true, run: runs[choice] });
   actions.push({ label: 'Naar de arcade', run: () => goHub() });
   const titles = {
     [ERR.ROOM_NOT_FOUND]: 'Kamer niet gevonden',

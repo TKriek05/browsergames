@@ -13,7 +13,8 @@
 //     Menu jumps to the start button and OK starts the game
 //   - the phone switches to its game buttons, back in the lobby to the remote;
 //     tapping on right after the game starts nothing; a phone that stops
-//     brings the pairing code back on the tv
+//     brings the pairing code back on the tv; after a closed room the tv
+//     makes a new tv room with its pairing code
 //   - no console errors or warnings on any page
 // Starts its own server in this process.
 //
@@ -308,6 +309,15 @@ async function run(browser, base, app, problems) {
   room.endGame(null, 'aborted');
   await tv.waitForSelector('canvas.qr--pad', { timeout: 8000 }).catch(() => fail('after a phone left during a game the tv shows no pairing code'));
   console.log('- telefoon weg tijdens een spel: koppelcode terug in de lobby');
+
+  // --- The room closes: the tv makes a new tv room, with its pairing code ----------
+  app.rooms.closeRoom(room, 'inactive');
+  await tv.waitForSelector('.message__actions .btn--primary:text-is("Nieuwe kamer op dit scherm")', { timeout: 8000 })
+    .catch(() => fail('after a closed room the tv offers no new tv room'));
+  await tv.click('.message__actions .btn--primary');
+  await tv.waitForSelector('canvas.qr--pad', { timeout: 8000 }).catch(() => fail('the new room on the tv has no pairing code'));
+  if (!(await tv.evaluate(() => document.body.classList.contains('tv')))) fail('the new room on the tv is not in tv mode');
+  console.log('- kamer dicht: nieuwe tv-kamer met koppelcode');
 
   // --- Mobile hub: no "Speel op dit scherm" -----------------------------------------
   const mobile = await phoneCtx.newPage();
