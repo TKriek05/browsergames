@@ -44,7 +44,8 @@ export function createPadRemote(area, sender, { hand = 'right', onPress = null }
   function unsteer(name) {
     if (dir !== name) return;
     const left = MIN_HOLD_MS - (performance.now() - dirAt);
-    if (left > 0) later(() => dir === name && steer(null), left);
+    const at = dirAt; // a new press of the same arrow in the meantime keeps it
+    if (left > 0) later(() => dir === name && dirAt === at && steer(null), left);
     else steer(null);
   }
 

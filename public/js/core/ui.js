@@ -68,9 +68,12 @@ export function toast(message, { type = 'info', timeout = 3500, action = null } 
 
 // --- Modal dialog using the native <dialog> element ----------------------------
 // actions: [{ label, value, primary }] → resolves with the chosen value (or null on Esc).
-export function dialog({ title, body, actions = [{ label: 'OK', value: true, primary: true }] }) {
+// pad: false (or opened from a [data-pad="no"] element) = the phone remote can
+// only cancel it, never confirm (kick, remove a player).
+export function dialog({ title, body, actions = [{ label: 'OK', value: true, primary: true }], pad = true }) {
   return new Promise((resolve) => {
     const dlg = h('dialog', { class: 'dialog', 'aria-labelledby': 'dlg-title' });
+    if (!pad || document.activeElement?.closest?.('[data-pad="no"]')) dlg.setAttribute('data-pad', 'no');
     const form = h('form', { method: 'dialog' });
     form.append(h('h2', { id: 'dlg-title', class: 'dialog__title' }, title));
     if (body) form.append(typeof body === 'string' ? h('p', {}, body) : body);

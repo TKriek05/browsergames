@@ -158,7 +158,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   Terug/Menu (`public/js/pad-remote.js`) en stuurt gewone `PAD_IN`. `hub.js` geeft `PAD_OUT` buiten het spelscherm aan
   `gamepads.setRemote` (alleen de eigen sessie, nooit een splitscreen-gast) en `gamepad-nav.js` ziet een extra controller.
   **Die komt nooit bij `[data-pad="no"]`**: kick, verlaten, koppelen, namen, splitscreen-blok, logo (test `test/pad-guards.test.js`).
-  Nieuwe knop die de kamer verlaat, iemand weghaalt of koppelt = `data-pad="no"`. Tv-modus (`body.tv`, `tv-mode.js`, `tv.css`).
+  Nieuwe knop die de kamer verlaat, iemand weghaalt of koppelt = `data-pad="no"`, de bevestigingsdialoog ervan `dialog({ pad: false })`. Tv-modus (`body.tv`, `tv-mode.js`, `tv.css`).
 - Laptop: koppelblok in `public/js/pad-link.js` (wit met inkt-stippelrand, "niet doorsturen" met rode streep, anders dan het gele kamerkaartje met de uitnodigings-QR), HUD-knop
   met telefoonicoon in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
 - Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Kermisknokkers, Krochtkruipers, Spetterveld, Tuimelrace, Vier op een rij,

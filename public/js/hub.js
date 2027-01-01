@@ -25,6 +25,7 @@ import { initTv, isTv, setTv, markFocus, hideChip } from './tv-mode.js';
 
 const TV_NAME = 'Tv'; // the player of "Speel op dit scherm" (renamed later from the phone)
 const REMOTE_SETTLE_MS = 500; // after a game: the phone may still send game input this long
+const START_GATE_MS = 5000; // no remote while a started game loads
 
 const session = new Session();
 const party = new LocalParty(session); // splitscreen: the other players on this screen
@@ -243,6 +244,11 @@ session.on('padState', ({ connected }) => {
 });
 
 session.on('start', (msg) => {
+  // The phone shows game buttons from now on, while the game module may still
+  // be loading: those presses must not click in the lobby. show('game') sets
+  // the gate again; the cap only matters when the game never mounts.
+  gamepads.clearRemote();
+  remoteFrom = performance.now() + START_GATE_MS;
   stats.gameStarted(session, msg);
   stage.start(msg);
 });

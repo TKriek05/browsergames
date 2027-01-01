@@ -240,9 +240,10 @@ test('phone remote: one more controller; cross = d-pad, OK/Terug/Menu = A/B/Star
   const sink = pads.sink();
   const changes = [];
   pads.onChange((p) => changes.push([p.connected, p.remote]));
-  pads.setRemote(BTN.A, 0, 0); // held when it arrives: no press
+  pads.setRemote(BTN.A, 0, 0); // its first packet is a press (a quick tap right after a game)
   assert.deepEqual([pads.connected, pads.remote, pads.index, pads.name], [true, true, REMOTE_INDEX, 'Telefoon']);
-  assert.equal(sink.tapped, 0);
+  assert.equal(sink.tapped, 1 << PAD_BUTTONS.A);
+  sink.tapped = 0;
   assert.deepEqual(pads.list(), [], 'never in the list of real controllers (settings, vibration)');
   pads.setRemote(0, 1, 0);
   assert.equal(pads.raw, 1 << PAD_BUTTONS.Right);

@@ -95,6 +95,9 @@ export class Gamepads {
         index: REMOTE_INDEX, id: 'Telefoon', mapping: 'standard', connected: true, remote: true,
         axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
       };
+      // Its first packet is a press (the phone shows the remote only outside a
+      // game), unlike a real pad that may be held while it connects.
+      this._last.set(REMOTE_INDEX, 0);
     }
     const b = this._remote.buttons;
     const set = (name, on) => {

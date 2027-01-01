@@ -59,7 +59,12 @@ test('lobby: kick, leave, pairing and names are out of reach of the phone remote
   assert.match(local, /class: 'panel local'[^}]*'data-pad': 'no'/, 'the splitscreen block (until phase M5)');
   assert.match(local, /'aria-label': 'Nieuwe naam'[^}]*'data-pad': 'no'/);
   // The logo in the top bar leaves the page (link to /).
-  assert.match(readFileSync('public/index.html', 'utf8'), /<a class="topbar__brand[^>]*data-pad="no"/);
+  assert.match(readFileSync('public/index.html', 'utf8'), /<a class="topbar__brand[^>]*data-pad="no"/);  // The confirm dialogs of a kick and of removing a splitscreen player: the
+  // phone can cancel them, never confirm (someone at the screen may open them).
+  assert.match(lobby, /label: 'Verwijder', value: true[^]*?pad: false,\s*\}\);\s*if \(ok\) this\.send\(C2S\.KICK/);
+  assert.match(local, /label: 'Haal weg', value: true[^]*?pad: false,\s*\}\);\s*if \(ok\) party\.remove/);
+  const ui = readFileSync('public/js/core/ui.js', 'utf8');
+  assert.match(ui, /if \(!pad \|\| document\.activeElement\?\.closest\?\.\('\[data-pad="no"\]'\)\) dlg\.setAttribute\('data-pad', 'no'\)/);
 });
 
 test('only one place turns phone input into the remote, and only outside a game', () => {

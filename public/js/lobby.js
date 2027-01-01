@@ -278,6 +278,7 @@ export class Lobby {
             title: `${p.name} verwijderen?`,
             body: 'Deze speler wordt uit de kamer gezet.',
             actions: [{ label: 'Annuleer', value: false }, { label: 'Verwijder', value: true, primary: true }],
+            pad: false,
           });
           if (ok) this.send(C2S.KICK, { id: p.id });
         },

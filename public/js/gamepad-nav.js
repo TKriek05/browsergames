@@ -100,6 +100,7 @@ export function createRepeater() {
 }
 
 const WAIT = Object.freeze({ key: 'wacht', roots: [], scroller: null }); // a pane while a menu is open
+let remoteToldOnce = false; // the phone remote is explained once per page load
 
 const isText = (el) => !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable || (el.tagName === 'INPUT' && TEXT_TYPES.has(el.type)));
 const isValue = (el) => el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type === 'range');
@@ -335,8 +336,10 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, b
     if (pads.connected === seen) return;
     seen = pads.connected;
     if (pane) return; // the nav of the page says it
-    if (seen && pads.remote) toast('Telefoon als afstandsbediening: kruis = kiezen, OK = drukken, Terug = terug.', { type: 'ok' });
-    else if (seen) toast(`${pads.name} verbonden. ${padLabel('A', pads.kind).text} = kiezen, ${padLabel('B', pads.kind).text} = terug.`, { type: 'ok' });
+    if (seen && pads.remote) {
+      if (!remoteToldOnce) toast('Telefoon als afstandsbediening: kruis = kiezen, OK = drukken, Terug = terug.', { type: 'ok' });
+      remoteToldOnce = true;
+    } else if (seen) toast(`${pads.name} verbonden. ${padLabel('A', pads.kind).text} = kiezen, ${padLabel('B', pads.kind).text} = terug.`, { type: 'ok' });
     else {
       delete document.body.dataset.input;
       if (!wasRemote) toast('Controller weg.');

@@ -8,7 +8,8 @@
 //   - the paired phone shows the remote (cross, OK, Terug, Menu)
 //   - the cross moves the focus on the tv, the chip of the player sits next
 //     to it, and kick, leave and pairing are never reached
-//   - OK presses the focused button (a bot joins), Terug closes a dialog,
+//   - OK presses the focused button (a bot joins), Terug closes a dialog, a
+//     kick dialog opened at the screen cannot be confirmed from the phone,
 //     Menu jumps to the start button and OK starts the game
 //   - the phone switches to its game buttons, back in the lobby to the remote
 //   - no console errors or warnings on any page
@@ -234,6 +235,19 @@ async function run(browser, base, app, problems) {
   await press('.remote__terug');
   await until(async () => !(await tv.$('dialog[open]')), 'Terug closes the dialog');
   console.log('- Terug: dialoog dicht');
+
+  // --- The kick dialog, opened at the screen: the phone can only cancel ------------
+  const people = room.players.filter((p) => !p.isBot).length;
+  await tv.click('[data-key^="kick-"]');
+  await tv.waitForSelector('dialog[open][data-pad="no"]');
+  await press('.remote__ok');
+  await press('.remote__pijl[data-dir="right"]');
+  await press('.remote__ok');
+  await new Promise((r) => setTimeout(r, 300));
+  if (room.players.filter((p) => !p.isBot).length !== people) fail('the phone confirmed a kick');
+  await press('.remote__terug');
+  await until(async () => !(await tv.$('dialog[open]')), 'Terug cancels the kick dialog');
+  console.log('- kick-dialoog: telefoon kan alleen annuleren');
 
   // --- The guest gets ready, Menu + OK starts ---------------------------------------
   await guest.click('[data-key="ready"]');

@@ -103,6 +103,7 @@ function guestRow(party, g, n) {
           title: `${p.name} weghalen?`,
           body: 'Deze speler verlaat de kamer.',
           actions: [{ label: 'Annuleer', value: false }, { label: 'Haal weg', value: true, primary: true }],
+          pad: false,
         });
         if (ok) party.remove(g);
       },

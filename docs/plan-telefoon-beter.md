@@ -425,11 +425,17 @@ Wat er staat, en waar het afwijkt van §3:
   (telefoon of echte controller) stuurt, ook als er een controller gekozen is.
 - **Alleen buiten een spel en alleen de eigen telefoon** (`hub.js`): de laptop geeft `PAD_OUT` alleen aan de
   afstandsbediening als het spelscherm niet open is, en pas 500 ms na een spel (de telefoon kan dan nog spelinvoer sturen).
+  Zodra de START binnenkomt is de afstandsbediening al uit, ook als de game-module nog laadt (de telefoon toont dan al
+  spelknoppen). Het eerste pakket na zo'n pauze telt als druk, zodat een snelle tik meteen na een spel niet wegvalt.
   De telefoon van een splitscreen-gast hoort bij een eigen sessie en klikt nooit op dit scherm: een gast is nooit host.
 - **`data-pad="no"`**: naast de lijst in §3.4 ook het logo in de bovenbalk (verlaat de pagina), het hele koppelblok en het
   hele splitscreen-blok (tot M5). *Naam wijzigen* is wel bereikbaar, maar het naamveld in de dialoog niet (de telefoon heeft
   toch geen toetsenbord voor de tv; dat komt in M2). Krijgt een verboden element de focus op een andere manier (muis, een
   dialoog), dan drukt *OK* het niet in maar springt naar de hoofdknop. `test/pad-guards.test.js` dwingt het af.
+  Dialogen: `dialog({ pad: false })`, of een dialoog die geopend wordt vanaf een `[data-pad="no"]`-element, krijgt zelf
+  `data-pad="no"`: de telefoon kan hem alleen annuleren (*Terug*). Zo staan de bevestiging van een kick en van *Haal weg*
+  (splitscreen). *Stop toernooi* en *Begin opnieuw* kan de telefoon wel bevestigen: dat is een hostactie van dezelfde
+  speler, geen verwijdering of koppeling.
 - **Tv-modus** (`public/js/tv-mode.js`, `css/tv.css`): `body.tv` bij `?tv`, na *Speel op dit scherm* of zodra de telefoon in
   de lobby een richting stuurt; onthouden per tabblad (sessionStorage). Focusring 6 px met 4 px afstand, knop 4 % groter
   (niet bij reduced motion), buiten het spel een basis van 20 px. De fiche van de speler staat linksboven bij de focus en
@@ -438,7 +444,12 @@ Wat er staat, en waar het afwijkt van §3:
 - **Speel op dit scherm** (hub, alleen zonder aanraakscherm): heeft bij het laden de focus, maakt een party-kamer (vrij
   kiezen) met de speler "Tv" en opent in de lobby meteen het koppelblok (QR groter). Kiest niet meteen de gamekiezer:
   met het kruis is het spelrek sneller dan de kiezer in een dialoog.
-- **Melding** op de laptop zodra de telefoon afstandsbediening wordt: "kruis = kiezen, OK = drukken, Terug = terug".
+- **Melding** op de laptop zodra de telefoon afstandsbediening wordt: "kruis = kiezen, OK = drukken, Terug = terug",
+  één keer per paginalading (niet na elk spel opnieuw).
+- **Bekende beperkingen:** de telefoon van een splitscreen-gast toont in de lobby ook de afstandsbediening, maar die doet
+  niets (het scherm luistert alleen naar de hoofdspeler); de telefoon weet niet dat hij bij een gast hoort (hoort bij M5).
+  Na een spel toont de telefoon de afstandsbediening zodra de kamer in de lobby is, ook als het scherm nog de uitslag toont;
+  tot de lobby in beeld is doet hij dan niets.
 
 Controle: `node tools/remote-browsercheck.js [--shots docs/img] [--a11y]` (tv 1920 × 1080 met alleen Enter voor de eerste
 stap, telefoon staand en liggend, een gast om te kunnen kicken). Tests: `test/pad-remote.test.js`, nieuwe gevallen in
