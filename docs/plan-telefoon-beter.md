@@ -1,7 +1,7 @@
 # Plan: beter op de telefoon
 
-Status: **plan, nog niet gebouwd** (1 januari 2027, branch `ai/telefoon-plan`). Pas bouwen na een ja van Timon op de
-open vragen in §9.
+Status: **goedgekeurd** (1 januari 2027, alle acht aanbevelingen in §9 akkoord). **M1 gebouwd** (branch `ai/m1-afstand`,
+zie §10 voor wat anders uitviel dan hieronder staat). De rest is nog plan.
 
 Twee wensen van Timon:
 
@@ -240,7 +240,8 @@ laptop van die speler controleert. Rechten staan niet in het token; ze worden pe
 - **Afstandsbediening (A):** de telefoon klikt echte knoppen op de laptop, dus dezelfde blokkeerlijst als het pijltje:
   elementen met `data-pad="no"` slaat de nav over als de invoer van een telefoon komt. Die krijgen: *Verwijder* (kick)
   bij spelers, *Verlaat kamer*, *Telefoon als controller* / *Ontkoppel*, *Speler toevoegen* in het splitscreen-blok
-  (tot fase M5) en het naamveld. Een test (zoals `test/pad-guards.test.js`) zoekt elke knop met `onKick`/`onLeave`.
+  (tot fase M5) en het naamveld. Gebouwd: ook het logo in de bovenbalk (link naar `/`), het hele koppelblok en het hele
+  splitscreen-blok, zie §10. Een test (zoals `test/pad-guards.test.js`) zoekt elke knop met `onKick`/`onLeave`.
   Staat `padHost` uit, dan gaat de nav van de telefoon alleen over eigen knoppen (*Klaar*, kleur, reacties).
 
 ### 3.5 Protocol
@@ -404,3 +405,41 @@ twee bouwers naast elkaar kan (max. 3 volgens de managerregels).
    `via: telefoon|scherm` bij `game_gekozen` en `game_start`, gemeld door de host-laptop. `/pad` blijft zonder Umami.
 8. **Splitscreen-gasten toevoegen vanaf de host-telefoon (M5)?** Aanbeveling: ja, maar als laatste; eerst zien of de
    tv-avond met M1–M3 al goed loopt.
+
+## 10. Gebouwd: M1 (afstandsbediening)
+
+![Telefoon als afstandsbediening](img/remote-telefoon.png) ![Liggend](img/remote-telefoon-liggend.png)
+
+![Tv: focus met de fiche van de speler](img/remote-tv-focus.png)
+
+Wat er staat, en waar het afwijkt van §3:
+
+- **Telefoon** (`public/js/pad-remote.js`, `pad.js`, `css/pad.css`): in de lobby kruis, *Menu*, *Terug* en een rode *OK*
+  in de duimhoek (staand een rij onder het kruis, liggend rechts; linkshandig spiegelt). Alle knoppen ≥ 64 px, *OK* 96 px,
+  12 px ertussen. Het kruis gaat als `ax/ay` = ±1 met `PAD_MODE.STICK`, *OK*/*Terug*/*Menu* als `BTN.A`/`BTN.B`/`BTN.START`.
+  Een heel korte tik op een pijl blijft 60 ms staan (de stick heeft geen tik-geheugen zoals knoppen). De instellingen
+  (hand) zijn ook in de lobby te openen, met uitleg over de afstandsbediening. `PROTOCOL_VERSION` blijft 20.
+- **Laptop** (`core/gamepad.js`): `gamepads.setRemote(buttons, ax, ay)` maakt van de telefoon een nep-controller met de
+  standaardindeling en een eigen index (`REMOTE_INDEX` = -2). Hij valt weg na `PAD_STALE_MS` stilte, telt niet mee in
+  `list()` (geen instellingenblok, nooit trillen) en splitscreen-vakken (`accept`) zien hem niet. Wie het laatst drukt
+  (telefoon of echte controller) stuurt, ook als er een controller gekozen is.
+- **Alleen buiten een spel en alleen de eigen telefoon** (`hub.js`): de laptop geeft `PAD_OUT` alleen aan de
+  afstandsbediening als het spelscherm niet open is, en pas 500 ms na een spel (de telefoon kan dan nog spelinvoer sturen).
+  De telefoon van een splitscreen-gast hoort bij een eigen sessie en klikt nooit op dit scherm: een gast is nooit host.
+- **`data-pad="no"`**: naast de lijst in §3.4 ook het logo in de bovenbalk (verlaat de pagina), het hele koppelblok en het
+  hele splitscreen-blok (tot M5). *Naam wijzigen* is wel bereikbaar, maar het naamveld in de dialoog niet (de telefoon heeft
+  toch geen toetsenbord voor de tv; dat komt in M2). Krijgt een verboden element de focus op een andere manier (muis, een
+  dialoog), dan drukt *OK* het niet in maar springt naar de hoofdknop. `test/pad-guards.test.js` dwingt het af.
+- **Tv-modus** (`public/js/tv-mode.js`, `css/tv.css`): `body.tv` bij `?tv`, na *Speel op dit scherm* of zodra de telefoon in
+  de lobby een richting stuurt; onthouden per tabblad (sessionStorage). Focusring 6 px met 4 px afstand, knop 4 % groter
+  (niet bij reduced motion), buiten het spel een basis van 20 px. De fiche van de speler staat linksboven bij de focus en
+  schuift mee met scrollen. **Niet gebouwd** uit §3.3: het spelrek in 3 kolommen en de startbalk vast onderaan; dat past
+  beter bij M2, als de tv vooral meekijkt.
+- **Speel op dit scherm** (hub, alleen zonder aanraakscherm): heeft bij het laden de focus, maakt een party-kamer (vrij
+  kiezen) met de speler "Tv" en opent in de lobby meteen het koppelblok (QR groter). Kiest niet meteen de gamekiezer:
+  met het kruis is het spelrek sneller dan de kiezer in een dialoog.
+- **Melding** op de laptop zodra de telefoon afstandsbediening wordt: "kruis = kiezen, OK = drukken, Terug = terug".
+
+Controle: `node tools/remote-browsercheck.js [--shots docs/img] [--a11y]` (tv 1920 × 1080 met alleen Enter voor de eerste
+stap, telefoon staand en liggend, een gast om te kunnen kicken). Tests: `test/pad-remote.test.js`, nieuwe gevallen in
+`test/gamepad.test.js`, `test/gamepad-nav.test.js` en `test/pad-guards.test.js`.

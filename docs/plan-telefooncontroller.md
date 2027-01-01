@@ -5,7 +5,7 @@ is de besturing. De laptop toont een QR-code, je scant hem en de telefoon stuurt
 naam en kleur).
 
 **Besluiten van Timon** (alle aanbevelingen uit §5): toetsenbord en telefoon tegelijk, samengevoegd; een tweede telefoon
-vervangt de eerste (melding op de laptop); de telefoon doet in de lobby niets ("kijk naar het scherm"); Quizkoorts is fase 2;
+vervangt de eerste (melding op de laptop); de telefoon doet in de lobby niets ("kijk naar het scherm"; sinds fase M1 van `docs/plan-telefoon-beter.md` is hij daar een afstandsbediening); Quizkoorts is fase 2;
 officieel alleen via https, lokaal werkt het zonder wake lock en met een melding bij `localhost`.
 
 **Zo is het gebouwd** (afwijkingen van het ontwerp hieronder):

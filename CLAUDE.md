@@ -21,6 +21,7 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
 - `node tools/crypt-balance.js [--games N] [--bots hard] [--level zwaar] [--matrix]` – Krochtkruipers-balans: hoe vaak elke klasse de run haalt (twee bots, headless)
 - `node tools/crypt-browsercheck.js [--shots docs/img]` – Playwright: Krochtkruipers met een desktop- en een telefoonpagina
 - `node tools/stats-browsercheck.js` – Playwright: vangt de Umami-events op met een nep-Umami en toont ze
+- `node tools/remote-browsercheck.js [--shots docs/img] [--a11y]` – Playwright: tv + telefoon als afstandsbediening in de lobby
 - Browsercheck: Playwright staat globaal; start de server en open twee pages (zie README "Testen").
 
 ## Harde regels
@@ -153,6 +154,11 @@ Timon's Arcade: multiplayer browsergames (2–6 spelers) met kamercodes. Eén No
   (38–62 % van de breedte), tikdoelen ≥ 56 px (hoofdactie ≥ 72), ≥ 12 px ertussen; linkshandig spiegelt, drie knopgroottes
   (`local 'padSettings'`, ook de snelheid van pijltje en kijken). Labels max. 7 tekens, `labelSize` maakt ze passend. Twin: slepen rechts = kijken/richten, ook vanaf de vuurknop. Trackpad: slepen (versneld) = pijltje,
   tik = klik, lang drukken = rechterknop (alleen als de game BTN.B heeft), hoofdknop vasthouden + slepen = slepen.
+- **Afstandsbediening in de lobby** (fase M1, `docs/plan-telefoon-beter.md` §10): de telefoon toont buiten een spel kruis/OK/
+  Terug/Menu (`public/js/pad-remote.js`) en stuurt gewone `PAD_IN`. `hub.js` geeft `PAD_OUT` buiten het spelscherm aan
+  `gamepads.setRemote` (alleen de eigen sessie, nooit een splitscreen-gast) en `gamepad-nav.js` ziet een extra controller.
+  **Die komt nooit bij `[data-pad="no"]`**: kick, verlaten, koppelen, namen, splitscreen-blok, logo (test `test/pad-guards.test.js`).
+  Nieuwe knop die de kamer verlaat, iemand weghaalt of koppelt = `data-pad="no"`. Tv-modus (`body.tv`, `tv-mode.js`, `tv.css`).
 - Laptop: koppelblok in `public/js/pad-link.js` (wit met inkt-stippelrand, "niet doorsturen" met rode streep, anders dan het gele kamerkaartje met de uitnodigings-QR), HUD-knop
   met telefoonicoon in `public/js/pad-overlay.js`; bij `localhost` een melding in plaats van een QR.
 - Controle: `node tools/botclients.js --pad --chaos` en `node tools/pad-browsercheck.js` (Kart, Kermisknokkers, Krochtkruipers, Spetterveld, Tuimelrace, Vier op een rij,
