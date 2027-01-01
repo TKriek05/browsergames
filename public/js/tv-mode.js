@@ -34,20 +34,29 @@ export function markFocus(el, player) {
   if (!chip) {
     chip = h('span', { class: 'tv-chip', 'aria-hidden': 'true' });
     document.body.append(chip);
-    window.addEventListener('scroll', hideChip, { passive: true, capture: true });
-    window.addEventListener('resize', hideChip, { passive: true });
+    window.addEventListener('scroll', follow, { passive: true, capture: true });
+    window.addEventListener('resize', follow, { passive: true });
   }
   chip.textContent = initial(player.name);
   chip.dataset.color = String(player.color ?? 0);
-  const r = el.getBoundingClientRect();
-  chip.style.left = `${Math.max(4, r.left - 14)}px`;
-  chip.style.top = `${Math.max(4, r.top - 14)}px`;
+  place(el);
   chip.hidden = false;
   if (chipFor !== el) {
     chipFor?.removeEventListener('blur', hideChip);
     chipFor = el;
     el.addEventListener('blur', hideChip, { once: true });
   }
+}
+
+function place(el) {
+  const r = el.getBoundingClientRect();
+  chip.style.left = `${Math.max(4, r.left - 14)}px`;
+  chip.style.top = `${Math.max(4, r.top - 14)}px`;
+}
+
+// The page scrolled (the nav scrolls the focus into view): move along.
+function follow() {
+  if (chip && !chip.hidden && chipFor?.isConnected) place(chipFor);
 }
 
 export function hideChip() {

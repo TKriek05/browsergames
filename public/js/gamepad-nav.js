@@ -175,9 +175,11 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, b
     onFocus?.(el, pads.remote);
   }
 
+  // The main button, else the first button of the view itself (not the top bar).
   function defaultTarget(list) {
+    const view = scope()?.view;
     return list.find((el) => el.matches('[data-key="start"], [data-key="ready"], [data-key="rematch"]'))
-      ?? list.find((el) => el.matches('.btn--primary')) ?? list[0] ?? null;
+      ?? list.find((el) => el.matches('.btn--primary')) ?? (view && list.find((el) => view.contains(el))) ?? list[0] ?? null;
   }
 
   function move(s, dx, dy, stick) {

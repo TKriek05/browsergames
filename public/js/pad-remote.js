@@ -10,6 +10,7 @@ import { h } from './core/ui.js';
 import { icon } from './core/icons.js';
 
 const KEY_TAP_MS = 120; // a key press (Enter/Space on a focused button) holds this long
+const MIN_HOLD_MS = 60; // a very short tap on an arrow still reaches the laptop (axes have no tap memory)
 const DIRS = {
   up: [0, -1, 'Omhoog'],
   left: [-1, 0, 'Naar links'],
@@ -20,21 +21,31 @@ const DIRS = {
 // area: element to fill. sender: createPadSender(). onPress(kind): haptics.
 export function createPadRemote(area, sender, { hand = 'right', onPress = null } = {}) {
   let dir = null; // the arrow held now
+  let dirAt = 0; // when it went down
   const timers = new Set();
   const held = new Map(); // pointerId → release()
 
-  const later = (fn) => {
+  const later = (fn, ms = KEY_TAP_MS) => {
     const t = setTimeout(() => {
       timers.delete(t);
       fn();
-    }, KEY_TAP_MS);
+    }, ms);
     timers.add(t);
   };
 
   function steer(name) {
     dir = name;
+    dirAt = performance.now();
     const d = name ? DIRS[name] : [0, 0];
     sender.setStick(d[0], d[1]);
+  }
+
+  // Let go of an arrow, but not before it was held for one packet.
+  function unsteer(name) {
+    if (dir !== name) return;
+    const left = MIN_HOLD_MS - (performance.now() - dirAt);
+    if (left > 0) later(() => dir === name && steer(null), left);
+    else steer(null);
   }
 
   // One button: down on pointerdown, up on pointerup; a key press is a short tap.
@@ -71,7 +82,7 @@ export function createPadRemote(area, sender, { hand = 'right', onPress = null }
 
   const arrows = Object.entries(DIRS).map(([name, [, , label]]) => {
     const b = h('button', { type: 'button', class: 'remote__pijl', 'data-dir': name, 'data-kind': 'dir', 'aria-label': label }, icon('pijl'));
-    bind(b, () => steer(name), () => dir === name && steer(null));
+    bind(b, () => steer(name), () => unsteer(name));
     return b;
   });
   const button = (cls, bit, label, kind) => {

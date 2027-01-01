@@ -206,7 +206,7 @@ async function playOnScreen() {
   lastGameId = null;
   sfx.play('click');
   try {
-    await session.create(null, savedName() || TV_NAME, false, 'free');
+    await session.create(null, TV_NAME, false, 'free');
   } catch (err) {
     handleRequestError(err, null);
   }

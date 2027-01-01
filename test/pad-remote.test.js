@@ -25,8 +25,11 @@ function pointer(el, type, id = 1) {
   return e;
 }
 
-test('remote: cross = stick ±1, OK/Terug/Menu = A/B/Start, let go on release and on destroy', () => {
+test('remote: cross = stick ±1, OK/Terug/Menu = A/B/Start, let go on release and on destroy', async () => {
   const dom = installFakeDom({ touch: true });
+  const realNow = performance.now;
+  let now = 0;
+  performance.now = () => now;
   const area = document.createElement('div');
   const sender = fakeSender();
   const presses = [];
@@ -38,17 +41,25 @@ test('remote: cross = stick ±1, OK/Terug/Menu = A/B/Start, let go on release an
   assert.equal(all.length, 7, 'four arrows, Menu, Terug, OK');
 
   pointer(byDir('right'), 'pointerdown');
+  now += 100;
   pointer(byDir('right'), 'pointerup');
   pointer(byDir('up'), 'pointerdown', 2);
+  now += 100;
   pointer(byDir('up'), 'pointercancel', 2);
   assert.deepEqual(sender.log.splice(0), [['stick', 1, 0], ['stick', 0, 0], ['stick', 0, -1], ['stick', 0, 0]]);
+  // A very short tap: the arrow stays down for one packet.
+  pointer(byDir('down'), 'pointerdown');
+  pointer(byDir('down'), 'pointerup');
+  assert.deepEqual(sender.log.splice(0), [['stick', 0, 1]]);
+  await new Promise((r) => setTimeout(r, 90));
+  assert.deepEqual(sender.log.splice(0), [['stick', 0, 0]]);
 
   for (const [text, bit] of [['OK', BTN.A], ['Terug', BTN.B], ['Menu', BTN.START]]) {
     pointer(byText(text), 'pointerdown');
     pointer(byText(text), 'pointerup');
     assert.deepEqual(sender.log.splice(0), [['press', bit], ['release', bit]], text);
   }
-  assert.deepEqual(presses, ['dir', 'dir', 'main', 'small', 'small']);
+  assert.deepEqual(presses, ['dir', 'dir', 'dir', 'main', 'small', 'small']);
   assert.ok(byText('OK').classList.contains('remote__ok'), 'OK is the red one');
 
   // Held while the page changes: let go without acting.
@@ -57,5 +68,6 @@ test('remote: cross = stick ±1, OK/Terug/Menu = A/B/Start, let go on release an
   remote.destroy();
   assert.deepEqual(sender.log, [['cancel'], ['stick', 0, 0], ['mode', PAD_MODE.NONE]]);
   assert.equal(area.childNodes.length, 0);
+  performance.now = realNow;
   dom.restore();
 });

@@ -58,6 +58,8 @@ test('lobby: kick, leave, pairing and names are out of reach of the phone remote
   const local = readFileSync('public/js/local-lobby.js', 'utf8');
   assert.match(local, /class: 'panel local'[^}]*'data-pad': 'no'/, 'the splitscreen block (until phase M5)');
   assert.match(local, /'aria-label': 'Nieuwe naam'[^}]*'data-pad': 'no'/);
+  // The logo in the top bar leaves the page (link to /).
+  assert.match(readFileSync('public/index.html', 'utf8'), /<a class="topbar__brand[^>]*data-pad="no"/);
 });
 
 test('only one place turns phone input into the remote, and only outside a game', () => {
