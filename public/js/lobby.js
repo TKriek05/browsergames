@@ -215,7 +215,7 @@ export class Lobby {
     const spelled = room.code.split('').join(' ');
     const share = h('div', { class: 'kamerkaart__acties' },
       h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'copy', onclick: () => this._copy() }, icon('kopieer', 'icon--16'), 'Kopieer link'),
-      navigator.share ? h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'share', onclick: () => this._share(game) }, icon('delen', 'icon--16'), 'Delen') : null,
+      navigator.share ? h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'share', 'data-pad': 'no', onclick: () => this._share(game) }, icon('delen', 'icon--16'), 'Delen') : null,
       h('button', {
         class: 'btn btn--small', type: 'button', 'data-key': 'qr', 'aria-expanded': String(this.showQr), 'aria-controls': 'lobby-qr',
         onclick: () => { this.showQr = !this.showQr; this.render(); },

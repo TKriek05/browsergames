@@ -12,7 +12,8 @@
 //     kick dialog opened at the screen cannot be confirmed from the phone,
 //     Menu jumps to the start button and OK starts the game
 //   - the phone switches to its game buttons, back in the lobby to the remote;
-//     tapping on right after the game starts nothing
+//     tapping on right after the game starts nothing; a phone that stops
+//     brings the pairing code back on the tv
 //   - no console errors or warnings on any page
 // Starts its own server in this process.
 //
@@ -283,6 +284,12 @@ async function run(browser, base, app, problems) {
   await until(async () => (await focusOf(tv)).key !== before, 'the remote works again after a quiet moment');
   if (room.state !== 'lobby') fail('the first OK after the pause did more than focus');
   console.log('- doortikken na een potje: niets gestart, daarna werkt de afstandsbediening weer');
+
+  // --- The phone stops: the tv (no keyboard) shows its pairing code again ----------
+  await phone.click('button:text-is("Stoppen")');
+  await phone.click('dialog[open] button:text-is("Stoppen")');
+  await tv.waitForSelector('canvas.qr--pad', { timeout: 8000 }).catch(() => fail('after "Stoppen" the tv shows no pairing code'));
+  console.log('- telefoon gestopt: koppelcode weer op de tv');
 
   // --- Mobile hub: no "Speel op dit scherm" -----------------------------------------
   const mobile = await phoneCtx.newPage();

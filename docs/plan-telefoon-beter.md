@@ -431,7 +431,8 @@ Wat er staat, en waar het afwijkt van §3:
   als afstandsbediening. Een "alles los"-pakket (`CANCEL`, telefoon weg) maakt
   geen afstandsbediening aan.
   De telefoon van een splitscreen-gast hoort bij een eigen sessie en klikt nooit op dit scherm: een gast is nooit host.
-- **`data-pad="no"`**: naast de lijst in §3.4 ook het logo in de bovenbalk (verlaat de pagina), het hele koppelblok en het
+- **`data-pad="no"`**: naast de lijst in §3.4 ook het logo in de bovenbalk (verlaat de pagina), *Delen* (de browser deelt
+  alleen na een echte klik op het scherm), het hele koppelblok en het
   hele splitscreen-blok (tot M5). *Naam wijzigen* is wel bereikbaar, maar het naamveld in de dialoog niet (de telefoon heeft
   toch geen toetsenbord voor de tv; dat komt in M2). Krijgt een verboden element de focus op een andere manier (muis, een
   dialoog), dan drukt *OK* het niet in maar springt naar de hoofdknop. `test/pad-guards.test.js` dwingt het af.
@@ -442,7 +443,8 @@ Wat er staat, en waar het afwijkt van §3:
 - **Tv-modus** (`public/js/tv-mode.js`, `css/tv.css`): `body.tv` bij `?tv`, na *Speel op dit scherm* of zodra de telefoon in
   de lobby een richting stuurt; onthouden per tabblad (sessionStorage), uit zodra je terug op de hub bent (verlaten,
   kamer dicht, gekickt). Het koppelblok
-  opent alleen vanzelf in de kamer die *Speel op dit scherm* maakte, nooit als gast in een andere kamer. Focusring 6 px met 4 px afstand, knop 4 % groter
+  opent alleen vanzelf in de kamer die *Speel op dit scherm* maakte, nooit als gast in een andere kamer. Raakt de telefoon daar
+  ontkoppeld (*Stoppen*, te lang weg), dan komt de koppelcode terug: de tv heeft geen toetsenbord. Focusring 6 px met 4 px afstand, knop 4 % groter
   (niet bij reduced motion), buiten het spel een basis van 20 px. De fiche van de speler staat linksboven bij de focus en
   schuift mee met scrollen. **Niet gebouwd** uit §3.3: het spelrek in 3 kolommen en de startbalk vast onderaan; dat past
   beter bij M2, als de tv vooral meekijkt.

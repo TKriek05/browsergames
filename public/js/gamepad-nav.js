@@ -330,10 +330,17 @@ export function createGamepadNav({ host, overlay, pads = gamepads, sfx = null, b
   }
 
   let wasRemote = false;
+  let real = pads.list?.().length ?? 0; // real controllers (the phone remote is not in the list)
   const off = pads.onChange(() => {
     if (pads.connected) start();
     if (pads.connected) wasRemote = pads.remote;
-    if (pads.connected === seen) return;
+    const before = real;
+    real = pads.list?.().length ?? 0;
+    if (pads.connected === seen) {
+      // Still connected through the phone remote: a real controller came or went.
+      if (!pane && seen && real !== before) toast(real > before ? 'Controller verbonden.' : 'Controller weg.', real > before ? { type: 'ok' } : undefined);
+      return;
+    }
     seen = pads.connected;
     if (pane) return; // the nav of the page says it
     if (seen && pads.remote) {

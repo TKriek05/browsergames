@@ -49,6 +49,9 @@ export function markFocus(el, player) {
     window.addEventListener('scroll', follow, { passive: true, capture: true });
     window.addEventListener('resize', follow, { passive: true });
   }
+  // A modal dialog lies in the top layer, above everything in body: go inside.
+  const host = el.closest('dialog[open]') ?? document.body;
+  if (chip.parentNode !== host) host.append(chip);
   chip.textContent = initial(player.name);
   chip.dataset.color = String(player.color ?? 0);
   place(el);

@@ -261,8 +261,11 @@ session.on('pad', (p) => {
   if (!isTv() && (p.ax || p.ay) && current === 'lobby') setTv(true); // steering from the sofa
   gamepads.setRemote(p.buttons, p.ax, p.ay);
 });
-session.on('padState', ({ connected }) => {
+session.on('padState', ({ paired, connected, prev }) => {
   if (!connected) gamepads.clearRemote();
+  // The tv has no keyboard: once its phone is unpaired (Stoppen, away too
+  // long), show the pairing code again.
+  if (!paired && prev?.paired && isTvRoom(session.room?.code) && current === 'lobby') padLinkFor(session).open();
 });
 
 session.on('start', (msg) => {
