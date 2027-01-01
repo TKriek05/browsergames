@@ -133,9 +133,14 @@ async function run(browser, base, app, problems) {
   tv.on('websocket', (ws) => ws.on('framereceived', (f) => {
     if (typeof f.payload === 'string' && f.payload.includes('"padToken"')) token = JSON.parse(f.payload).token;
   }));
+  // A desktop: the button is there, but without focus (Space would make a room).
   await tv.goto(`${base}/`);
   await tv.waitForSelector('#hub-tv:not([hidden])');
-  if ((await tv.evaluate(() => document.activeElement?.id)) !== 'tv-start') fail('"Speel op dit scherm" does not have the focus');
+  if ((await tv.evaluate(() => document.activeElement?.id)) === 'tv-start') fail('"Speel op dit scherm" has the focus on a desktop');
+  // A tv (?tv): one OK starts.
+  await tv.goto(`${base}/?tv`);
+  await tv.waitForSelector('#hub-tv:not([hidden])');
+  if ((await tv.evaluate(() => document.activeElement?.id)) !== 'tv-start') fail('"Speel op dit scherm" does not have the focus with ?tv');
   await shot(tv, 'remote-hub.png', 960);
   await tv.keyboard.press('Enter');
   await tv.waitForSelector('.lobby');

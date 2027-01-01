@@ -121,6 +121,8 @@ function errorMessage(code, { gameId = lastGameId } = {}) {
 }
 
 function goHub(focusSection) {
+  setTv(false); // tv mode belongs to a room on this screen (left, closed, kicked)
+  setTvRoom(null);
   setUrl(null);
   hideOverlay();
   show('hub');
@@ -206,6 +208,7 @@ function handleRequestError(err, gameId) {
 // "Speel op dit scherm": a party room for a tv without keyboard. The phone
 // that scans its pairing code becomes the remote control (and the host).
 async function playOnScreen() {
+  if (tvCreating) return; // a second OK while the first is connecting
   lastGameId = null;
   sfx.play('click');
   tvCreating = true; // 'joined' marks the room (tv mode only once it exists)
@@ -219,8 +222,6 @@ async function playOnScreen() {
 }
 
 function leaveRoom() {
-  setTv(false); // tv mode belongs to a room on this screen
-  setTvRoom(null);
   session.leave(); // local guests leave with us (server and LocalParty)
   stage.unmount();
   goHub();
@@ -247,7 +248,7 @@ session.on('joined', (room) => {
 // OK, Terug, Menu). Only the phone of the player of this page: a splitscreen
 // guest's phone has its own session and never clicks on this screen.
 session.on('pad', (p) => {
-  if (current === 'game') return;
+  if (current === 'game' || session.room?.state !== 'lobby') return; // a game runs (or is loading)
   const busy = p.buttons || p.ax || p.ay;
   const now = performance.now();
   if (now < remoteFrom) {
@@ -506,5 +507,6 @@ if (roomParam) {
   }
 } else {
   show('hub', { focus: false });
-  if (!$('#hub-tv').hidden) $('#tv-start').focus({ preventScroll: true }); // one OK of a tv remote starts
+  // Only on a tv (?tv): one OK starts. On a desktop Space would make a room.
+  if (isTv() && !$('#hub-tv').hidden) $('#tv-start').focus({ preventScroll: true });
 }

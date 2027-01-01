@@ -427,7 +427,8 @@ Wat er staat, en waar het afwijkt van §3:
   afstandsbediening als het spelscherm niet open is. Na een spel pas na 800 ms, en pas als de telefoon 600 ms niets heeft
   ingedrukt: wie na het laatste fluitsignaal nog op de vuurknop tikt (*OK* zit in dezelfde duimhoek), start niet per ongeluk
   een nieuw potje of zet zich niet op *Klaar*. Zodra de START binnenkomt is de afstandsbediening al uit, ook als de
-  game-module nog laadt (de telefoon toont dan al spelknoppen). Een "alles los"-pakket (`CANCEL`, telefoon weg) maakt
+  game-module nog laadt (de telefoon toont dan al spelknoppen); zolang de kamer niet in de lobby is, telt de telefoon niet
+  als afstandsbediening. Een "alles los"-pakket (`CANCEL`, telefoon weg) maakt
   geen afstandsbediening aan.
   De telefoon van een splitscreen-gast hoort bij een eigen sessie en klikt nooit op dit scherm: een gast is nooit host.
 - **`data-pad="no"`**: naast de lijst in §3.4 ook het logo in de bovenbalk (verlaat de pagina), het hele koppelblok en het
@@ -439,12 +440,14 @@ Wat er staat, en waar het afwijkt van §3:
   (splitscreen). *Stop toernooi* en *Begin opnieuw* kan de telefoon wel bevestigen: dat is een hostactie van dezelfde
   speler, geen verwijdering of koppeling.
 - **Tv-modus** (`public/js/tv-mode.js`, `css/tv.css`): `body.tv` bij `?tv`, na *Speel op dit scherm* of zodra de telefoon in
-  de lobby een richting stuurt; onthouden per tabblad (sessionStorage), uit bij het verlaten van de kamer. Het koppelblok
+  de lobby een richting stuurt; onthouden per tabblad (sessionStorage), uit zodra je terug op de hub bent (verlaten,
+  kamer dicht, gekickt). Het koppelblok
   opent alleen vanzelf in de kamer die *Speel op dit scherm* maakte, nooit als gast in een andere kamer. Focusring 6 px met 4 px afstand, knop 4 % groter
   (niet bij reduced motion), buiten het spel een basis van 20 px. De fiche van de speler staat linksboven bij de focus en
   schuift mee met scrollen. **Niet gebouwd** uit §3.3: het spelrek in 3 kolommen en de startbalk vast onderaan; dat past
   beter bij M2, als de tv vooral meekijkt.
-- **Speel op dit scherm** (hub, alleen zonder aanraakscherm): heeft bij het laden de focus, maakt een party-kamer (vrij
+- **Speel op dit scherm** (hub, alleen zonder aanraakscherm): heeft bij het laden alleen met `?tv` de focus (afwijking van
+  §3.3: op een gewone desktop zou Spatie om te scrollen meteen een kamer maken; een tweede OK tijdens het verbinden telt niet), maakt een party-kamer (vrij
   kiezen) met de speler "Tv" en opent in de lobby meteen het koppelblok (QR groter). Kiest niet meteen de gamekiezer:
   met het kruis is het spelrek sneller dan de kiezer in een dialoog.
 - **Melding** op de laptop zodra de telefoon afstandsbediening wordt: "kruis = kiezen, OK = drukken, Terug = terug",

@@ -97,7 +97,9 @@ net.on('rtt', (rtt) => {
 
 function setInfo(msg) {
   const next = { game: msg.game, phase: msg.phase, name: msg.name, color: msg.color };
-  const same = info && info.game === next.game && info.phase === next.phase;
+  const same = info && info.game === next.game && info.phase === next.phase
+    // The remote screen names the player and wears its colour: draw it again.
+    && (root.querySelector('.remote') === null || (info.name === next.name && info.color === next.color));
   info = next;
   if (same && controls) return renderHead(); // keep the stick and buttons as they are
   closeSettings(); // another game or phase: the help would be about the wrong thing
