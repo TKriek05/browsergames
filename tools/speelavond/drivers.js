@@ -8,6 +8,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 const STICK_PX = 50; // the arcade's joystick is at its limit at 52 px
+const TAP_GAP_MS = 400; // longer than the double tap window of Chrome
 const MOVE_WAIT_MS = 1500; // a tap on the board should lead to a move within this time
 
 // Positions of everything a finger can use, measured in the page.
@@ -202,8 +203,11 @@ export class Driver {
       await this.page.locator(`.bp__extra [data-key="${plan.button}"]`).tap({ timeout: 3000 });
       if (plan.button === 'shuffle') return undefined; // local only: no move yet
     } else {
-      for (const t of plan.taps) {
+      for (const [i, t] of plan.taps.entries()) {
         if (t.covered && this.stats.bedekt.length < 5) this.stats.bedekt.push(`${Math.round(t.x)},${Math.round(t.y)} onder ${t.covered}`);
+        // A person needs a moment between piece and square. Quicker taps also
+        // turn into a double tap (zoom) on a canvas without touch-action.
+        if (i > 0) await sleep(TAP_GAP_MS);
         await this.touch.tap(t.x, t.y);
       }
     }

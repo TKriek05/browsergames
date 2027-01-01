@@ -4,7 +4,14 @@ export class Touch {
   constructor(cdp) {
     this.cdp = cdp;
     this.points = new Map(); // name → { id, x, y, x0, y0 }
-    this.nextId = 1;
+  }
+
+  // Chrome accepts only small touch ids: take the lowest one not in use.
+  _id() {
+    const used = new Set([...this.points.values()].map((p) => p.id));
+    let id = 1;
+    while (used.has(id)) id++;
+    return id;
   }
 
   _send(type, points) {
@@ -18,7 +25,7 @@ export class Touch {
   }
 
   async down(name, x, y) {
-    this.points.set(name, { id: this.nextId++, x, y, x0: x, y0: y });
+    this.points.set(name, { id: this._id(), x, y, x0: x, y0: y });
     await this._send('touchStart', [...this.points.values()]);
   }
 
@@ -37,7 +44,8 @@ export class Touch {
     await this._send('touchEnd', []);
     if (!this.points.size) return;
     const now = [...this.points.values()];
-    for (const p of now) p.id = this.nextId++;
+    for (const p of now) p.id = 0;
+    for (const p of now) p.id = this._id();
     await this._send('touchStart', now.map((p) => ({ id: p.id, x: p.x0, y: p.y0 })));
     await this._send('touchMove', now);
   }

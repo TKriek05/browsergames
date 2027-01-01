@@ -139,6 +139,13 @@ export async function auditPage() {
     if (s.height < status.getBoundingClientRect().height - EDGE) add('fout', 'status-buiten-beeld', 'beurt of uitslag', `${Math.round(s.height)} px zichtbaar`);
   }
 
+  // Board games are played with taps: without touch-action two quick taps
+  // (piece, square) become a double tap and the second one gets lost.
+  const boardCanvas = document.querySelector('.board-layout__canvas .game-canvas');
+  if (inGame && boardCanvas && getComputedStyle(boardCanvas).touchAction === 'auto') {
+    add('fout', 'dubbeltik', 'bordcanvas', 'touch-action: auto, twee snelle tikken worden een dubbeltik (zoom)');
+  }
+
   // --- The game canvas ---------------------------------------------------------------
   const metingen = { scherm: `${W}×${H}` };
   const canvas = document.querySelector('.game-canvas:not(.game-canvas--gl)');
