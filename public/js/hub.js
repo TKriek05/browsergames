@@ -20,6 +20,11 @@ import { createGamepadNav } from './gamepad-nav.js';
 import { LocalParty } from './local-party.js';
 import { SplitHost } from './split-host.js';
 import { GameStage } from './game-stage.js';
+import { padLinkFor } from './pad-link.js';
+import { initTv, isTv, setTv, markFocus, hideChip } from './tv-mode.js';
+
+const TV_NAME = 'Tv'; // the player of "Speel op dit scherm" (renamed later from the phone)
+const REMOTE_SETTLE_MS = 500; // after a game: the phone may still send game input this long
 
 const session = new Session();
 const party = new LocalParty(session); // splitscreen: the other players on this screen
@@ -47,6 +52,7 @@ const stage = new GameStage({
 const overlay = $('#conn-overlay');
 let current = 'hub';
 let lastGameId = null;
+let remoteFrom = 0; // phone input counts as remote control from this time on
 // What the statistics call a close code (another tab took over: no error).
 const CLOSE_ERRORS = { [CLOSE.VERSION]: ERR.VERSION_MISMATCH, [CLOSE.KICKED]: ERR.KICKED, [CLOSE.REPLACED]: 'ANDER_TABBLAD' };
 
@@ -55,6 +61,11 @@ const CLOSE_ERRORS = { [CLOSE.VERSION]: ERR.VERSION_MISMATCH, [CLOSE.KICKED]: ER
 // ---------------------------------------------------------------------------
 function show(name, { focus = true } = {}) {
   for (const [key, el] of Object.entries(views)) el.hidden = key !== name;
+  if (name === 'game' || (current === 'game' && name !== 'game')) {
+    gamepads.clearRemote(); // in a game the phone is a controller, not a remote
+    remoteFrom = performance.now() + REMOTE_SETTLE_MS;
+  }
+  if (name !== 'lobby') hideChip();
   current = name;
   document.body.dataset.view = name;
   if (name !== 'game') stage.unmount();
@@ -188,6 +199,19 @@ function handleRequestError(err, gameId) {
   });
 }
 
+// "Speel op dit scherm": a party room for a tv without keyboard. The phone
+// that scans its pairing code becomes the remote control (and the host).
+async function playOnScreen() {
+  setTv(true);
+  lastGameId = null;
+  sfx.play('click');
+  try {
+    await session.create(null, savedName() || TV_NAME, false, 'free');
+  } catch (err) {
+    handleRequestError(err, null);
+  }
+}
+
 function leaveRoom() {
   session.leave(); // local guests leave with us (server and LocalParty)
   stage.unmount();
@@ -199,10 +223,23 @@ session.on('joined', (room) => {
   lastGameId = room.game;
   setUrl(room.code);
   loadGameModule(room.game).catch(() => {}); // prefetch while in the lobby
+  if (isTv() && !session.pad.paired && !room.players.find((p) => p.id === session.me)?.group) padLinkFor(session).open(); // the phone is the way in
   if (current !== 'game') {
     show('lobby');
     lobby.render();
   }
+});
+
+// The paired phone outside a game: a remote control for this screen (cross,
+// OK, Terug, Menu). Only the phone of the player of this page: a splitscreen
+// guest's phone has its own session and never clicks on this screen.
+session.on('pad', (p) => {
+  if (current === 'game' || performance.now() < remoteFrom) return;
+  if (!isTv() && (p.ax || p.ay) && current === 'lobby') setTv(true); // steering from the sofa
+  gamepads.setRemote(p.buttons, p.ax, p.ay);
+});
+session.on('padState', ({ connected }) => {
+  if (!connected) gamepads.clearRemote();
 });
 
 session.on('start', (msg) => {
@@ -359,6 +396,13 @@ function renderHub() {
 
   $('#join-stamp').append(dotText('Kamer', { vertical: true }));
 
+  // "Speel op dit scherm": only for a screen without touch (a tv, a laptop).
+  if (!isTouchDevice()) {
+    $('#tv-start').prepend(icon('tv'));
+    $('#tv-start').addEventListener('click', () => playOnScreen());
+    $('#hub-tv').hidden = false;
+  }
+
   renderRack({ createRoom });
 
   const mute = $('#mute');
@@ -406,6 +450,7 @@ function showInvite(code) {
 // Boot
 // ---------------------------------------------------------------------------
 drawLogo();
+initTv(new URLSearchParams(location.search));
 renderHub();
 stats.pageLoaded();
 createGamepadNav({
@@ -417,6 +462,7 @@ createGamepadNav({
   overlay,
   sfx,
   busy: () => !!party.waitingPad,
+  onFocus: (el, remote) => (remote && current === 'lobby' ? markFocus(el, session.myPlayer) : hideChip()),
 });
 
 const params = new URLSearchParams(location.search);
@@ -433,4 +479,5 @@ if (roomParam) {
   }
 } else {
   show('hub', { focus: false });
+  if (!$('#hub-tv').hidden) $('#tv-start').focus({ preventScroll: true }); // one OK of a tv remote starts
 }

@@ -1,0 +1,40 @@
+/* Tv mode (body.tv, tv-mode.js): the arcade seen from 3 metres, driven by a
+   phone as remote control or a controller. A paper focus ring of 6 px with
+   4 px space, the focused tile a little larger, and a bigger base size
+   outside the game. */
+:root:has(body.tv:not([data-view="game"])) { font-size: 125%; }
+
+body.tv :focus-visible,
+body.tv[data-input="gamepad"] :focus:not(h1, h2, .game-canvas) {
+  outline: 6px solid var(--focus);
+  outline-offset: 4px;
+}
+body.tv[data-input="gamepad"] :is(button, a, summary, .card__open):focus:not(.game-canvas) {
+  transform: scale(1.04);
+  transition: transform var(--t-fast) var(--ease);
+  position: relative;
+  z-index: 1;
+}
+body.tv[data-input="gamepad"] :is(button, a, input, select) { scroll-margin: 160px 0; }
+
+/* The fiche of the player whose phone moved the focus, at its top left. */
+.tv-chip {
+  position: fixed; z-index: 50; pointer-events: none;
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--pc, var(--groen-700)); color: var(--inkt); font-weight: 800; font-size: 16px;
+  box-shadow: 0 0 0 3px var(--papier), 0 4px 10px rgb(5 15 11 / 0.5);
+}
+.tv-chip[hidden] { display: none; }
+
+/* "Speel op dit scherm" on the hub (only without a touch screen). */
+.hub__tv { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); }
+.hub__tv .btn { gap: var(--s-2); }
+.hub__tv p { margin: 0; color: var(--fg-2); max-width: 44ch; }
+.hub__tv[hidden] { display: none; }
+
+/* Tv lobby: the pairing block large, next to the room ticket. */
+body.tv .padlink .qr--pad { width: min(100%, 320px); height: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  body.tv[data-input="gamepad"] :is(button, a, summary, .card__open):focus { transform: none; transition: none; }
+}
