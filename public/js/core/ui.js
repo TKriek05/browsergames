@@ -93,9 +93,10 @@ export function dialog({ title, body, actions = [{ label: 'OK', value: true, pri
   });
 }
 
-export async function confirmDialog(title, text, okLabel = 'Ja') {
+export async function confirmDialog(title, text, okLabel = 'Ja', { pad = true } = {}) {
   return (await dialog({
     title,
+    pad,
     body: text,
     actions: [
       { label: 'Annuleer', value: false },
